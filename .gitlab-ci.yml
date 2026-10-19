@@ -1,0 +1,223 @@
+# Phase 0 skeleton — see design/06-infrastructure.md §6.4. CI variables to configure in GitLab: SSH_PRIVATE_KEY, DEPLOY_USER, LAPTOP_TS_IP.
+#
+# Pipeline intent (design/06 §6.4): push to main → CI reaches the laptop over
+# Tailscale SSH → git pull → docker compose build → docker compose up -d.
+# Test/build jobs are guarded so the pipeline is GREEN today (design-only repo)
+# and start running real checks automatically once each sub-project lands.
+#
+# Note on guards: we use `if file_exists; then <real cmd>; else echo skip; fi`
+# instead of `[ -f x ] && cmd || echo` — the latter would swallow real failures
+# (`cmd` failing would fall through to `echo` and exit 0).
+
+stages:
+  - test
+  - build
+  - deploy
+
+default:
+  # Placeholder runner image — jobs override this (rust / python / node / docker).
+  image: alpine:3.20
+
+# -----------------------------------------------------------------------------
+# TEST — one job per sub-project (design/README.md §3 sub-project map)
+# Rules: run on merge request pipelines and on every other pipeline type
+# (push, tags, schedules, web, API, trigger) — i.e. everywhere.
+# The rules list is anchored on the first test job and reused via alias.
+# -----------------------------------------------------------------------------
+
+test:fsrsx:
+  # Phase 2 — Rust FSRS engine (design/02-fsrs-engine.md)
+  stage: test
+  image: rust:1.83
+  rules: &rules-test
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE'
+  script:
+    - |
+      if [ -f fsrsx/Cargo.toml ]; then
+        cargo test --manifest-path fsrsx/Cargo.toml
+      else
+        echo "TODO Phase 2: skipped (not yet implemented)"
+      fi
+
+test:apkg2fsrs:
+  # Phase 2 — Anki .apkg importer (design/03-data-pipeline.md)
+  stage: test
+  image: rust:1.83
+  rules: *rules-test
+  script:
+    - |
+      if [ -f apkg2fsrs/Cargo.toml ]; then
+        cargo test --manifest-path apkg2fsrs/Cargo.toml
+      else
+        echo "TODO Phase 2: skipped (not yet implemented)"
+      fi
+
+test:mffkit:
+  # Phase 3 — ReCodEx/SIS integration library (design/03-data-pipeline.md)
+  stage: test
+  image: python:3.12
+  rules: *rules-test
+  script:
+    - |
+      if [ -d mffkit/tests ]; then
+        # Extend with `pip install -e ./mffkit` once packaging lands.
+        pip install -q pytest
+        python -m pytest mffkit/tests -q
+      else
+        echo "TODO Phase 3: skipped (not yet implemented)"
+      fi
+
+test:api:
+  # Phase 4 — Flask REST API (design/05-web-application.md)
+  stage: test
+  image: python:3.12
+  rules: *rules-test
+  script:
+    - |
+      if [ -d academic-api/tests ]; then
+        # Extend with `pip install -e ./academic-api` once packaging lands.
+        pip install -q pytest
+        python -m pytest academic-api/tests -q
+      else
+        echo "TODO Phase 4: skipped (not yet implemented)"
+      fi
+
+test:web:
+  # Phase 5 — Svelte SPA (design/05-web-application.md)
+  stage: test
+  image: node:20
+  rules: *rules-test
+  script:
+    - |
+      if [ -f academic-web/package.json ]; then
+        cd academic-web
+        npm install --no-audit --no-fund
+        npm run test --if-present   # no-op until a "test" script exists
+      else
+        echo "TODO Phase 5: skipped (not yet implemented)"
+      fi
+
+test:sync-ops:
+  # Phase 6 — rclone bisync wrappers, backup/monitor scripts (design/04, design/07)
+  stage: test
+  image: python:3.12
+  rules: *rules-test
+  script:
+    - |
+      if [ -d sync-ops/tests ]; then
+        pip install -q pytest
+        python -m pytest sync-ops/tests -q
+      else
+        echo "TODO Phase 6: skipped (not yet implemented)"
+      fi
+
+test:academic-os:
+  # Phase 1 — orchestrator: validate compose config once the file lands
+  # (design/06 §6.3 deployment topology).
+  stage: test
+  image: docker:27-cli
+  rules: *rules-test
+  script:
+    - |
+      if [ -f compose.yaml ]; then
+        docker compose config -q
+      elif [ -f docker-compose.yml ]; then
+        docker compose -f docker-compose.yml config -q
+      else
+        echo "TODO Phase 1: skipped (not yet implemented)"
+      fi
+
+# -----------------------------------------------------------------------------
+# BUILD — image builds with buildx (design/06 §6.4: build caching for old hw)
+# Docker-in-Docker service; simple inline BuildKit cache for now. Later, shared
+# cache can be added with:
+#   --cache-from type=gha --cache-to type=gha,mode=max
+# -----------------------------------------------------------------------------
+
+build:api:
+  # Phase 4 — academic-api image
+  stage: build
+  image: docker:27-cli
+  services:
+    - docker:dind
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  rules: *rules-test
+  script:
+    - |
+      if [ -f academic-api/Dockerfile ]; then
+        docker buildx build \
+          --build-arg BUILDKIT_INLINE_CACHE=1 \
+          --tag academic-api:ci \
+          ./academic-api
+      else
+        echo "TODO Phase 4: skipped (not yet implemented)"
+      fi
+
+build:web:
+  # Phase 5 — academic-web image
+  stage: build
+  image: docker:27-cli
+  services:
+    - docker:dind
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  rules: *rules-test
+  script:
+    - |
+      if [ -f academic-web/Dockerfile ]; then
+        docker buildx build \
+          --build-arg BUILDKIT_INLINE_CACHE=1 \
+          --tag academic-web:ci \
+          ./academic-web
+      else
+        echo "TODO Phase 5: skipped (not yet implemented)"
+      fi
+
+# -----------------------------------------------------------------------------
+# DEPLOY — GitLab CI over Tailscale SSH (design/06-infrastructure.md §6.4)
+# Only on main; manual gate for now (safe at Phase 0/1).
+# Requires CI/CD variables: SSH_PRIVATE_KEY (masked deploy key), DEPLOY_USER,
+# LAPTOP_TS_IP. The runner must be able to reach LAPTOP_TS_IP (i.e. the runner
+# is on the tailnet or routes to it).
+# -----------------------------------------------------------------------------
+
+deploy:prod:
+  stage: deploy
+  image: alpine:3.20
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+    - when: never
+  # Manual jobs are a gate, not a failure — keep the pipeline green until run.
+  allow_failure: true
+  variables:
+    # Nothing to check out locally — all git work happens on the laptop.
+    GIT_STRATEGY: none
+  before_script:
+    - apk add --no-cache openssh-client
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    # Write the deploy key via heredoc (unquoted EOF so $SSH_PRIVATE_KEY expands).
+    - |
+      cat > ~/.ssh/deploy_key <<EOF
+      $SSH_PRIVATE_KEY
+      EOF
+      chmod 600 ~/.ssh/deploy_key
+    # Pin the laptop's host key (known_hosts) — preferred over
+    # -o StrictHostKeyChecking=no (design/06 §6.4 discusses both).
+    # Fail fast with a clear message if the variable is missing.
+    - |
+      if [ -z "$LAPTOP_TS_IP" ]; then
+        echo "ERROR: LAPTOP_TS_IP CI variable is not set (see design/06-infrastructure.md §6.4)"
+        exit 1
+      fi
+      ssh-keyscan -H "$LAPTOP_TS_IP" >> ~/.ssh/known_hosts
+  script:
+    # Deploy per design/06 §6.4: pull, rebuild, restart, show status.
+    - |
+      ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
+          "$DEPLOY_USER@$LAPTOP_TS_IP" \
+          "cd /home/mf/mffuk/os && git pull && docker compose build && docker compose up -d && docker compose ps"
