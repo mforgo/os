@@ -1,0 +1,111 @@
+# 8. Roadmap, Phases & Acceptance Criteria
+
+Risk-first ordering. SIS automation is a **time-boxed spike**, never a blocking dependency. Core recall works from the local mirror even if remote is down.
+
+## Phase 0 — Scaffolding (this design)
+**Deliverable:** `design/` complete; repo skeleton.
+**Exit criteria:** All design docs reviewed/approved; sub-project directories defined; `.env.example`, license choices, CI skeleton.
+
+## Phase 1 — Infrastructure + Risk Spikes
+**Goal:** de-risk the environment and the two external unknowns (rclone quirks vs CESNET, SIS automation).
+
+Tasks:
+1. OS + headless setup, lid-close disabled (logind), SSH.
+2. Eduroam 802.1X profile; MAC randomization disabled for this network; firewall only tailscale0.
+3. Tailscale up; API bind to tailscale0; DERP logging.
+4. GitLab CI/CD: push → Tailscale SSH → pull → compose up. Smoke test.
+5. **rclone spike:** `rclone config` with `vendor=owncloud`; verify setup (hashes, times); run a small bisync round-trip; document real quirks. Confirm blank-hash behavior.
+6. **SIS spike (time-box 1–2 days):** attempt session login + one data extraction (e.g. grades or timetable ical); validate parse; record findings + rate behavior. If blocked (2FA/CAPTCHA/ToS), stop and default to manual import. Do not burn more than the box.
+7. Backup + monitoring baseline (so no data exists uncontrolled).
+
+**Exit criteria:**
+- Laptop reachable over Tailscale; a trivial API is deployable via CI.
+- bisync round-trip with real flags works (documented quirks).
+- SIS spike: success (path proven) or documented failure with fallback decided.
+- Daily SQLite backup + healthcheck configured for the trivial API.
+
+## Phase 2 — FSRS Engine + Migration (fsrsx, apkg2fsrs)
+**Goal:** correct, tested core + migratable real data.
+
+Tasks:
+1. `fsrsx` core in Rust: schedule/review/params; fixtures from reference (import test vectors).
+2. Extensions (behind flags): sibling interleaving, session planner, reaction-time handling (start with logging only), cost-based optimizer w/ guardrails.
+3. `fsrsx-py` (PyO3) bindings.
+4. `apkg2fsrs`: parse all 3 formats; prefer `fsrsState`; SM-2 fallback; full replay fallback; migration report + validation.
+5. Migrate one real deck; compare migrated states vs Anki (fixture/spot check).
+
+**Exit criteria:**
+- `fsrsx` passes reference fixtures (schedule/review parity within tolerance on the standard case).
+- `.apkg` import report (counts, shortcut usage) is clean; states sane (bounded).
+- Reaction times, siblings, reviews present in normalized DB.
+- Property tests: no panic, monotonic review counts, clamping honored.
+
+## Phase 3 — mffkit (ReCodEx + SIS + scholarship)
+Tasks:
+1. ReCodEx client (sanctioned) with token auth, read-only, rate-limited.
+2. SIS: manual import path (CSV/JSON) = first-class; automation only if Phase 1 spike proved it.
+3. Scholarship calculator (versioned rules for čl. 32 + Dean's measure 17/2026).
+4. Normalize to `grades.db` with provenance + schema validation.
+
+**Exit criteria:**
+- ReCodEx sync fetches assignments/submissions with stored token; idempotent.
+- Manual SIS import produces correct model; automation (if enabled) documented with caveats.
+- Scholarship computation on real data matches manual calculation.
+- No CAS credential automation.
+
+## Phase 4 — API + Jobs (academic-api)
+Tasks:
+1. Flask app: resources per 05; OpenAPI.
+2. SQLite schemas + migrations; WAL settings.
+3. APScheduler jobs: mff refresh, optimizer, backups, exports; job_runs/logs.
+4. fsrsx integration (review, session build).
+5. Auth (Tailscale + optional PIN/TOTP).
+
+**Exit criteria:**
+- `/admin/health`, CRUD, session build, review action all pass integration tests.
+- Job scheduler runs with idempotency + logs; failures visible.
+- Sessions behind Tailscale; no plaintext secrets.
+
+## Phase 5 — Frontend (academic-web)
+Tasks:
+1. Svelte SPA + Vite; dashboard, review flow (reaction-time capture + KaTeX), decks/cards.
+2. Import (drag-drop `.apkg`), MFF views, scholarship view.
+3. Session analytics (retention, RT by subject, cognitive load).
+4. Export UI.
+
+**Exit criteria:**
+- Review flow records rating + duration; schedules correctly via fsrsx.
+- KaTeX renders math in review; drag-drop `.apkg`/PDF/SVG works.
+- Analytics reflect DB data; responsive (iPad/mobile/ThinkPad).
+- Export creates + downloads a valid manifest.
+
+## Phase 6 — Operations Hardening
+Tasks: bisync systemd timers + guards, weekly check, DERP alerts, all runbooks tested; restore drill.
+**Exit criteria:** Checklist in 07 §7.5 fully green; restore drill succeeded from backup; alert received on simulated failure.
+
+## Phase 7 — OSS Release + Docs
+Extract/test/publish: `fsrsx`, `apkg2fsrs`, `mffkit` (sanctioned + experimental clearly separated), sync tooling. Add benchmarks, migration guides, ethics/ToS notes for SIS.
+**Exit criteria:** Each public repo builds, has CI, README, and at least one usage example.
+
+## Dependency Graph / Parallelization
+
+```text
+Phase0 ─ Phase1 ─┬─ Phase2 ─┬─ Phase4 ─ Phase5 ─ Phase6 ─ Phase7
+                 │           │
+                 └─ Phase3 ──┘
+```
+- Phase 2 and Phase 3 are independent → parallelizable.
+- Phase 4 needs 2 + 3 interfaces.
+- Phase 6 can start the moment Phase 1 completes (backups/monitor exist early); finalize after 4/5.
+- Phases 2/3 core tools can be developed without the laptop (local dev) while Phase 1 hardware work proceeds.
+
+## Global Definition of Done
+- Tests: unit + integration on all sub-projects; CI green.
+- Migrations idempotent; reports produced.
+- Backups/integrity verified.
+- Security: no secrets in git; bound to tailscale0; feature flags default-safe.
+- Docs: per-subproject README + this design updated.
+- Rollback path documented (image tags, DB backup).
+
+## Status Log
+- 2026-10-18: design docs 00–08 authored. Awaiting approval to begin Phase 0/1.
