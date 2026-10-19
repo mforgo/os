@@ -1,0 +1,45 @@
+# Unified Academic OS
+
+Unified Academic OS is a self-hosted, multi-subproject academic OS that integrates MFF UK data (ReCodEx + experimental SIS automation), a research-grade FSRS engine, rclone-based sync for CESNET ownCloud, and production-grade operations (backups, monitoring, data export).
+
+**Design before building.** The authoritative design index is [design/README.md](design/README.md).
+
+## Sub-project map
+
+| Sub-project | Type | Responsibility | OSS Candidate |
+|---|---|---|---|
+| `fsrsx` | Library (Rust + Python/TS bindings) | Improved FSRS engine: core scheduling, reaction-time model, interleaving, session planner, optimizer. | **Yes** — core algorithm + bindings |
+| `apkg2fsrs` | CLI+Lib | Import Anki .apkg (all 3 formats, fsrsState shortcut), normalize to FSRS review logs, validate migration. | **Yes** |
+| `mffkit` | Library | MFF UK integration: ReCodEx API client (sanctioned), SIS automation (experimental, feature-flagged), grade/credit extraction, scholarship calculator. | **Yes** (sanctioned parts; SIS automation behind opt-in + documented caveats) |
+| `academic-api` | Backend service | Flask REST API, auth (Tailscale-native + optional session), jobs (scheduler), business logic, integrates fsrsx+mffkit. | No (app-specific) |
+| `academic-web` | Frontend | Svelte SPA, KaTeX, drag-drop, session analytics/dashboard, export UI. | No |
+| `sync-ops` | Ops package | rclone configs, bisync wrapper, health checks, backup/export scripts, systemd units, Docker images per service. | Partially (hardened rclone recipes) |
+| `academic-os` | Orchestrator | docker-compose (multi-service), env, secrets template, deployment manifests, integration tests. | No |
+
+## Repo layout
+
+```
+os/
+├── academic-api/      # Flask REST API (app-specific)
+├── academic-os/       # Orchestrator (app-specific)
+├── academic-web/      # Svelte SPA (app-specific)
+├── apkg2fsrs/         # Anki import (OSS)
+├── design/            # Authoritative design docs
+├── fsrsx/             # FSRS engine (OSS)
+├── mffkit/            # MFF UK integration (OSS)
+├── sync-ops/          # Ops package (partially OSS)
+└── .gitignore
+```
+
+## Status
+
+Status: Phase 0 (scaffolding) — 2026-10-19
+
+## Design before building
+
+This repo follows a "design before building" principle. All specifications live in [design/](design/). See [design/README.md](design/README.md) for the complete design index, decision log, and roadmap.
+
+## Licensing
+
+- **Open-source candidates (MIT):** `fsrsx/`, `apkg2fsrs/`, `mffkit/` — Copyright (c) 2026 Academic OS contributors.
+- **App-specific (unlicensed / all rights reserved until decided):** `academic-api/`, `academic-web/`, `sync-ops/`, `academic-os/` — no LICENSE file included in these sub-projects at this time.
