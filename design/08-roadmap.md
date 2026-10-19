@@ -109,3 +109,4 @@ Phase0 ─ Phase1 ─┬─ Phase2 ─┬─ Phase4 ─ Phase5 ─ Phase6 ─ Ph
 
 ## Status Log
 - 2026-10-18: design docs 00–08 authored. Awaiting approval to begin Phase 0/1.
+- 2026-10-19: Phase 0 (scaffolding) committed. Phase 2 (`fsrsx` + `apkg2fsrs`) implemented and green: FSRS-6 core with reference parity, extensions (interleave/session/RT/optimizer), PyO3 bindings, and the full 3-format import/migration/export-sql pipeline. 32 fsrsx + 53 apkg2fsrs tests passing.
