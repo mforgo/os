@@ -1,0 +1,19 @@
+[package]
+name = "apkg2fsrs-cli"
+description = "CLI for apkg2fsrs (binary: apkg2fsrs)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "apkg2fsrs"
+path = "src/main.rs"
+
+[dependencies]
+apkg2fsrs = { path = "../lib" }
+clap = { version = "4.6.7", features = ["derive"] }
+serde_json = "1.0.154"
+
+[dev-dependencies]
+apkg2fsrs-parser = { path = "../crates/parser" }
