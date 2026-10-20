@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mffkit"
+version = "0.1.0"
+description = "MFF UK integration: ReCodEx client (sanctioned), SIS automation (experimental), scholarship calculator"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27",
+    "pydantic>=2.6",
+]
+
+[project.optional-dependencies]
+# openpyxl kept separate: only needed for XLSX manual SIS import
+xlsx = ["openpyxl>=3.1"]
+dev = ["pytest>=8", "pytest-httpx>=0.30"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["mffkit*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
