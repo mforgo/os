@@ -34,16 +34,31 @@ Only the standard library is used (``json`` via Flask's ``jsonify``, plus
 
 from __future__ import annotations
 
+import importlib
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from flask import Blueprint, Response, current_app, jsonify
 
-from app.api.openapi_metadata import COMPONENT_SCHEMAS, ROUTE_DOCS, TAGS, RouteDoc
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from app.api.openapi_metadata import RouteDoc
 
 __all__ = ["bp", "build_spec"]
 
 bp = Blueprint("openapi", __name__)
+
+#: Imported DYNAMICALLY: ``app.api.__init__`` imports this module, so a static
+#: sibling import would close the cycle ``app.api`` -> ``app.api.openapi`` ->
+#: ``app.api.openapi_metadata`` -> ``app.api``. Same pattern as ``app.db`` in
+#: ``app/api/health.py``.
+_metadata = importlib.import_module("app.api.openapi_metadata")
+
+#: Route documentation keyed by ``(flask_rule, HTTP_METHOD)``.
+ROUTE_DOCS: dict[tuple[str, str], Any] = _metadata.ROUTE_DOCS
+#: Reusable JSON Schemas published under ``components.schemas``.
+COMPONENT_SCHEMAS: dict[str, Any] = _metadata.COMPONENT_SCHEMAS
+#: Tag descriptions published at the document root.
+TAGS: list[dict[str, Any]] = _metadata.TAGS
 
 
 # ---------------------------------------------------------------------------
@@ -164,7 +179,7 @@ def _default_doc(rule_path: str, method: str) -> RouteDoc:
     """
     segments = [part for part in rule_path.split("/") if part and part not in ("api", "v1")]
     tag = segments[0] if segments else "default"
-    return RouteDoc(
+    return _metadata.RouteDoc(
         summary=f"{method} {rule_path}",
         description=(
             f"Auto-generated documentation for {method} {rule_path}: this route has no "
