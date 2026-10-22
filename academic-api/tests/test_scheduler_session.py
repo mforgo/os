@@ -1,0 +1,212 @@
+"""Session planner tests: endpoint + build_session (design/02 §2.5)."""
+
+import tempfile
+from typing import Any
+
+from app import create_app
+from app import fsrs
+from app.db import init_db, get_db
+
+
+def test_scheduler_session():
+    with tempfile.TemporaryDirectory() as td:
+        app = create_app({"TESTING": True, "DATA_DIR": td})
+        init_db(app)
+        client = app.test_client()
+
+        r = client.post("/api/v1/scheduler/session", json={"max_cards": 10})
+        assert r.status_code in (200, 201)
+        data = r.get_json()
+        assert data is not None
+        session_id = data.get("session_id")
+        assert session_id is not None
+
+        r = client.get(f"/api/v1/scheduler/session/{session_id}")
+        assert r.status_code == 200
+
+
+def test_scheduler_session_from_db_with_deck_id():
+    with tempfile.TemporaryDirectory() as td:
+        app = create_app({"TESTING": True, "DATA_DIR": td})
+        init_db(app)
+        client = app.test_client()
+
+        with app.app_context():
+            db = get_db("cards")
+            cur = db.execute("INSERT INTO decks (name) VALUES (?)", ("D1",))
+            deck_id = cur.lastrowid
+            cur = db.execute(
+                "INSERT INTO notes (model_id, flds, sfld, tags, source) VALUES (?, ?, ?, ?, ?)",
+                (1, '{"front":"Q","back":"A"}', '{"front":"Q","back":"A"}', "", "apkg"),
+            )
+            note_id = cur.lastrowid
+            cur = db.execute(
+                "INSERT INTO cards (note_id, deck_id, ord, due, source) VALUES (?, ?, ?, ?, ?)",
+                (note_id, deck_id, 0, None, "apkg"),
+            )
+            card_id = cur.lastrowid
+            db.execute(
+                "INSERT INTO card_states (card_id, difficulty, stability, state, lapses, reps, last_review, migration_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (card_id, 5.0, 1.0, 0, 0, 0, 0, "new"),
+            )
+            db.commit()
+
+        r = client.post("/api/v1/scheduler/session", json={"deck_id": deck_id})
+        assert r.status_code in (200, 201)
+        data = r.get_json()
+        assert data is not None
+        queue = data.get("queue") or []
+        assert len(queue) > 0
+
+
+def test_scheduler_session_with_explicit_cards_still_works():
+    with tempfile.TemporaryDirectory() as td:
+        app = create_app({"TESTING": True, "DATA_DIR": td})
+        init_db(app)
+        client = app.test_client()
+
+        r = client.post("/api/v1/scheduler/session", json={"cards": [{"id": 1}, {"id": 2}]})
+        assert r.status_code in (200, 201)
+        data = r.get_json()
+        assert data is not None
+        assert "queue" in data
+
+
+def test_scheduler_session_surfaces_database_failure():
+    with tempfile.TemporaryDirectory() as td:
+        app = create_app({"TESTING": True, "DATA_DIR": td})
+        init_db(app)
+        client = app.test_client()
+
+        with app.app_context():
+            db = get_db("cards")
+            db.execute("ALTER TABLE cards RENAME TO broken")
+            db.commit()
+
+        r = client.post("/api/v1/scheduler/session", json={})
+        assert r.status_code == 500
+        body = r.get_json()
+        assert body["error"]["code"] == "internal_error"
+
+
+# ---------------------------------------------------------------------------
+# build_session unit tests (pure, deterministic) — design/02 §2.5
+# ---------------------------------------------------------------------------
+
+
+def _card(card_id: str, **overrides):
+    card = {"id": card_id, "state": "review", "stability": 5.0, "last_seen": 0}
+    card.update(overrides)
+    return card
+
+
+def test_build_session_is_deterministic_across_runs():
+    cards = [
+        _card(f"c{i}", priority=1, stability=(i % 3) * 1.0, last_seen=(i % 4) * 10)
+        for i in range(15)
+    ]
+    kwargs: dict[str, Any] = dict(max_cards=10, easy_day_factor=1.0, cooldown_seconds=0, sibling_key="note_id")
+    first = [c["id"] for c in fsrs.build_session(cards, **kwargs)]
+    second = [c["id"] for c in fsrs.build_session(cards, **kwargs)]
+    assert first == second
+    assert len(first) == 10
+
+
+def test_build_session_orders_by_explicit_priority_desc():
+    cards = [
+        _card("low", priority=1),
+        _card("high", priority=5),
+        _card("mid", priority=3),
+    ]
+    out = [c["id"] for c in fsrs.build_session(cards, max_cards=None)]
+    assert out == ["high", "mid", "low"]
+
+
+def test_build_session_orders_by_stability_then_last_seen():
+    cards = [
+        _card("s9", stability=9.0),
+        _card("s1", stability=1.0),
+        _card("s5newer", stability=5.0, last_seen=100),
+        _card("s5older", stability=5.0, last_seen=10),
+    ]
+    out = [c["id"] for c in fsrs.build_session(cards, max_cards=None)]
+    assert out == ["s1", "s5older", "s5newer", "s9"]
+
+
+def test_build_session_total_order_preserves_input_index_on_full_tie():
+    cards = [_card("a"), _card("b"), _card("c")]
+    out = [c["id"] for c in fsrs.build_session(cards, max_cards=None)]
+    assert out == ["a", "b", "c"]
+
+
+def test_build_session_derived_priority_due_learning_first():
+    cards = [
+        _card("n", state="new", stability=0.0),
+        _card("r", state="review"),
+        _card("l", state="learning"),
+    ]
+    out = [c["id"] for c in fsrs.build_session(cards, max_cards=None)]
+    assert out == ["l", "r", "n"]
+
+    cards.append(_card("rl", state="relearning"))
+    out = [c["id"] for c in fsrs.build_session(cards, max_cards=None)]
+    assert out == ["l", "rl", "r", "n"]
+
+
+def test_build_session_respects_max_cards():
+    cards = [_card(f"c{i}", priority=i) for i in range(6)]
+    out = [c["id"] for c in fsrs.build_session(cards, max_cards=3)]
+    assert out == ["c5", "c4", "c3"]
+    assert fsrs.build_session(cards, max_cards=0) == []
+    assert len(fsrs.build_session(cards, max_cards=None)) == 6
+
+
+def test_build_session_sibling_cooldown_forces_gap():
+    cards = [
+        _card("A", note_id="n1", priority=4),
+        _card("B", note_id="n1", priority=3),
+        _card("C", note_id="n2", priority=2),
+        _card("D", note_id="n3", priority=1),
+    ]
+    # ceil(20 / 10) = 2 intervening non-sibling cards between A and B
+    out = [c["id"] for c in fsrs.build_session(cards, max_cards=None, cooldown_seconds=20, sibling_key="note_id")]
+    assert out == ["A", "C", "D", "B"]
+
+
+def test_build_session_zero_cooldown_keeps_ranked_order():
+    cards = [
+        _card("A", note_id="n1", priority=4),
+        _card("B", note_id="n1", priority=3),
+        _card("C", note_id="n2", priority=2),
+    ]
+    out = [c["id"] for c in fsrs.build_session(cards, max_cards=None, cooldown_seconds=0, sibling_key="note_id")]
+    assert out == ["A", "B", "C"]
+
+
+def test_build_session_sibling_dropped_when_cooldown_cannot_be_met():
+    cards = [
+        _card("A", note_id="n1", priority=4),
+        _card("B", note_id="n1", priority=3),
+        _card("C", note_id="n2", priority=2),
+        _card("D", note_id="n3", priority=1),
+    ]
+    # ceil(10000 / 10) = 1000 intervening cards — never satisfiable here
+    out = [c["id"] for c in fsrs.build_session(cards, max_cards=None, cooldown_seconds=10000, sibling_key="note_id")]
+    assert out == ["A", "C", "D"]
+
+
+def test_build_session_easy_day_factor_caps_new_cards():
+    cards = [_card(f"n{i}", state="new", stability=0.0) for i in range(6)]
+    for factor, expected in ((1.0, 4), (0.5, 2), (0.0, 0)):
+        out = fsrs.build_session(cards, max_cards=4, easy_day_factor=factor)
+        assert len(out) == expected
+
+
+def test_build_session_easy_day_keeps_reviews_when_factor_zero():
+    cards = [
+        _card("r1", state="review"),
+        _card("r2", state="review"),
+        _card("n1", state="new", stability=0.0),
+    ]
+    out = [c["id"] for c in fsrs.build_session(cards, max_cards=10, easy_day_factor=0.0)]
+    assert out == ["r1", "r2"]

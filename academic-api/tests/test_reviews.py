@@ -1,0 +1,254 @@
+"""Tests for the reviews blueprint (design/05 §5.4, design/02 §2.3).
+
+Covers: POST /cards/<id>/review persisting a ``reviews_fsrs`` row +
+upserting ``card_states``, repeated reviews advancing state, duplicate
+``(card_id, review_time)`` submissions handled idempotently, GET /reviews
+filters (card_id, deck_id, dates) + keyset pagination without
+dupes/gaps, and strict validation (422) / missing card (404).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from flask import Flask
+from flask.testing import FlaskClient
+
+from app import create_app
+from app.config import AppConfig
+from app.db import get_db, init_db
+
+
+@pytest.fixture
+def review_app(tmp_path: Path) -> Flask:
+    """App rooted in tmp_path with the cards schema migrated."""
+    application = create_app(AppConfig.test_config(tmp_path))
+    application.config["TESTING"] = True
+    init_db(application)
+    return application
+
+
+@pytest.fixture
+def review_client(review_app: Flask) -> FlaskClient:
+    return review_app.test_client()
+
+
+def _seed_deck_note_card(app: Flask, card_id: int = 1, deck_id: int = 1, note_id: int = 1) -> None:
+    """Insert a deck + note + card (no card_states — fresh card)."""
+    with app.app_context():
+        conn = get_db("cards")
+        with conn:
+            _ = conn.execute("INSERT INTO decks (id, name) VALUES (?, 'Deck')", (deck_id,))
+            _ = conn.execute(
+                "INSERT INTO notes (id, model_id, flds, sfld, tags) VALUES (?, 1, 'f', 's', '')",
+                (note_id,),
+            )
+            _ = conn.execute(
+                "INSERT INTO cards (id, note_id, deck_id, ord) VALUES (?, ?, ?, 0)",
+                (card_id, note_id, deck_id),
+            )
+
+
+def _fetch_one(app: Flask, sql: str, params: tuple[object, ...] = ()):
+    with app.app_context():
+        return get_db("cards").execute(sql, params).fetchone()
+
+
+def _fetch_all(app: Flask, sql: str, params: tuple[object, ...] = ()):
+    with app.app_context():
+        return get_db("cards").execute(sql, params).fetchall()
+
+
+def test_review_persists_review_row_and_card_state(review_app: Flask, review_client: FlaskClient) -> None:
+    _seed_deck_note_card(review_app)
+    r = review_client.post(
+        "/api/v1/cards/1/review", json={"rating": 3, "duration_ms": 1000}
+    )
+    assert r.status_code == 201
+    body = r.get_json()
+    assert body["card_id"] == 1
+    assert body["rating"] == 3
+    assert body["duration_ms"] == 1000
+    assert body["updated_state"]["reps"] >= 1
+
+    row = _fetch_one(
+        review_app,
+        "SELECT card_id, rating, duration_ms, review_time, delta_t, review_state "
+        "FROM reviews_fsrs WHERE card_id = 1",
+    )
+    assert row is not None
+    assert row["card_id"] == 1
+    assert row["rating"] == 3
+    assert row["duration_ms"] == 1000
+    assert row["review_time"] > 0
+
+    state = _fetch_one(
+        review_app,
+        "SELECT stability, reps, state, last_review FROM card_states WHERE card_id = 1",
+    )
+    assert state is not None
+    # Initial fresh-card state was stability 0 / reps 0 — both must advance.
+    assert state["stability"] > 0
+    assert state["reps"] >= 1
+    assert state["last_review"] == row["review_time"]
+
+
+def test_second_review_adds_distinct_row_and_advances_state(
+    review_app: Flask, review_client: FlaskClient
+) -> None:
+    _seed_deck_note_card(review_app)
+    r1 = review_client.post(
+        "/api/v1/cards/1/review",
+        json={"rating": 3, "duration_ms": 500, "reviewed_at": 1_700_000_000_000},
+    )
+    assert r1.status_code == 201
+    r2 = review_client.post(
+        "/api/v1/cards/1/review",
+        json={"rating": 4, "duration_ms": 700, "reviewed_at": 1_700_086_400_000},
+    )
+    assert r2.status_code == 201
+
+    rows = _fetch_all(review_app, "SELECT id, review_time, rating FROM reviews_fsrs ORDER BY id")
+    assert len(rows) == 2
+    assert rows[0]["id"] != rows[1]["id"]
+    assert rows[0]["review_time"] != rows[1]["review_time"]
+
+    state = _fetch_one(review_app, "SELECT reps, stability FROM card_states WHERE card_id = 1")
+    assert state is not None
+    assert state["reps"] >= 2
+    assert state["stability"] > 0
+
+
+def test_duplicate_review_time_is_idempotent(review_app: Flask, review_client: FlaskClient) -> None:
+    _seed_deck_note_card(review_app)
+    payload = {"rating": 3, "duration_ms": 400, "reviewed_at": 1_700_000_000_000}
+    r1 = review_client.post("/api/v1/cards/1/review", json=payload)
+    assert r1.status_code == 201
+    # Same (card_id, review_time) — must not raise, handled idempotently.
+    r2 = review_client.post("/api/v1/cards/1/review", json=payload)
+    assert r2.status_code == 200
+
+    count = _fetch_one(review_app, "SELECT COUNT(*) AS n FROM reviews_fsrs")
+    assert count["n"] == 1
+
+
+def test_list_reviews_returns_rows_and_honors_filters(
+    review_app: Flask, review_client: FlaskClient
+) -> None:
+    _seed_deck_note_card(review_app, card_id=1, deck_id=1, note_id=1)
+    _seed_deck_note_card(review_app, card_id=2, deck_id=2, note_id=2)
+    for i in range(3):
+        r = review_client.post(
+            "/api/v1/cards/1/review",
+            json={"rating": 3, "duration_ms": 100 + i, "reviewed_at": 1_700_000_000_000 + i * 1000},
+        )
+        assert r.status_code == 201
+    r = review_client.post(
+        "/api/v1/cards/2/review",
+        json={"rating": 2, "duration_ms": 900, "reviewed_at": 1_700_000_100_000},
+    )
+    assert r.status_code == 201
+
+    # All rows
+    r = review_client.get("/api/v1/reviews")
+    assert r.status_code == 200
+    data = r.get_json()
+    assert len(data["reviews"]) == 4
+    assert data["next_cursor"] is None
+    assert {"id", "card_id", "review_time", "delta_t", "rating", "review_state",
+            "duration_ms", "sibling_key"} <= set(data["reviews"][0].keys())
+
+    # card_id filter
+    r = review_client.get("/api/v1/reviews", query_string={"card_id": 2})
+    data = r.get_json()
+    assert len(data["reviews"]) == 1
+    assert data["reviews"][0]["card_id"] == 2
+
+    # deck_id filter (deck 1 → only card 1's 3 rows)
+    r = review_client.get("/api/v1/reviews", query_string={"deck_id": 1})
+    data = r.get_json()
+    assert len(data["reviews"]) == 3
+    assert all(row["card_id"] == 1 for row in data["reviews"])
+
+    # limit
+    r = review_client.get("/api/v1/reviews", query_string={"limit": 2})
+    data = r.get_json()
+    assert len(data["reviews"]) == 2
+
+    # date range (inclusive epoch ms): only the middle two card-1 reviews
+    r = review_client.get(
+        "/api/v1/reviews",
+        query_string={
+            "start_date": 1_700_000_001_000,
+            "end_date": 1_700_000_002_000,
+        },
+    )
+    data = r.get_json()
+    assert [row["review_time"] for row in data["reviews"]] == [
+        1_700_000_001_000,
+        1_700_000_002_000,
+    ]
+
+
+def test_list_reviews_pagination_no_dupes_no_gaps(
+    review_app: Flask, review_client: FlaskClient
+) -> None:
+    _seed_deck_note_card(review_app)
+    base = 1_700_000_000_000
+    n = 5
+    for i in range(n):
+        r = review_client.post(
+            "/api/v1/cards/1/review",
+            json={"rating": 3, "duration_ms": 10, "reviewed_at": base + i * 1000},
+        )
+        assert r.status_code == 201
+
+    collected: list[int] = []
+    cursor = None
+    pages = 0
+    while True:
+        qs: dict[str, object] = {"limit": 2}
+        if cursor is not None:
+            qs["cursor"] = cursor
+        r = review_client.get("/api/v1/reviews", query_string=qs)
+        assert r.status_code == 200
+        data = r.get_json()
+        collected.extend(row["review_time"] for row in data["reviews"])
+        pages += 1
+        cursor = data["next_cursor"]
+        if cursor is None:
+            break
+        assert pages <= 10  # guard against a pagination loop
+
+    assert pages == 3  # 2 + 2 + 1
+    assert collected == [base + i * 1000 for i in range(n)]  # ordered, no dupes/gaps
+
+
+def test_review_validation_and_missing_card(
+    review_app: Flask, review_client: FlaskClient
+) -> None:
+    _seed_deck_note_card(review_app)
+
+    for bad_rating in (0, 5, "x"):
+        r = review_client.post(
+            "/api/v1/cards/1/review", json={"rating": bad_rating, "duration_ms": 1}
+        )
+        assert r.status_code == 422, bad_rating
+        assert r.get_json()["error"]["code"] == "validation_error"
+
+    r = review_client.post("/api/v1/cards/1/review", json={"duration_ms": 1})
+    assert r.status_code == 422
+
+    r = review_client.post(
+        "/api/v1/cards/1/review", json={"rating": 3, "duration_ms": -1}
+    )
+    assert r.status_code == 422
+
+    r = review_client.post("/api/v1/cards/9999/review", json={"rating": 3})
+    assert r.status_code == 404
+    assert r.get_json()["error"]["code"] == "not_found"
+
+    # Nothing was persisted for the failed requests.
+    count = _fetch_one(review_app, "SELECT COUNT(*) AS n FROM reviews_fsrs")
+    assert count["n"] == 0

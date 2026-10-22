@@ -1,0 +1,1319 @@
+"""Hand-written OpenAPI metadata for every academic-api route.
+
+Design: design/05 §5.3 (resource table, ``/api/v1`` base path, cursor
+pagination), design/05 §5.8 (structured error envelope), design/07 §7.3
+(export manifest layout).
+
+This module holds DATA ONLY — the per-route documentation table and the
+component schemas. The document assembly lives in ``app/api/openapi.py``.
+
+Why the split: the metadata table is long, and keeping it apart from the
+builder makes both reviewable in isolation. The table is keyed by
+``(flask_rule, HTTP_METHOD)`` — e.g. ``("/api/v1/cards/<int:card_id>", "GET")``
+— so every entry lines up 1:1 with a ``app.url_map`` rule and can be audited
+against it directly.
+
+The table MUST cover every live route: ``app/api/openapi.py`` falls back to a
+generated default for undocumented routes (so the endpoint never crashes),
+while ``tests/test_openapi.py`` asserts full coverage — that combination is
+what makes route drift impossible to merge unnoticed.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+__all__ = [
+    "COMPONENT_SCHEMAS",
+    "ROUTE_DOCS",
+    "TAGS",
+    "RouteDoc",
+]
+
+
+@dataclass(frozen=True)
+class RouteDoc:
+    """Hand-written documentation for one ``(rule, method)`` operation."""
+
+    summary: str
+    description: str
+    tags: tuple[str, ...]
+    responses: dict[str, dict[str, Any]]
+    parameters: tuple[dict[str, Any], ...] = ()
+    request_body: dict[str, Any] | None = None
+
+
+# ---------------------------------------------------------------------------
+# Schema helpers
+# ---------------------------------------------------------------------------
+
+
+def _ref(name: str) -> dict[str, Any]:
+    """JSON-Schema reference to a component schema."""
+    return {"$ref": f"#/components/schemas/{name}"}
+
+
+def _error_response(description: str) -> dict[str, Any]:
+    """Standard structured error response (design/05 §5.8)."""
+    return {
+        "description": description,
+        "content": {"application/json": {"schema": _ref("Error")}},
+    }
+
+
+def _json_response(description: str, schema: dict[str, Any]) -> dict[str, Any]:
+    """JSON success response carrying ``schema``."""
+    return {
+        "description": description,
+        "content": {"application/json": {"schema": schema}},
+    }
+
+
+def _json_body(
+    schema: dict[str, Any], *, required: bool = True
+) -> dict[str, Any]:
+    """JSON request body wrapping ``schema``."""
+    return {
+        "required": required,
+        "content": {"application/json": {"schema": schema}},
+    }
+
+
+def _query(
+    name: str,
+    schema: dict[str, Any],
+    description: str,
+    *,
+    required: bool = False,
+) -> dict[str, Any]:
+    """Query-string parameter entry."""
+    return {
+        "name": name,
+        "in": "query",
+        "required": required,
+        "description": description,
+        "schema": schema,
+    }
+
+
+_LIMIT_SCHEMA: dict[str, Any] = {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 1000,
+    "default": 50,
+}
+_CURSOR_SCHEMA: dict[str, Any] = {"type": ["string", "null"]}
+
+
+# ---------------------------------------------------------------------------
+# Component schemas
+# ---------------------------------------------------------------------------
+
+COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
+    "Error": {
+        "type": "object",
+        "description": "Standard error envelope returned by every endpoint (design/05 §5.8).",
+        "required": ["error"],
+        "properties": {
+            "error": {
+                "type": "object",
+                "required": ["code", "message"],
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Machine-readable error code (e.g. `validation_error`).",
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable error message.",
+                    },
+                },
+            }
+        },
+    },
+    "FeatureFlags": {
+        "type": "object",
+        "description": "Non-secret feature flags and posture (secrets are never exposed).",
+        "required": ["tailscale_only", "sis_enabled", "sis_automation"],
+        "properties": {
+            "tailscale_only": {"type": "boolean"},
+            "sis_enabled": {"type": "boolean"},
+            "sis_automation": {"type": "boolean"},
+        },
+    },
+    "ConfigResponse": {
+        "type": "object",
+        "description": "Runtime posture of the API process (design/05 §5.3).",
+        "required": ["version", "bind", "port", "debug", "flags"],
+        "properties": {
+            "version": {"type": "string"},
+            "bind": {"type": "string", "description": "Bind address (Tailscale-only posture, design/06 §6.2)."},
+            "port": {"type": "integer"},
+            "debug": {"type": "boolean"},
+            "flags": _ref("FeatureFlags"),
+        },
+    },
+    "Health": {
+        "type": "object",
+        "description": "Liveness payload — the process is up and serving JSON.",
+        "required": ["status", "version"],
+        "properties": {
+            "status": {"type": "string", "examples": ["ok"]},
+            "version": {"type": "string"},
+        },
+    },
+    "Readiness": {
+        "type": "object",
+        "description": "Readiness payload — data dir present and DB integrity checked.",
+        "required": ["ready", "db", "checks"],
+        "properties": {
+            "ready": {"type": "boolean"},
+            "db": {
+                "type": "string",
+                "enum": ["ok", "error", "unavailable"],
+                "description": "`unavailable` while the db module is absent; `error` fails readiness.",
+            },
+            "checks": {
+                "type": "object",
+                "properties": {"data_dir": {"type": "boolean"}},
+            },
+        },
+    },
+    "AuthStatus": {
+        "type": "object",
+        "description": "Session state and which second factors are configured (never secrets).",
+        "required": ["authenticated", "pin_required", "totp_required"],
+        "properties": {
+            "authenticated": {"type": "boolean"},
+            "pin_required": {"type": "boolean"},
+            "totp_required": {"type": "boolean"},
+        },
+    },
+    "LoginRequest": {
+        "type": "object",
+        "description": "Login payload — the PIN is required only when one is configured.",
+        "properties": {
+            "pin": {"type": "string", "description": "Login PIN (ignored when no PIN is configured)."},
+            "totp": {"type": "string", "description": "6-digit TOTP code (required only when TOTP is enabled)."},
+        },
+    },
+    "Deck": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+            "id": {"type": "integer"},
+            "name": {"type": "string"},
+        },
+    },
+    "DeckList": {
+        "type": "object",
+        "required": ["decks", "next_cursor"],
+        "properties": {
+            "decks": {"type": "array", "items": _ref("Deck")},
+            "next_cursor": {
+                "type": ["string", "null"],
+                "description": "Opaque keyset cursor for the next page (`null` on the last page).",
+            },
+        },
+    },
+    "DeckWrite": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+            "name": {"type": "string", "minLength": 1, "description": "Deck name — non-empty."},
+        },
+    },
+    "Card": {
+        "type": "object",
+        "description": "Card joined with its note fields and deck name.",
+        "required": [
+            "id",
+            "note_id",
+            "deck_id",
+            "ord",
+            "due",
+            "source",
+            "model_id",
+            "flds",
+            "sfld",
+            "tags",
+            "deck_name",
+        ],
+        "properties": {
+            "id": {"type": "integer"},
+            "note_id": {"type": "integer"},
+            "deck_id": {"type": ["integer", "null"], "description": "`null` for a detached card."},
+            "ord": {"type": "integer", "description": "Card ordinal inside its note."},
+            "due": {"type": ["integer", "null"], "description": "Anki due day."},
+            "source": {"type": "string", "description": "Origin of the row (e.g. `apkg`)."},
+            "model_id": {"type": ["integer", "null"], "description": "Anki note model id."},
+            "flds": {"type": "string", "description": "Raw note fields."},
+            "sfld": {"type": "string", "description": "Sort field (defaults to `flds`)."},
+            "tags": {"type": "string"},
+            "deck_name": {"type": ["string", "null"]},
+        },
+    },
+    "CardList": {
+        "type": "object",
+        "required": ["cards", "next_cursor"],
+        "properties": {
+            "cards": {"type": "array", "items": _ref("Card")},
+            "next_cursor": {"type": ["string", "null"]},
+        },
+    },
+    "CardCreate": {
+        "type": "object",
+        "required": ["deck_id"],
+        "properties": {
+            "deck_id": {"type": "integer", "description": "Target deck — must exist."},
+            "ord": {"type": "integer", "default": 0},
+            "due": {"type": ["integer", "null"]},
+            "model_id": {"type": ["integer", "null"]},
+            "flds": {"type": "string", "default": ""},
+            "sfld": {"type": "string", "description": "Defaults to `flds` (Anki semantics)."},
+            "tags": {"type": "string", "default": ""},
+            "source": {"type": "string", "default": "apkg"},
+        },
+    },
+    "CardUpdate": {
+        "type": "object",
+        "description": "Partial card/note update — unknown fields are ignored.",
+        "properties": {
+            "deck_id": {"type": "integer", "description": "Target deck — must exist."},
+            "ord": {"type": "integer"},
+            "due": {"type": ["integer", "null"], "description": "`null` clears the due day."},
+            "flds": {"type": "string"},
+            "sfld": {"type": "string"},
+            "tags": {"type": "string"},
+        },
+    },
+    "CardState": {
+        "type": "object",
+        "description": "FSRS card state (design/02 §2.3).",
+        "required": ["stability", "difficulty", "lapses", "reps", "state"],
+        "properties": {
+            "stability": {"type": "number"},
+            "difficulty": {"type": "number"},
+            "lapses": {"type": "integer"},
+            "reps": {"type": "integer"},
+            "state": {
+                "type": "integer",
+                "enum": [0, 1, 2, 3],
+                "description": "0 New, 1 Review, 2 Relearning, 3 Learning.",
+            },
+        },
+    },
+    "ReviewRecord": {
+        "type": "object",
+        "description": "One row of the review history (`reviews_fsrs`).",
+        "required": [
+            "id",
+            "card_id",
+            "review_time",
+            "delta_t",
+            "rating",
+            "review_state",
+            "duration_ms",
+            "sibling_key",
+        ],
+        "properties": {
+            "id": {"type": "integer"},
+            "card_id": {"type": "integer"},
+            "review_time": {
+                "type": "integer",
+                "description": "Epoch milliseconds UTC.",
+            },
+            "delta_t": {"type": "number", "description": "Elapsed days between reviews."},
+            "rating": {"type": "integer", "enum": [1, 2, 3, 4]},
+            "review_state": {"type": "integer", "enum": [0, 1, 2, 3]},
+            "duration_ms": {"type": "integer", "description": "Answer time in milliseconds."},
+            "sibling_key": {"type": ["string", "null"], "description": "Sibling burst key (`nid:<note_id>`)."},
+        },
+    },
+    "ReviewList": {
+        "type": "object",
+        "required": ["reviews", "next_cursor"],
+        "properties": {
+            "reviews": {"type": "array", "items": _ref("ReviewRecord")},
+            "next_cursor": {"type": ["string", "null"]},
+        },
+    },
+    "ReviewRequest": {
+        "type": "object",
+        "required": ["rating"],
+        "properties": {
+            "rating": {"type": "integer", "enum": [1, 2, 3, 4], "description": "1 Again, 2 Hard, 3 Good, 4 Easy."},
+            "duration_ms": {"type": "integer", "minimum": 0, "default": 0},
+            "reviewed_at": {
+                "type": ["integer", "string", "null"],
+                "description": "Epoch milliseconds or ISO 8601; defaults to now.",
+            },
+            "delta_t_days": {
+                "type": ["number", "null"],
+                "description": "Elapsed days — wins over the value derived from the card state.",
+            },
+        },
+    },
+    "ReviewResult": {
+        "type": "object",
+        "description": "Outcome of a review submission including the updated FSRS state.",
+        "required": ["card_id", "rating", "duration_ms", "delta_t_days", "updated_state"],
+        "properties": {
+            "card_id": {"type": "integer"},
+            "rating": {"type": "integer", "enum": [1, 2, 3, 4]},
+            "duration_ms": {"type": "integer"},
+            "delta_t_days": {"type": "number"},
+            "updated_state": _ref("CardState"),
+        },
+    },
+    "JobDefinition": {
+        "type": "object",
+        "description": "A scheduled job known to the registry.",
+        "required": ["name", "description", "schedule", "enabled", "idempotency_scope"],
+        "properties": {
+            "name": {"type": "string"},
+            "description": {"type": "string"},
+            "schedule": {
+                "type": ["object", "string", "null"],
+                "description": "Cron-like schedule expression or trigger mapping.",
+            },
+            "enabled": {"type": "boolean"},
+            "idempotency_scope": {"type": "string"},
+        },
+    },
+    "JobRun": {
+        "type": "object",
+        "description": "One execution of a job.",
+        "required": ["id", "status", "started_at", "finished_at", "error", "run_key"],
+        "properties": {
+            "id": {"type": "integer"},
+            "status": {"type": "string", "examples": ["success", "failed", "running"]},
+            "started_at": {"type": ["string", "null"]},
+            "finished_at": {"type": ["string", "null"]},
+            "error": {"type": ["string", "null"]},
+            "run_key": {"type": ["string", "null"], "description": "Idempotency key of the run."},
+        },
+    },
+    "JobLogEntry": {
+        "type": "object",
+        "description": "One log line emitted during a job run.",
+        "required": ["id", "run_id", "ts", "level", "message"],
+        "properties": {
+            "id": {"type": "integer"},
+            "run_id": {"type": "integer"},
+            "ts": {"type": "string"},
+            "level": {"type": "string"},
+            "message": {"type": "string"},
+        },
+    },
+    "JobSummary": {
+        "type": "object",
+        "description": "A job plus a summary of its most recent run.",
+        "required": ["name", "description", "schedule", "enabled", "idempotency_scope", "last_run"],
+        "properties": {
+            "name": {"type": "string"},
+            "description": {"type": "string"},
+            "schedule": {"type": ["object", "string", "null"]},
+            "enabled": {"type": "boolean"},
+            "idempotency_scope": {"type": "string"},
+            "last_run": {
+                "type": ["object", "null"],
+                "description": "Latest run — `{id, status, summary, started_at, finished_at}`.",
+            },
+        },
+    },
+    "JobList": {
+        "type": "object",
+        "required": ["jobs"],
+        "properties": {"jobs": {"type": "array", "items": _ref("JobSummary")}},
+    },
+    "JobDetail": {
+        "type": "object",
+        "required": ["job", "runs", "logs"],
+        "properties": {
+            "job": _ref("JobDefinition"),
+            "runs": {"type": "array", "items": _ref("JobRun")},
+            "logs": {"type": "array", "items": _ref("JobLogEntry")},
+        },
+    },
+    "JobRunResult": {
+        "type": "object",
+        "description": "Outcome of a manually triggered job run.",
+        "required": ["ok", "summary", "counters", "run_id"],
+        "properties": {
+            "ok": {"type": "boolean"},
+            "summary": {"type": "string"},
+            "counters": {"type": "object", "additionalProperties": True},
+            "run_id": {"type": ["integer", "null"]},
+        },
+    },
+    "JobRunRequest": {
+        "type": "object",
+        "properties": {
+            "force": {
+                "type": "boolean",
+                "default": False,
+                "description": "Accepted for backward compatibility; manual runs are ad-hoc.",
+            }
+        },
+    },
+    "ExportFile": {
+        "type": "object",
+        "description": "One member of an export archive.",
+        "required": ["path", "size", "sha256"],
+        "properties": {
+            "path": {"type": "string"},
+            "size": {"type": "integer"},
+            "sha256": {"type": "string"},
+        },
+    },
+    "ExportManifest": {
+        "type": "object",
+        "description": "Manifest of an export archive (design/07 §7.3.2).",
+        "required": [
+            "export_id",
+            "created_at",
+            "created_by",
+            "scopes",
+            "unsupported_scopes",
+            "files",
+            "schema_versions",
+            "includes_secrets",
+        ],
+        "properties": {
+            "export_id": {"type": "string"},
+            "created_at": {"type": "string", "description": "UTC ISO-8601 timestamp."},
+            "created_by": {"type": "string"},
+            "scopes": {
+                "type": "array",
+                "items": {"type": "string", "enum": ["fsrs", "grades", "jobs", "meta", "config"]},
+                "description": "Scopes actually exported.",
+            },
+            "unsupported_scopes": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Requested scopes this API cannot export (recorded, never silently dropped).",
+            },
+            "files": {"type": "array", "items": _ref("ExportFile")},
+            "schema_versions": {"type": "object", "additionalProperties": {"type": "integer"}},
+            "includes_secrets": {
+                "type": "boolean",
+                "const": False,
+                "description": "Always false — secrets are never exported (design/06 §6.6).",
+            },
+        },
+    },
+    "ExportCreated": {
+        "type": "object",
+        "required": ["export_id", "manifest"],
+        "properties": {
+            "export_id": {"type": "string"},
+            "manifest": _ref("ExportManifest"),
+        },
+    },
+    "ExportList": {
+        "type": "object",
+        "required": ["exports"],
+        "properties": {
+            "exports": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["export_id", "manifest"],
+                    "properties": {
+                        "export_id": {"type": "string"},
+                        "manifest": _ref("ExportManifest"),
+                    },
+                },
+            }
+        },
+    },
+    "ExportCreateRequest": {
+        "type": "object",
+        "properties": {
+            "scopes": {
+                "type": "array",
+                "default": [],
+                "items": {"type": "string"},
+                "description": "Requested export scopes; unsupported ones are reported in the manifest.",
+            }
+        },
+    },
+    "SessionPlan": {
+        "type": "object",
+        "description": "A built study-session queue (design/02 §2.5).",
+        "required": ["session_id", "queue", "max_cards", "easy_day_factor", "cooldown_seconds", "sibling_key"],
+        "properties": {
+            "session_id": {"type": "string", "format": "uuid"},
+            "queue": {"type": "array", "items": {"type": "object", "additionalProperties": True}},
+            "max_cards": {"type": "integer"},
+            "easy_day_factor": {"type": "number"},
+            "cooldown_seconds": {"type": "integer"},
+            "sibling_key": {"type": ["string", "null"]},
+        },
+    },
+    "SessionRequest": {
+        "type": "object",
+        "description": "Session planner inputs — an explicit card list or a deck filter.",
+        "properties": {
+            "cards": {"type": "array", "items": {"type": "object", "additionalProperties": True}},
+            "deck_id": {"type": ["integer", "null"], "description": "Used when `cards` is empty."},
+            "max_cards": {"type": "integer", "default": 20},
+            "easy_day_factor": {"type": "number", "default": 1.0},
+            "cooldown_seconds": {"type": "integer", "default": 0},
+            "sibling_key": {"type": ["string", "null"]},
+        },
+    },
+    "ScholarshipRequest": {
+        "type": "object",
+        "description": "Scholarship calculation input (mffkit calculation rules).",
+        "properties": {
+            "results": {
+                "type": "array",
+                "default": [],
+                "items": {
+                    "type": "object",
+                    "required": ["course_code", "control_type", "grade_value", "credits"],
+                    "properties": {
+                        "course_code": {"type": "string"},
+                        "course_name": {"type": ["string", "null"]},
+                        "control_type": {"type": "string", "examples": ["exam", "credit"]},
+                        "grade_value": {"type": "number"},
+                        "credits": {"type": "number"},
+                        "recognized": {"type": "boolean", "default": False},
+                    },
+                },
+            },
+            "group": {"type": "string", "examples": ["II"]},
+            "year_of_study": {"type": ["integer", "null"]},
+            "semester": {"type": ["integer", "null"]},
+            "standard_duration_years": {"type": ["integer", "null"]},
+            "credits_obtained_year": {"type": ["number", "null"]},
+            "credits_obtained_total": {"type": ["number", "null"]},
+        },
+    },
+    "ScholarshipResult": {
+        "type": "object",
+        "description": "Scholarship calculation outcome.",
+        "required": [
+            "weighted_average",
+            "total_credits_included",
+            "total_weighted_sum",
+            "gradeable_results_count",
+            "base_checks",
+            "base_eligible",
+            "groups",
+            "best_group",
+            "amount_kc",
+            "rule_version",
+            "effective_from",
+        ],
+        "properties": {
+            "weighted_average": {"type": ["number", "null"]},
+            "total_credits_included": {"type": "number"},
+            "total_weighted_sum": {"type": "number"},
+            "gradeable_results_count": {"type": "integer"},
+            "base_checks": {"type": "array", "items": {"type": "object", "additionalProperties": True}},
+            "base_eligible": {"type": "boolean"},
+            "groups": {"type": "array", "items": {"type": "object", "additionalProperties": True}},
+            "best_group": {"type": ["object", "null"]},
+            "amount_kc": {"type": ["integer", "null"], "description": "Scholarship amount in CZK."},
+            "rule_version": {"type": "string"},
+            "effective_from": {"type": "string"},
+            "period_id": {"type": ["integer", "null"]},
+            "result_id": {"type": ["integer", "null"]},
+        },
+    },
+    "RecodexStatus": {
+        "type": "object",
+        "description": "ReCodEx sync state.",
+        "required": ["status", "last_synced"],
+        "properties": {
+            "status": {"type": "string", "examples": ["ok"]},
+            "last_synced": {"type": ["string", "null"], "description": "Timestamp of the last imported submission."},
+        },
+    },
+    "RecodexSyncResult": {
+        "type": "object",
+        "required": ["status", "job_id", "synced"],
+        "properties": {
+            "status": {"type": "string", "examples": ["ok"]},
+            "job_id": {"type": "string"},
+            "synced": {"type": "object", "additionalProperties": {"type": "integer"}},
+        },
+    },
+    "RecodexSyncRequest": {
+        "type": "object",
+        "properties": {
+            "instance_ids": {
+                "type": ["array", "null"],
+                "items": {"type": "string"},
+                "description": "Limit the sync to these course instances; all visible ones are synced otherwise.",
+            }
+        },
+    },
+    "SisGrade": {
+        "type": "object",
+        "description": "One normalized grade row from the SIS export.",
+        "required": [
+            "id",
+            "course_code",
+            "course_name",
+            "semester",
+            "control_type",
+            "grade_value",
+            "credits",
+            "recognized",
+            "attempt",
+            "passed",
+            "imported_at",
+            "source",
+            "checksum",
+            "parsed_at",
+        ],
+        "properties": {
+            "id": {"type": "integer"},
+            "course_code": {"type": ["string", "null"]},
+            "course_name": {"type": ["string", "null"]},
+            "semester": {"type": ["string", "null"]},
+            "control_type": {"type": ["string", "null"]},
+            "grade_value": {"type": ["number", "string", "null"]},
+            "credits": {"type": ["number", "null"]},
+            "recognized": {"type": ["boolean", "null"]},
+            "attempt": {"type": ["integer", "null"]},
+            "passed": {"type": ["boolean", "null"]},
+            "imported_at": {"type": ["string", "null"]},
+            "source": {"type": ["string", "null"]},
+            "checksum": {"type": ["string", "null"]},
+            "parsed_at": {"type": ["string", "null"]},
+        },
+    },
+    "SisGradeList": {
+        "type": "object",
+        "required": ["grades", "next_cursor"],
+        "properties": {
+            "grades": {"type": "array", "items": _ref("SisGrade")},
+            "next_cursor": {"type": ["string", "null"]},
+        },
+    },
+    "SisImportResult": {
+        "type": "object",
+        "required": ["count", "inserted", "updated", "warnings", "provenance", "job_id", "grades"],
+        "properties": {
+            "count": {"type": "integer"},
+            "inserted": {"type": "integer"},
+            "updated": {"type": "integer"},
+            "warnings": {"type": "array", "items": {"type": "string"}},
+            "provenance": {"type": "object", "additionalProperties": True},
+            "job_id": {"type": "string"},
+            "grades": {"type": "array", "items": {"type": "object", "additionalProperties": True}},
+        },
+    },
+    "ApkgImportResult": {
+        "type": "object",
+        "description": "Result of an .apkg import (rows copied per table).",
+        "required": ["status", "job_id", "merged"],
+        "properties": {
+            "status": {"type": "string", "examples": ["ok"]},
+            "job_id": {"type": "string"},
+            "merged": {"type": "object", "additionalProperties": {"type": "integer"}},
+        },
+    },
+    "ImportJob": {
+        "type": "object",
+        "description": "A finished import job (process-local registry).",
+        "required": ["job_id", "status", "kind", "summary", "recorded_at"],
+        "properties": {
+            "job_id": {"type": "string"},
+            "status": {"type": "string", "examples": ["completed"]},
+            "kind": {"type": "string", "examples": ["apkg", "sis", "recodex"]},
+            "summary": {"type": "object", "additionalProperties": True},
+            "recorded_at": {"type": "string"},
+        },
+    },
+}
+
+
+# ---------------------------------------------------------------------------
+# Tag catalogue
+# ---------------------------------------------------------------------------
+
+TAGS: list[dict[str, str]] = [
+    {"name": "admin", "description": "Health, runtime posture and scheduled jobs."},
+    {"name": "auth", "description": "Session gate (PIN/TOTP), login, logout and session status."},
+    {"name": "decks", "description": "FSRS deck CRUD."},
+    {"name": "cards", "description": "Card CRUD and review submission."},
+    {"name": "reviews", "description": "Review history for analytics."},
+    {"name": "scheduler", "description": "Study-session queue planning."},
+    {"name": "imports", "description": "Anki .apkg ingestion and import-job status."},
+    {"name": "mff", "description": "MFF UK integration: ReCodEx sync and SIS grades."},
+    {"name": "scholarship", "description": "Scholarship calculation."},
+    {"name": "exports", "description": "Data export archives (design/07 §7.3)."},
+    {"name": "openapi", "description": "The OpenAPI description of this API."},
+]
+
+
+# ---------------------------------------------------------------------------
+# Route documentation table
+# ---------------------------------------------------------------------------
+
+ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
+    # -- admin -------------------------------------------------------------
+    ("/api/v1/admin/config", "GET"): RouteDoc(
+        summary="Read runtime posture and feature flags",
+        description=(
+            "Returns the non-secret runtime posture (bind address, port, debug mode) and the "
+            "public feature flags. Secrets (session secret, PIN, TOTP secret) are never included — "
+            "flags are changed through the environment only (design/05 §5.3, design/06 §6.6)."
+        ),
+        tags=("admin",),
+        responses={
+            "200": _json_response("Current posture and feature flags.", _ref("ConfigResponse")),
+            "500": _error_response("Unexpected server error."),
+        },
+    ),
+    ("/api/v1/admin/config", "PATCH"): RouteDoc(
+        summary="Config updates are not supported",
+        description=(
+            "Always fails with 501: configuration is mutated through the environment, never "
+            "through the API — the endpoint exists so clients get a structured error instead of "
+            "a 404 (design/05 §5.3, design/06 §6.6)."
+        ),
+        tags=("admin",),
+        responses={"501": _error_response("Config is read-only via the API.")},
+    ),
+    ("/api/v1/admin/health", "GET"): RouteDoc(
+        summary="Liveness probe",
+        description=(
+            "Reports that the process is up and serving JSON. Never touches a dependency, so it "
+            "stays green even when the database is broken (design/05 §5.3)."
+        ),
+        tags=("admin",),
+        responses={
+            "200": _json_response("The process is alive.", _ref("Health")),
+            "500": _error_response("Unexpected server error."),
+        },
+    ),
+    ("/api/v1/admin/health/ready", "GET"): RouteDoc(
+        summary="Readiness probe",
+        description=(
+            "Checks that the data directory exists and that the database passes "
+            "`PRAGMA integrity_check`. Answers 200 when ready and 503 otherwise; a missing db "
+            "module degrades to `db: unavailable` while still reporting ready (design/01 §1.4)."
+        ),
+        tags=("admin",),
+        responses={
+            "200": _json_response("The service is ready to serve traffic.", _ref("Readiness")),
+            "503": _json_response("Not ready — data dir missing or the database is unhealthy.", _ref("Readiness")),
+        },
+    ),
+    ("/api/v1/admin/jobs", "GET"): RouteDoc(
+        summary="List registered jobs",
+        description=(
+            "Lists every job known to the registry with its schedule, enabled flag, idempotency "
+            "scope and a summary of the most recent run."
+        ),
+        tags=("admin",),
+        responses={
+            "200": _json_response("The registered jobs.", _ref("JobList")),
+            "500": _error_response("Unexpected server error."),
+        },
+    ),
+    ("/api/v1/admin/jobs/<name>", "GET"): RouteDoc(
+        summary="Read one job with its runs and logs",
+        description=(
+            "Returns the job definition plus its recent runs (at most 20) and the log lines of "
+            "those runs."
+        ),
+        tags=("admin",),
+        responses={
+            "200": _json_response("The job, its runs and logs.", _ref("JobDetail")),
+            "404": _error_response("No job with this name."),
+            "500": _error_response("Unexpected server error."),
+        },
+    ),
+    ("/api/v1/admin/jobs/<name>/run", "POST"): RouteDoc(
+        summary="Run a job now",
+        description=(
+            "Triggers the job synchronously. Manual invocations are ad-hoc (`run_key` is null) "
+            "and always execute. A job that raises is reported as `ok: false` with a 200 status; "
+            "an unknown job name is a 404."
+        ),
+        tags=("admin",),
+        request_body=_json_body(_ref("JobRunRequest"), required=False),
+        responses={
+            "200": _json_response("The job finished — inspect `ok` for success.", _ref("JobRunResult")),
+            "404": _error_response("No job with this name."),
+            "500": _error_response("Unexpected server error."),
+        },
+    ),
+    # -- auth --------------------------------------------------------------
+    ("/api/v1/auth/login", "POST"): RouteDoc(
+        summary="Log in and obtain a session cookie",
+        description=(
+            "Validates the PIN (constant-time comparison) and, when enabled, the TOTP code, then "
+            "issues the signed `session` cookie (Secure, HttpOnly, SameSite=Lax). In presence "
+            "mode — no PIN and no TOTP configured — the call succeeds without credentials and "
+            "still issues the cookie (design/05 §5.2)."
+        ),
+        tags=("auth",),
+        request_body=_json_body(_ref("LoginRequest"), required=False),
+        responses={
+            "200": _json_response("Logged in — the session cookie is set.", _ref("AuthStatus")),
+            "400": _error_response("Malformed body or non-string credential field."),
+            "401": _error_response("Invalid or missing PIN/TOTP."),
+            "503": _error_response("TOTP is enabled but the configured secret is invalid."),
+        },
+    ),
+    ("/api/v1/auth/logout", "POST"): RouteDoc(
+        summary="Log out and clear the session cookie",
+        description="Clears the server-side session and expires the `session` cookie.",
+        tags=("auth",),
+        responses={
+            "200": _json_response("Logged out.", _ref("AuthStatus")),
+            "500": _error_response("Unexpected server error."),
+        },
+    ),
+    ("/api/v1/auth/status", "GET"): RouteDoc(
+        summary="Read the session state",
+        description=(
+            "Reports whether the caller carries an authenticated session and which factors are "
+            "configured. Never exposes secrets."
+        ),
+        tags=("auth",),
+        responses={
+            "200": _json_response("The current session state.", _ref("AuthStatus")),
+            "500": _error_response("Unexpected server error."),
+        },
+    ),
+    # -- cards -------------------------------------------------------------
+    ("/api/v1/cards", "GET"): RouteDoc(
+        summary="List cards",
+        description=(
+            "Returns cards joined with their note fields and deck name, ordered by id. Supports "
+            "an optional deck filter and keyset pagination on id; `limit` defaults to 50 and is "
+            "clamped to 1..1000."
+        ),
+        tags=("cards",),
+        parameters=(
+            _query("limit", dict(_LIMIT_SCHEMA), "Page size (1..1000, default 50)."),
+            _query("cursor", dict(_CURSOR_SCHEMA), "Opaque cursor from a previous `next_cursor`."),
+            _query("deck_id", {"type": "integer"}, "Only return cards of this deck."),
+        ),
+        responses={
+            "200": _json_response("A page of cards.", _ref("CardList")),
+            "400": _error_response("Invalid `deck_id` or cursor."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/cards", "POST"): RouteDoc(
+        summary="Create a card",
+        description=(
+            "Creates the note, the card and its FSRS state row in one transaction. `deck_id` is "
+            "required and must reference an existing deck; a fresh card starts with stability 0, "
+            "difficulty 0, state 0 (New) — see design/02 §2.3."
+        ),
+        tags=("cards",),
+        request_body=_json_body(_ref("CardCreate")),
+        responses={
+            "201": _json_response("The created card.", _ref("Card")),
+            "400": _error_response("Missing or malformed field."),
+            "404": _error_response("The referenced deck does not exist."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/cards/<int:card_id>", "GET"): RouteDoc(
+        summary="Read one card",
+        description="Returns the card joined with its note fields and deck name.",
+        tags=("cards",),
+        responses={
+            "200": _json_response("The card.", _ref("Card")),
+            "404": _error_response("No card with this id."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/cards/<int:card_id>", "PATCH"): RouteDoc(
+        summary="Update a card",
+        description=(
+            "Updates card fields (`deck_id`, `ord`, `due`) and/or the shared note fields "
+            "(`flds`, `sfld`, `tags`). Unknown body fields are ignored; a `deck_id` must "
+            "reference an existing deck."
+        ),
+        tags=("cards",),
+        request_body=_json_body(_ref("CardUpdate"), required=False),
+        responses={
+            "200": _json_response("The updated card.", _ref("Card")),
+            "400": _error_response("Malformed field value."),
+            "404": _error_response("No card with this id, or the target deck does not exist."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/cards/<int:card_id>", "DELETE"): RouteDoc(
+        summary="Delete a card",
+        description=(
+            "Deletes the card, its FSRS state and its review rows in one transaction. The shared "
+            "note is removed only when no other card references it."
+        ),
+        tags=("cards",),
+        responses={
+            "204": {"description": "The card was deleted."},
+            "404": _error_response("No card with this id."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/cards/<int:card_id>/review", "POST"): RouteDoc(
+        summary="Submit a review for a card",
+        description=(
+            "Records a review (rating, duration) and returns the updated FSRS state. A new row "
+            "yields 201; resubmitting the same `(card_id, review_time)` pair is idempotent and "
+            "yields 200 with the previously persisted state (design/05 §5.4)."
+        ),
+        tags=("cards",),
+        request_body=_json_body(_ref("ReviewRequest")),
+        responses={
+            "200": _json_response("Duplicate submission — the existing state is returned unchanged.", _ref("ReviewResult")),
+            "201": _json_response("The review was recorded.", _ref("ReviewResult")),
+            "400": _error_response("Malformed body."),
+            "404": _error_response("No card with this id."),
+            "422": _error_response("Invalid rating, duration or timestamp."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    # -- decks -------------------------------------------------------------
+    ("/api/v1/decks", "GET"): RouteDoc(
+        summary="List decks",
+        description=(
+            "Returns decks ordered by id with keyset pagination; `limit` defaults to 50 and is "
+            "clamped to 1..1000."
+        ),
+        tags=("decks",),
+        parameters=(
+            _query("limit", dict(_LIMIT_SCHEMA), "Page size (1..1000, default 50)."),
+            _query("cursor", dict(_CURSOR_SCHEMA), "Opaque cursor from a previous `next_cursor`."),
+        ),
+        responses={
+            "200": _json_response("A page of decks.", _ref("DeckList")),
+            "400": _error_response("Invalid cursor."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/decks", "POST"): RouteDoc(
+        summary="Create a deck",
+        description=(
+            "Creates a deck. `name` must be a non-empty string; duplicate names are allowed "
+            "because the schema declares no unique constraint on `decks.name`."
+        ),
+        tags=("decks",),
+        request_body=_json_body(_ref("DeckWrite")),
+        responses={
+            "201": _json_response("The created deck.", _ref("Deck")),
+            "400": _error_response("`name` is missing or empty."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/decks/<int:deck_id>", "GET"): RouteDoc(
+        summary="Read one deck",
+        description="Returns the deck with its id and name.",
+        tags=("decks",),
+        responses={
+            "200": _json_response("The deck.", _ref("Deck")),
+            "404": _error_response("No deck with this id."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/decks/<int:deck_id>", "PATCH"): RouteDoc(
+        summary="Update a deck",
+        description="Renames the deck. Unknown body fields are ignored.",
+        tags=("decks",),
+        request_body=_json_body(_ref("DeckWrite"), required=False),
+        responses={
+            "200": _json_response("The updated deck.", _ref("Deck")),
+            "400": _error_response("`name` must be a non-empty string."),
+            "404": _error_response("No deck with this id."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/decks/<int:deck_id>", "DELETE"): RouteDoc(
+        summary="Delete a deck",
+        description=(
+            "Deletes the deck and detaches its cards (`cards.deck_id` becomes null). The cards, "
+            "notes, FSRS state and review history are preserved."
+        ),
+        tags=("decks",),
+        responses={
+            "204": {"description": "The deck was deleted."},
+            "404": _error_response("No deck with this id."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    # -- exports -----------------------------------------------------------
+    ("/api/v1/export", "GET"): RouteDoc(
+        summary="List exports created by this process",
+        description="Returns the export manifests of every archive created by this process.",
+        tags=("exports",),
+        responses={
+            "200": _json_response("The known exports.", _ref("ExportList")),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/export", "POST"): RouteDoc(
+        summary="Create an export archive",
+        description=(
+            "Builds a `tar.gz` archive containing the requested scopes (`fsrs`, `grades`, "
+            "`jobs`, `meta`, `config`) plus a self-consistent `manifest.json`. Unsupported scopes "
+            "are reported in `unsupported_scopes` instead of failing the request, and secrets "
+            "are never included (design/07 §7.3)."
+        ),
+        tags=("exports",),
+        request_body=_json_body(_ref("ExportCreateRequest"), required=False),
+        responses={
+            "201": _json_response("The export was created.", _ref("ExportCreated")),
+            "422": _error_response("`scopes` is not a list."),
+            "503": _error_response("The database is unavailable or the archive could not be built."),
+        },
+    ),
+    ("/api/v1/export/<export_id>", "GET"): RouteDoc(
+        summary="Download an export archive",
+        description="Streams the export archive created by this process as an attachment.",
+        tags=("exports",),
+        responses={
+            "200": {
+                "description": "The export archive.",
+                "content": {
+                    "application/octet-stream": {
+                        "schema": {"type": "string", "format": "binary"}
+                    }
+                },
+            },
+            "404": _error_response("No export with this id."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    # -- imports -----------------------------------------------------------
+    ("/api/v1/import/<job_id>", "GET"): RouteDoc(
+        summary="Read the status of an import job",
+        description=(
+            "Imports run synchronously, so a record exists only after the work finished "
+            "(status `completed`). Failed imports leave no record."
+        ),
+        tags=("imports",),
+        responses={
+            "200": _json_response("The import job record.", _ref("ImportJob")),
+            "404": _error_response("No import job with this id."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/import/apkg", "POST"): RouteDoc(
+        summary="Import an Anki .apkg file",
+        description=(
+            "Uploads an .apkg archive, exports it through the `apkg2fsrs` CLI and merges the "
+            "result into cards.db in one transaction. Re-importing the same deck is idempotent."
+        ),
+        tags=("imports",),
+        request_body={
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["file"],
+                        "properties": {
+                            "file": {"type": "string", "format": "binary", "description": "The .apkg archive."}
+                        },
+                    }
+                }
+            },
+        },
+        responses={
+            "200": _json_response("The import finished — `merged` counts rows per table.", _ref("ApkgImportResult")),
+            "400": _error_response("Missing file, missing filename, or an invalid (non-zip) archive."),
+            "503": _error_response("The database or the apkg2fsrs binary is unavailable."),
+        },
+    ),
+    # -- mff ---------------------------------------------------------------
+    ("/api/v1/mff/recodex", "GET"): RouteDoc(
+        summary="Read the ReCodEx sync state",
+        description="Reports the timestamp of the most recently imported ReCodEx submission.",
+        tags=("mff",),
+        responses={
+            "200": _json_response("The ReCodEx sync state.", _ref("RecodexStatus")),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/mff/recodex", "POST"): RouteDoc(
+        summary="Sync ReCodEx into the local database",
+        description=(
+            "Read-only sync of courses, assignments and submissions. Requires "
+            "`RECODEX_ACCESS_TOKEN` in the environment — the token is never read from the "
+            "request body. Upstream failures surface as real errors (401/502/503), never as a "
+            "fake success (design/03 §3.3.1)."
+        ),
+        tags=("mff",),
+        request_body=_json_body(_ref("RecodexSyncRequest"), required=False),
+        responses={
+            "200": _json_response("The sync finished — `synced` counts rows per table.", _ref("RecodexSyncResult")),
+            "400": _error_response("Malformed body."),
+            "401": _error_response("The ReCodEx token is missing or rejected."),
+            "502": _error_response("The ReCodEx API returned an error."),
+            "503": _error_response("The database or mffkit is unavailable."),
+        },
+    ),
+    ("/api/v1/mff/sis", "GET"): RouteDoc(
+        summary="List imported SIS grades",
+        description=(
+            "Returns normalized grade rows ordered by id, optionally filtered by semester and "
+            "course code, with keyset pagination."
+        ),
+        tags=("mff",),
+        parameters=(
+            _query("limit", dict(_LIMIT_SCHEMA), "Page size (1..1000, default 50)."),
+            _query("cursor", dict(_CURSOR_SCHEMA), "Opaque cursor from a previous `next_cursor`."),
+            _query("semester", {"type": "string"}, "Only return grades of this semester."),
+            _query("course_code", {"type": "string"}, "Only return grades of this course."),
+        ),
+        responses={
+            "200": _json_response("A page of SIS grades.", _ref("SisGradeList")),
+            "400": _error_response("Invalid cursor."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/mff/sis", "POST"): RouteDoc(
+        summary="Import an SIS grade export",
+        description=(
+            "Parses an uploaded SIS export (CSV, JSON or XLSX) or a JSON body and upserts the "
+            "normalized grades into grades.db. Returns warnings instead of failing on "
+            "partially bad rows (design/05 §5.8)."
+        ),
+        tags=("mff",),
+        request_body={
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["file"],
+                        "properties": {
+                            "file": {"type": "string", "format": "binary", "description": "CSV, JSON or XLSX export."}
+                        },
+                    }
+                },
+                "application/json": {
+                    "schema": {
+                        "type": "object",
+                        "description": "Alternative to the file upload — the SIS payload as JSON.",
+                        "additionalProperties": True,
+                    }
+                },
+            },
+        },
+        responses={
+            "200": _json_response("The import finished.", _ref("SisImportResult")),
+            "400": _error_response("Neither a file nor a JSON body was provided, or the payload is unsupported."),
+            "503": _error_response("The database or mffkit.sis is unavailable."),
+        },
+    ),
+    # -- reviews -----------------------------------------------------------
+    ("/api/v1/reviews", "GET"): RouteDoc(
+        summary="List the review history",
+        description=(
+            "Returns review rows ordered by `(review_time, id)` ascending, optionally filtered by "
+            "card, deck and an inclusive date range. Date filters accept epoch milliseconds or "
+            "ISO 8601 and are compared against epoch-millisecond UTC timestamps."
+        ),
+        tags=("reviews",),
+        parameters=(
+            _query("limit", dict(_LIMIT_SCHEMA), "Page size (1..1000, default 50)."),
+            _query("cursor", dict(_CURSOR_SCHEMA), "Opaque cursor from a previous `next_cursor`."),
+            _query("card_id", {"type": "integer"}, "Only return reviews of this card."),
+            _query("deck_id", {"type": "integer"}, "Only return reviews of cards in this deck."),
+            _query(
+                "start_date",
+                {"type": ["string", "integer"]},
+                "Inclusive lower bound — epoch milliseconds or ISO 8601.",
+            ),
+            _query(
+                "end_date",
+                {"type": ["string", "integer"]},
+                "Inclusive upper bound — epoch milliseconds or ISO 8601.",
+            ),
+        ),
+        responses={
+            "200": _json_response("A page of review records.", _ref("ReviewList")),
+            "400": _error_response("Invalid cursor or filter value."),
+            "422": _error_response("A date filter is neither epoch milliseconds nor ISO 8601."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    # -- scheduler ---------------------------------------------------------
+    ("/api/v1/scheduler/session", "POST"): RouteDoc(
+        summary="Build a study session queue",
+        description=(
+            "Plans a deterministic study queue from an explicit card list or from a deck filter. "
+            "Applies sibling cooldown and easy-day load balancing (design/02 §2.5)."
+        ),
+        tags=("scheduler",),
+        request_body=_json_body(_ref("SessionRequest"), required=False),
+        responses={
+            "201": _json_response("The planned session.", _ref("SessionPlan")),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/scheduler/session/<session_id>", "GET"): RouteDoc(
+        summary="Read a planned session",
+        description="Returns the session previously created by `POST /scheduler/session`.",
+        tags=("scheduler",),
+        responses={
+            "200": _json_response("The planned session.", _ref("SessionPlan")),
+            "404": _error_response("No session with this id."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    # -- openapi ----------------------------------------------------------
+    ("/api/v1/openapi.json", "GET"): RouteDoc(
+        summary="Read the OpenAPI description of this API",
+        description=(
+            "Returns the OpenAPI 3.1.0 document for the whole `/api/v1` surface. The document "
+            "is generated from the live Flask url_map and enriched with the hand-written "
+            "metadata table, so it always matches the running service (design/05 §5.3)."
+        ),
+        tags=("openapi",),
+        responses={
+            "200": {
+                "description": "The OpenAPI 3.1.0 document.",
+                "content": {"application/json": {"schema": {"type": "object"}}},
+            },
+            "500": _error_response("Unexpected server error."),
+        },
+    ),
+    # -- scholarship -------------------------------------------------------
+    ("/api/v1/scholarship", "GET"): RouteDoc(
+        summary="Evaluate the scholarship rules",
+        description=(
+            "Runs the mffkit scholarship calculation over the supplied result set. A GET without a "
+            "body evaluates an empty result set; the result is persisted to grades.db."
+        ),
+        tags=("scholarship",),
+        request_body=_json_body(_ref("ScholarshipRequest"), required=False),
+        responses={
+            "200": _json_response("The calculation result.", _ref("ScholarshipResult")),
+            "400": _error_response("Malformed request payload."),
+            "503": _error_response("The database or mffkit.calc is unavailable."),
+        },
+    ),
+    ("/api/v1/scholarship", "POST"): RouteDoc(
+        summary="Compute the scholarship for a result set",
+        description=(
+            "Runs the mffkit scholarship calculation over the supplied course results and returns "
+            "the weighted average, the per-group outcomes and the awarded amount. The result is "
+            "persisted to grades.db."
+        ),
+        tags=("scholarship",),
+        request_body=_json_body(_ref("ScholarshipRequest"), required=False),
+        responses={
+            "200": _json_response("The calculation result.", _ref("ScholarshipResult")),
+            "400": _error_response("Malformed request payload."),
+            "503": _error_response("The database or mffkit.calc is unavailable."),
+        },
+    ),
+}
