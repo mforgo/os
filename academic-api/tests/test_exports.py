@@ -1,9 +1,11 @@
 """Tests for the data export blueprint (design/07 §7.3).
 
-Covers: real archive contents for the ``fsrs`` scope, non-empty archive with a
-real ``created_at``, manifest ``files[]`` sha256/size consistency (including the
-self-referential ``manifest.json`` entry), secret exclusion, and handling of an
-unsupported scope (``vault:academic`` recorded as unsupported, not exported).
+Covers: the tar.zst container and its per-member zstd payloads, real archive
+contents for the ``fsrs`` scope, the CSV companions of the ``fsrs``/``grades``
+scopes, the ``vault:academic`` scope (including symlink-escape protection),
+non-empty archive with a real ``created_at``, manifest ``files[]``
+sha256/size consistency (including the self-referential ``manifest.json``
+entry), secret exclusion, and handling of an unsupported scope.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from compression import zstd
 from flask import Flask
 from flask.testing import FlaskClient
 
@@ -27,6 +30,9 @@ from app.db import get_db, init_db
 # A distinctive value that must never leak into any export member.
 _SECRET_PIN = "PIN-SECRET-9f3a1c-DO-NOT-EXPORT"
 _SECRET_SESSION = "SESSION-SECRET-7b2e4d-DO-NOT-EXPORT"
+
+#: zstd frame magic (RFC 8878) — the container is a zstd stream.
+_ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
 
 
 @pytest.fixture
@@ -69,6 +75,33 @@ def _seed_fsrs(app: Flask) -> None:
             )
 
 
+def _seed_grades(app: Flask) -> None:
+    """Insert a known course, grade and submission into grades.db."""
+    with app.app_context():
+        conn = get_db("grades")
+        with conn:
+            _ = conn.execute(
+                "INSERT INTO courses (id, code, name, semester) "
+                "VALUES (1, 'MATH101', 'Mathematics 1', '2026')"
+            )
+            _ = conn.execute(
+                "INSERT INTO assignments (id, course_id, recodex_id, title) "
+                "VALUES (1, 1, 'asg-1', 'Midterm')"
+            )
+            _ = conn.execute(
+                "INSERT INTO sis_grades "
+                "(id, course_code, course_name, semester, control_type, grade_value, "
+                " credits, recognized, attempt, passed, source, checksum, parsed_at) "
+                "VALUES (1, 'MATH101', 'Mathematics 1', '2026', 'exam', 1.5, "
+                "6, 1, 1, 1, 'manual', 'sum-1', '2026-01-01T00:00:00Z')"
+            )
+            _ = conn.execute(
+                "INSERT INTO submissions_recodex "
+                "(id, assignment_id, recodex_id, submitted_at, points_awarded, points_total) "
+                "VALUES (1, 1, 'sub-1', '2026-01-02T10:00:00Z', 8.0, 10.0)"
+            )
+
+
 def _seed_secret_config(app: Flask) -> None:
     """Insert a distinctive secret into meta.db config (must be filtered)."""
     with app.app_context():
@@ -88,15 +121,25 @@ def _seed_secret_config(app: Flask) -> None:
 
 
 def _extract_members(archive_bytes: bytes) -> dict[str, bytes]:
+    """Raw member bytes as stored in the archive (.zst members stay compressed)."""
     members: dict[str, bytes] = {}
-    with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:gz") as tar:
-        for member in tar.getmembers():
-            if not member.isfile():
-                continue
-            extracted = tar.extractfile(member)
-            assert extracted is not None
-            members[member.name] = extracted.read()
+    with zstd.ZstdFile(io.BytesIO(archive_bytes), "rb") as plain:
+        with tarfile.open(fileobj=plain, mode="r") as tar:
+            for member in tar.getmembers():
+                if not member.isfile():
+                    continue
+                extracted = tar.extractfile(member)
+                assert extracted is not None
+                members[member.name] = extracted.read()
     return members
+
+
+def _payload(members: dict[str, bytes], path: str) -> bytes:
+    """Decompressed payload of a member (``.zst`` members are decompressed)."""
+    data = members[path]
+    if path.endswith(".zst"):
+        return zstd.decompress(data)
+    return data
 
 
 def _create_export(client: FlaskClient, scopes: list[str]) -> Any:
@@ -113,17 +156,54 @@ def _download(client: FlaskClient, export_id: str) -> bytes:
     return resp.data
 
 
-def test_fsrs_export_contains_data(export_app: Flask, export_client: FlaskClient) -> None:
-    """(i) fsrs export contains expected members and the known review row."""
+def test_archive_is_tar_zst(export_app: Flask, export_client: FlaskClient) -> None:
+    """(i) the container is a zstd stream holding a tar (design/07 §7.3.1)."""
+    _seed_fsrs(export_app)
+    body = _create_export(export_client, ["fsrs"])
+    archive = _download(export_client, body["export_id"])
+
+    assert archive[:4] == _ZSTD_MAGIC
+    with zstd.ZstdFile(io.BytesIO(archive), "rb") as plain:
+        with tarfile.open(fileobj=plain, mode="r") as tar:
+            names = {member.name for member in tar.getmembers()}
+    assert "manifest.json" in names
+
+
+def test_every_data_member_is_zstd_compressed(
+    export_app: Flask, export_client: FlaskClient
+) -> None:
+    """(ii) data members are zstd payloads under a ``.zst`` path.
+
+    The design manifest example lists ``fsrs/cards.json.zst``, so the suffix
+    is the compression marker; ``manifest.json`` is the only plain member.
+    """
     _seed_fsrs(export_app)
     body = _create_export(export_client, ["fsrs"])
     members = _extract_members(_download(export_client, body["export_id"]))
 
-    assert "fsrs/cards.json" in members
-    assert "fsrs/cards.db.backup" in members
+    for path, data in members.items():
+        if path == "manifest.json":
+            continue
+        assert path.endswith(".zst"), path
+        assert data[:4] == _ZSTD_MAGIC, path
+        assert zstd.decompress(data) is not None, path
+
+    assert "fsrs/cards.json.zst" in members
+    assert "fsrs/cards.db.backup.zst" in members
+    assert "fsrs/cards.db.zst" in members
+
+
+def test_fsrs_export_contains_data(export_app: Flask, export_client: FlaskClient) -> None:
+    """(iii) fsrs export contains expected members and the known review row."""
+    _seed_fsrs(export_app)
+    body = _create_export(export_client, ["fsrs"])
+    members = _extract_members(_download(export_client, body["export_id"]))
+
+    assert "fsrs/cards.json.zst" in members
+    assert "fsrs/cards.db.backup.zst" in members
     assert "manifest.json" in members
 
-    cards_json = json.loads(members["fsrs/cards.json"])
+    cards_json = json.loads(_payload(members, "fsrs/cards.json.zst"))
     assert cards_json["decks"][0]["name"] == "Export Deck"
     assert cards_json["reviews_fsrs"][0]["rating"] == 3
     assert cards_json["reviews_fsrs"][0]["duration_ms"] == 4200
@@ -133,7 +213,7 @@ def test_fsrs_export_contains_data(export_app: Flask, export_client: FlaskClient
     import tempfile
 
     with tempfile.NamedTemporaryFile(suffix=".db") as tmp:
-        _ = Path(tmp.name).write_bytes(members["fsrs/cards.db.backup"])
+        _ = Path(tmp.name).write_bytes(_payload(members, "fsrs/cards.db.backup.zst"))
         backup = sqlite3.connect(tmp.name)
         try:
             row = backup.execute("SELECT rating FROM reviews_fsrs WHERE id = 1").fetchone()
@@ -142,15 +222,100 @@ def test_fsrs_export_contains_data(export_app: Flask, export_client: FlaskClient
             backup.close()
 
 
+def test_csv_companions_accompany_json(export_app: Flask, export_client: FlaskClient) -> None:
+    """(iv) the fsrs and grades scopes ship JSON *and* CSV (design/07 §7.3.1)."""
+    _seed_fsrs(export_app)
+    _seed_grades(export_app)
+    body = _create_export(export_client, ["fsrs", "grades"])
+    members = _extract_members(_download(export_client, body["export_id"]))
+
+    cards_csv = _payload(members, "fsrs/cards.csv.zst").decode("utf-8")
+    header, card_row = cards_csv.splitlines()[:2]
+    assert header.startswith("card_id,note_id,deck_id,deck_name")
+    assert "Export Deck" in card_row
+    assert "front" in card_row
+
+    reviews_csv = _payload(members, "fsrs/reviews.csv.zst").decode("utf-8")
+    assert reviews_csv.splitlines()[0].startswith("id,card_id,review_time")
+    assert "4200" in reviews_csv
+
+    grades_csv = _payload(members, "grades/grades.csv.zst").decode("utf-8")
+    assert grades_csv.splitlines()[0].startswith("id,course_code,course_name")
+    assert "MATH101" in grades_csv
+
+    submissions_csv = _payload(members, "grades/submissions.csv.zst").decode("utf-8")
+    assert "sub-1" in submissions_csv
+
+
+def test_vault_scope_exports_notes(
+    export_app: Flask, export_client: FlaskClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """(v) vault:academic exports the vault subtree (notes and attachments)."""
+    vault = tmp_path / "Vault" / "AcademicOS"
+    (vault / "attachments").mkdir(parents=True)
+    (vault / "note.md").write_text("# Study plan\n", encoding="utf-8")
+    (vault / "attachments" / "chart.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    monkeypatch.setenv("ACADEMIC_API_VAULT_ROOT", str(vault))
+
+    body = _create_export(export_client, ["vault:academic"])
+    assert body["manifest"]["scopes"] == ["vault:academic"]
+    assert body["manifest"]["unsupported_scopes"] == []
+
+    members = _extract_members(_download(export_client, body["export_id"]))
+    assert "vault:academic/note.md.zst" in members
+    assert "vault:academic/attachments/chart.png.zst" in members
+    assert _payload(members, "vault:academic/note.md.zst") == b"# Study plan\n"
+    assert _payload(members, "vault:academic/attachments/chart.png.zst").startswith(b"\x89PNG")
+
+
+def test_vault_scope_skips_symlink_escape(
+    export_app: Flask, export_client: FlaskClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """(vi) a symlink pointing out of the vault is skipped, never followed."""
+    vault = tmp_path / "Vault" / "AcademicOS"
+    vault.mkdir(parents=True)
+    (vault / "note.md").write_text("inside\n", encoding="utf-8")
+    outside = tmp_path / "outside.txt"
+    outside.write_text("must not be exported\n", encoding="utf-8")
+    (vault / "escape.md").symlink_to(outside)
+    monkeypatch.setenv("ACADEMIC_API_VAULT_ROOT", str(vault))
+
+    body = _create_export(export_client, ["vault:academic"])
+    members = _extract_members(_download(export_client, body["export_id"]))
+
+    assert "vault:academic/note.md.zst" in members
+    assert "vault:academic/escape.md.zst" not in members
+    notes = body["manifest"]["scope_notes"]["vault:academic"]
+    assert any("escapes vault root" in note for note in notes)
+
+
+def test_vault_scope_missing_root_is_unsupported(
+    export_app: Flask, export_client: FlaskClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """(vii) a missing vault root makes the scope unsupported, not silently empty."""
+    missing = tmp_path / "no-such-vault"
+    monkeypatch.setenv("ACADEMIC_API_VAULT_ROOT", str(missing))
+
+    body = _create_export(export_client, ["vault:academic"])
+    manifest = body["manifest"]
+
+    assert manifest["scopes"] == []
+    assert manifest["unsupported_scopes"] == ["vault:academic"]
+    assert "vault root not found" in manifest["scope_notes"]["vault:academic"][0]
+
+    members = _extract_members(_download(export_client, body["export_id"]))
+    assert not any(name.startswith("vault") for name in members)
+
+
 def test_archive_non_empty_and_real_timestamp(
     export_app: Flask, export_client: FlaskClient
 ) -> None:
-    """(ii) archive is non-empty and created_at is a real current timestamp."""
+    """(viii) archive is non-empty and created_at is a real current timestamp."""
     _seed_fsrs(export_app)
     body = _create_export(export_client, ["fsrs"])
     archive = _download(export_client, body["export_id"])
 
-    # More than a bare tar header (empty gz tar is ~100 bytes).
+    # More than a bare tar header (an empty zstd tar is ~100 bytes).
     assert len(archive) > 200
 
     created_at = body["manifest"]["created_at"]
@@ -162,7 +327,7 @@ def test_archive_non_empty_and_real_timestamp(
 
 
 def test_manifest_hashes_match_members(export_app: Flask, export_client: FlaskClient) -> None:
-    """(iii) every manifest files[] sha256/size matches extracted member bytes.
+    """(ix) every manifest files[] sha256/size matches extracted member bytes.
 
     For every non-self member the entry is the real digest of the member bytes.
     For ``manifest.json`` itself a file cannot contain its own digest, so the
@@ -202,31 +367,32 @@ def test_manifest_hashes_match_members(export_app: Flask, export_client: FlaskCl
 
 
 def test_no_secrets_in_export(export_app: Flask, export_client: FlaskClient) -> None:
-    """(iv) includes_secrets false and no secret value appears in any member."""
+    """(x) includes_secrets false and no secret value appears in any member."""
     _seed_secret_config(export_app)
     body = _create_export(export_client, ["meta", "config"])
     assert body["manifest"]["includes_secrets"] is False
 
     members = _extract_members(_download(export_client, body["export_id"]))
     for name, data in members.items():
-        assert _SECRET_PIN.encode() not in data, name
-        assert _SECRET_SESSION.encode() not in data, name
+        payload = _payload(members, name)
+        assert _SECRET_PIN.encode() not in payload, name
+        assert _SECRET_SESSION.encode() not in payload, name
 
     # Non-secret config is still present.
-    meta_config = json.loads(members["meta/config.json"])
+    meta_config = json.loads(_payload(members, "meta/config.json.zst"))
     assert meta_config.get("feature_x") == "on"
     assert "pin" not in meta_config
     assert "session_secret" not in meta_config
 
 
 def test_unsupported_scope_recorded(export_app: Flask, export_client: FlaskClient) -> None:
-    """(v) vault:academic is recorded as unsupported, not silently exported."""
+    """(xi) an unknown scope is recorded as unsupported, not silently exported."""
     _seed_fsrs(export_app)
-    body = _create_export(export_client, ["fsrs", "vault:academic"])
+    body = _create_export(export_client, ["fsrs", "vault:obsidian"])
     manifest = body["manifest"]
 
     assert manifest["scopes"] == ["fsrs"]
-    assert manifest["unsupported_scopes"] == ["vault:academic"]
+    assert manifest["unsupported_scopes"] == ["vault:obsidian"]
 
     members = _extract_members(_download(export_client, body["export_id"]))
     assert not any(name.startswith("vault") for name in members)
@@ -244,7 +410,7 @@ def test_list_and_get_export(export_app: Flask, export_client: FlaskClient) -> N
 
     download = export_client.get(f"/api/v1/export/{body['export_id']}")
     assert download.status_code == 200
-    assert download.data[:2] == b"\x1f\x8b"  # gzip magic
+    assert download.data[:4] == _ZSTD_MAGIC
 
     missing = export_client.get("/api/v1/export/does-not-exist")
     assert missing.status_code == 404

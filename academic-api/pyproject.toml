@@ -7,7 +7,7 @@ name = "academic-api"
 version = "0.1.0"
 description = "Flask REST API for the Unified Academic OS: FSRS decks, review sessions, jobs, Tailscale-native auth"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.14"
 dependencies = [
     "flask>=3",
     "apscheduler>=3.10",

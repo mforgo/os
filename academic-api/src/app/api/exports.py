@@ -4,53 +4,72 @@
 scopes' data plus a ``manifest.json`` (design/07 §7.3.2). Supported scopes:
 
 - ``fsrs``   — canonical JSON of cards.db (decks, notes, cards, card_states,
-  reviews_fsrs, siblings, fsrs_params) + a raw SQLite ``.backup`` of cards.db.
-- ``grades`` — canonical JSON of grades.db + a raw ``.backup`` of grades.db.
-- ``jobs``   — canonical JSON of jobs.db (jobs, job_runs, job_logs) + a raw
-  ``.backup`` of jobs.db.
-- ``meta``   — canonical JSON of the non-secret ``config`` table + a raw
-  ``.backup`` of meta.db.
+  reviews_fsrs, siblings, fsrs_params), CSV companions (cards, reviews) and
+  the SQLite dump in both forms: a consistent ``.backup`` snapshot and the
+  raw on-disk image.
+- ``grades`` — canonical JSON of grades.db, CSV companions (grades, attempts,
+  submissions) and the SQLite dump in both forms.
+- ``jobs``   — canonical JSON of jobs.db (jobs, job_runs, job_logs) + the
+  SQLite dump in both forms.
+- ``meta``   — canonical JSON of the non-secret ``config`` table + the SQLite
+  dump in both forms.
 - ``config`` — non-secret feature flags JSON (never secrets).
+- ``vault:academic`` — the user's ``~/Vault/AcademicOS/`` subtree (notes and
+  attachments).
 
-Unsupported scopes (e.g. ``vault:academic``) are **recorded as unsupported**
-in the manifest under ``unsupported_scopes`` rather than failing the whole
-request; they are never silently reported as exported. The manifest's
-``scopes`` field lists the effective (supported) scopes.
+Archive format (design/07 §7.3.1): the container is a **tar.zst** archive
+(zstd level 19) and every data member inside it is *itself* zstd-compressed,
+which is why the manifest lists ``fsrs/cards.json.zst``. A member can be
+extracted and decompressed on its own with ``zstd -d``; ``manifest.json`` is
+the only uncompressed member, exactly as the design manifest example shows.
 
-Archive format deviation: design/07 §7.3.1 specifies ``tar.zst``; the API is
-stdlib-only, so this module writes ``tar.gz`` via :mod:`tarfile` (no
-``zstandard`` dependency). The manifest records the real bytes of every
-member, including itself.
+Requested scopes that cannot be exported (unknown scope, or a scope whose
+source is unavailable) are **recorded as unsupported** in the manifest under
+``unsupported_scopes`` rather than failing the whole request; they are never
+silently reported as exported. ``scope_notes`` carries the reason. The
+manifest's ``scopes`` field lists the effective (supported) scopes.
 
-SQLite safety: ``.backup`` copies are produced with the stdlib online backup
-API (:meth:`sqlite3.Connection.backup`), never by copying the live file, so
-WAL state is handled consistently (design/07 §7.1.2).
+SQLite safety: the ``.backup`` copies are produced with the stdlib online
+backup API (:meth:`sqlite3.Connection.backup`), never by copying the live
+file, so WAL state is handled consistently (design/07 §7.1.2). The raw image
+is the main database file as it sits on disk; in WAL mode it can lag behind
+the ``.backup`` snapshot, which is why both forms are exported.
+
+Vault safety: only regular files that resolve *inside* the vault root are
+exported — a symlink pointing out of the vault is skipped, never followed.
+The export stops at :data:`_MAX_VAULT_BYTES` and records the truncation.
 
 Secrets: ``pin`` and ``session_secret`` are never read from config and never
-written to any member; ``includes_secrets`` is always ``false``.
+written to any member (including the raw meta.db image, which is scrubbed
+before it is archived); ``includes_secrets`` is always ``false``.
 """
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import io
 import json
 import os
 import sqlite3
 import tarfile
+import tempfile
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from compression import zstd
 from flask import Blueprint, request, send_file
 
 from app.errors import ApiError, NotFoundError, error_response
 
 try:
+    from app.db import db_path as _db_path
     from app.db import get_db as _get_db
 except ImportError:
     _get_db = None
+    _db_path = None
 
 exports_bp = Blueprint("exports", __name__)
 
@@ -61,10 +80,30 @@ def _require_db():
         raise ApiError("Database unavailable", code="unavailable", status_code=503)
     return _get_db
 
+
 _EXPORTS: dict[str, dict[str, Any]] = {}
 
-#: Scopes this API can export (design/07 §7.3.1). ``vault:*`` is out of scope.
-SUPPORTED_SCOPES: tuple[str, ...] = ("fsrs", "grades", "jobs", "meta", "config")
+#: Scopes this API can export (design/07 §7.3.1).
+SUPPORTED_SCOPES: tuple[str, ...] = (
+    "fsrs",
+    "grades",
+    "jobs",
+    "meta",
+    "config",
+    "vault:academic",
+)
+
+#: Scope name for the user's own vault subtree (design/07 §7.3.1).
+_VAULT_SCOPE = "vault:academic"
+
+#: zstd compression level for the container and every member (design/07 §7.3.1
+#: specifies ``zstd -19``).
+_ZSTD_LEVEL = 19
+
+#: Upper bound on the bytes taken from the vault subtree. The export is
+#: truncated at the limit and the truncation is recorded in ``scope_notes`` —
+#: a silently truncated export would be indistinguishable from a complete one.
+_MAX_VAULT_BYTES = 256 * 1024 * 1024
 
 #: Schema versions actually used by the migrations (cards_schema v1,
 #: grades_schema v1). The design example shows ``{"fsrs": 2, "grades": 1}``;
@@ -96,6 +135,87 @@ _DB_TABLES: dict[str, tuple[str, ...]] = {
 
 #: Config keys that must never appear in an export (design/06 §6.6).
 _SECRET_KEYS = frozenset({"pin", "session_secret", "secret", "password", "token"})
+
+#: Column order of the CSV companions (design/07 §7.3.1 — JSON + CSV).
+_FSRS_CARD_COLUMNS: tuple[str, ...] = (
+    "card_id",
+    "note_id",
+    "deck_id",
+    "deck_name",
+    "ord",
+    "due",
+    "card_source",
+    "note_source",
+    "note_fields",
+    "note_sort_field",
+    "note_tags",
+    "difficulty",
+    "stability",
+    "state",
+    "lapses",
+    "reps",
+    "last_review",
+    "migration_path",
+)
+
+_FSRS_REVIEW_COLUMNS: tuple[str, ...] = (
+    "id",
+    "card_id",
+    "review_time",
+    "reviewed_at",
+    "delta_t",
+    "delta_t_days",
+    "rating",
+    "review_state",
+    "duration_ms",
+    "sibling_key",
+)
+
+_GRADE_COLUMNS: tuple[str, ...] = (
+    "id",
+    "course_code",
+    "course_name",
+    "semester",
+    "control_type",
+    "grade_value",
+    "credits",
+    "recognized",
+    "attempt",
+    "passed",
+    "imported_at",
+    "source",
+    "checksum",
+    "parsed_at",
+)
+
+_ATTEMPT_COLUMNS: tuple[str, ...] = (
+    "id",
+    "course_code",
+    "attempt",
+    "semester",
+    "control_type",
+    "grade_value",
+    "credits",
+    "recognized",
+    "passed",
+    "source",
+    "checksum",
+    "parsed_at",
+    "imported_at",
+)
+
+_SUBMISSION_COLUMNS: tuple[str, ...] = (
+    "id",
+    "assignment_id",
+    "recodex_id",
+    "submitted_at",
+    "points_awarded",
+    "points_total",
+    "graded_at",
+    "source",
+    "checksum",
+    "imported_at",
+)
 
 
 @exports_bp.errorhandler(ApiError)
@@ -135,6 +255,30 @@ def _db_json(conn: sqlite3.Connection, tables: tuple[str, ...]) -> bytes:
     return _canonical_json_bytes(document)
 
 
+def _csv_bytes(rows: list[dict[str, Any]], columns: tuple[str, ...]) -> bytes:
+    """CSV rendering of ``rows`` with a fixed column order (UTF-8, LF)."""
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(
+        buffer,
+        fieldnames=list(columns),
+        lineterminator="\n",
+        extrasaction="ignore",
+    )
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({column: _csv_value(row.get(column)) for column in columns})
+    return buffer.getvalue().encode("utf-8")
+
+
+def _csv_value(value: Any) -> Any:
+    """CSV-safe rendering of one cell (bytes are decoded, ``None`` is empty)."""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", "replace")
+    if value is None:
+        return ""
+    return value
+
+
 def _sqlite_backup_bytes(conn: sqlite3.Connection) -> bytes:
     """Raw SQLite ``.backup`` of ``conn`` via the stdlib online backup API.
 
@@ -168,6 +312,45 @@ def _meta_backup_bytes(conn: sqlite3.Connection) -> bytes:
         dest.close()
 
 
+def _raw_db_bytes(name: str) -> bytes:
+    """On-disk image of the database file, exactly as it sits on disk.
+
+    Only the main database file is read — the ``-wal`` sidecar is not copied —
+    so in WAL mode this image can lag behind the ``.backup`` snapshot, which
+    is the consistent copy (design/07 §7.3.1 asks for both forms). The
+    meta.db image is scrubbed of secret config rows first.
+    """
+    if _db_path is None:
+        raise ApiError("Database unavailable", code="unavailable", status_code=503)
+    try:
+        data = _db_path(name).read_bytes()
+    except OSError as exc:
+        raise ApiError(
+            f"Failed to read {name}.db: {exc}", code="persistence_failed", status_code=500
+        ) from exc
+    if name != "meta":
+        return data
+    return _scrub_secret_config_bytes(data)
+
+
+def _scrub_secret_config_bytes(data: bytes) -> bytes:
+    """Remove secret config rows from a database image and return it again."""
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir) / "meta.db"
+        tmp_path.write_bytes(data)
+        conn = sqlite3.connect(str(tmp_path))
+        try:
+            with conn:
+                for key in _SECRET_KEYS:
+                    _ = conn.execute("DELETE FROM config WHERE lower(key) = ?", (key,))
+            _ = conn.execute("VACUUM")
+        except sqlite3.OperationalError:
+            return data
+        finally:
+            conn.close()
+        return tmp_path.read_bytes()
+
+
 def _non_secret_config(conn: sqlite3.Connection) -> dict[str, Any]:
     """Non-secret ``config`` rows from meta.db, secrets filtered out."""
     rows = _table_rows(conn, "config")
@@ -195,35 +378,176 @@ def _feature_flags() -> dict[str, Any]:
     return flags
 
 
-def _build_members(scopes: list[str]) -> dict[str, bytes]:
-    """Build ``{archive_path: bytes}`` for every supported scope's data."""
-    get_db = _require_db()
+def _fsrs_cards_csv(conn: sqlite3.Connection) -> bytes:
+    """One row per card: card, note and FSRS state flattened."""
+    decks = {row["id"]: row for row in _table_rows(conn, "decks")}
+    notes = {row["id"]: row for row in _table_rows(conn, "notes")}
+    states = {row["card_id"]: row for row in _table_rows(conn, "card_states")}
+    rows: list[dict[str, Any]] = []
+    for card in _table_rows(conn, "cards"):
+        note = notes.get(card.get("note_id"), {})
+        deck = decks.get(card.get("deck_id"), {})
+        state = states.get(card.get("id"), {})
+        rows.append(
+            {
+                "card_id": card.get("id"),
+                "note_id": card.get("note_id"),
+                "deck_id": card.get("deck_id"),
+                "deck_name": deck.get("name"),
+                "ord": card.get("ord"),
+                "due": card.get("due"),
+                "card_source": card.get("source"),
+                "note_source": note.get("source"),
+                "note_fields": note.get("flds"),
+                "note_sort_field": note.get("sfld"),
+                "note_tags": note.get("tags"),
+                "difficulty": state.get("difficulty"),
+                "stability": state.get("stability"),
+                "state": state.get("state"),
+                "lapses": state.get("lapses"),
+                "reps": state.get("reps"),
+                "last_review": state.get("last_review"),
+                "migration_path": state.get("migration_path"),
+            }
+        )
+    return _csv_bytes(rows, _FSRS_CARD_COLUMNS)
+
+
+def _fsrs_reviews_csv(conn: sqlite3.Connection) -> bytes:
+    """One row per normalized review (provenance columns included)."""
+    rows = _table_rows(conn, "reviews_fsrs")
+    return _csv_bytes(rows, _FSRS_REVIEW_COLUMNS)
+
+
+def _grades_csv(conn: sqlite3.Connection) -> bytes:
+    """One row per normalized SIS grade (provenance included)."""
+    rows = _table_rows(conn, "sis_grades")
+    return _csv_bytes(rows, _GRADE_COLUMNS)
+
+
+def _grades_attempts_csv(conn: sqlite3.Connection) -> bytes:
+    """One row per per-course attempt history entry."""
+    rows = _table_rows(conn, "sis_attempts")
+    return _csv_bytes(rows, _ATTEMPT_COLUMNS)
+
+
+def _grades_submissions_csv(conn: sqlite3.Connection) -> bytes:
+    """One row per ReCodEx submission (provenance included)."""
+    rows = _table_rows(conn, "submissions_recodex")
+    return _csv_bytes(rows, _SUBMISSION_COLUMNS)
+
+
+def _vault_root() -> Path:
+    """Root of the user's vault subtree (design/04 — ``~/Vault/AcademicOS/``)."""
+    override = os.environ.get("ACADEMIC_API_VAULT_ROOT")
+    if override:
+        return Path(override).expanduser()
+    return Path.home() / "Vault" / "AcademicOS"
+
+
+def _vault_members(root: Path) -> tuple[dict[str, bytes], list[str], bool]:
+    """Collect the vault subtree as ``{member_path: bytes}``.
+
+    Only regular files that resolve *inside* ``root`` are collected: a symlink
+    out of the vault is skipped, never followed. Returns the members, the
+    notes describing what was skipped, and whether the scope is available at
+    all (a missing root makes the scope unsupported, an empty root does not).
+    """
+    if not root.is_dir():
+        return {}, [f"vault root not found: {root}"], False
+
+    resolved = root.resolve()
     members: dict[str, bytes] = {}
+    notes: list[str] = []
+    total = 0
+
+    for dir_path, dir_names, file_names in os.walk(resolved, followlinks=False):
+        dir_names.sort()
+        for name in sorted(file_names):
+            file_path = Path(dir_path) / name
+            try:
+                real = file_path.resolve(strict=True)
+            except OSError:
+                notes.append(f"skipped (unresolvable): {file_path}")
+                continue
+            if not real.is_relative_to(resolved):
+                notes.append(f"skipped (escapes vault root): {file_path}")
+                continue
+            if real.is_dir():
+                continue
+            try:
+                data = real.read_bytes()
+            except OSError as exc:
+                notes.append(f"skipped (unreadable): {file_path}: {exc}")
+                continue
+            total += len(data)
+            if total > _MAX_VAULT_BYTES:
+                notes.append(f"truncated after {_MAX_VAULT_BYTES} bytes")
+                return members, notes, True
+            relative = file_path.relative_to(resolved)
+            members[f"{_VAULT_SCOPE}/{relative.as_posix()}"] = data
+
+    return members, notes, True
+
+
+def _build_members(
+    scopes: list[str],
+) -> tuple[dict[str, bytes], dict[str, list[str]], set[str]]:
+    """Build the archive members for the given scopes.
+
+    Returns the compressed members (each one zstd-compressed under a ``.zst``
+    path), the per-scope notes, and the scopes that could not be exported.
+    """
+    get_db = _require_db()
+    payloads: dict[str, bytes] = {}
+    notes: dict[str, list[str]] = {}
+    failed: set[str] = set()
 
     if "fsrs" in scopes:
         cards = get_db("cards")
-        members["fsrs/cards.json"] = _db_json(cards, _DB_TABLES["cards"])
-        members["fsrs/cards.db.backup"] = _sqlite_backup_bytes(cards)
+        payloads["fsrs/cards.json"] = _db_json(cards, _DB_TABLES["cards"])
+        payloads["fsrs/cards.csv"] = _fsrs_cards_csv(cards)
+        payloads["fsrs/reviews.csv"] = _fsrs_reviews_csv(cards)
+        payloads["fsrs/cards.db.backup"] = _sqlite_backup_bytes(cards)
+        payloads["fsrs/cards.db"] = _raw_db_bytes("cards")
 
     if "grades" in scopes:
         grades = get_db("grades")
-        members["grades/grades.json"] = _db_json(grades, _DB_TABLES["grades"])
-        members["grades/grades.db.backup"] = _sqlite_backup_bytes(grades)
+        payloads["grades/grades.json"] = _db_json(grades, _DB_TABLES["grades"])
+        payloads["grades/grades.csv"] = _grades_csv(grades)
+        payloads["grades/attempts.csv"] = _grades_attempts_csv(grades)
+        payloads["grades/submissions.csv"] = _grades_submissions_csv(grades)
+        payloads["grades/grades.db.backup"] = _sqlite_backup_bytes(grades)
+        payloads["grades/grades.db"] = _raw_db_bytes("grades")
 
     if "jobs" in scopes:
         jobs = get_db("jobs")
-        members["jobs/jobs.json"] = _db_json(jobs, _DB_TABLES["jobs"])
-        members["jobs/jobs.db.backup"] = _sqlite_backup_bytes(jobs)
+        payloads["jobs/jobs.json"] = _db_json(jobs, _DB_TABLES["jobs"])
+        payloads["jobs/jobs.db.backup"] = _sqlite_backup_bytes(jobs)
+        payloads["jobs/jobs.db"] = _raw_db_bytes("jobs")
 
     if "meta" in scopes:
         meta = get_db("meta")
-        members["meta/config.json"] = _canonical_json_bytes(_non_secret_config(meta))
-        members["meta/meta.db.backup"] = _meta_backup_bytes(meta)
+        payloads["meta/config.json"] = _canonical_json_bytes(_non_secret_config(meta))
+        payloads["meta/meta.db.backup"] = _meta_backup_bytes(meta)
+        payloads["meta/meta.db"] = _raw_db_bytes("meta")
 
     if "config" in scopes:
-        members["config/feature_flags.json"] = _canonical_json_bytes(_feature_flags())
+        payloads["config/feature_flags.json"] = _canonical_json_bytes(_feature_flags())
 
-    return members
+    if _VAULT_SCOPE in scopes:
+        vault_members, vault_notes, available = _vault_members(_vault_root())
+        if not available:
+            failed.add(_VAULT_SCOPE)
+        if vault_notes:
+            notes[_VAULT_SCOPE] = vault_notes
+        payloads.update(vault_members)
+
+    members = {
+        f"{path}.zst": zstd.compress(data, level=_ZSTD_LEVEL)
+        for path, data in payloads.items()
+    }
+    return members, notes, failed
 
 
 def _write_archive(
@@ -231,7 +555,7 @@ def _write_archive(
     members: dict[str, bytes],
     manifest: dict[str, Any],
 ) -> dict[str, Any]:
-    """Write the tar.gz with all members plus a self-consistent manifest.
+    """Write the tar.zst with all members plus a self-consistent manifest.
 
     Every ``files[]`` entry carries the real ``sha256``/``size`` of the member
     bytes placed in the archive. The one exception is the ``manifest.json``
@@ -291,16 +615,17 @@ def _write_archive(
     final_entries.sort(key=lambda e: e["path"])
     manifest["files"] = final_entries
 
-    with tarfile.open(archive_path, "w:gz") as tar:
-        for path, data in sorted(members.items()):
-            info = tarfile.TarInfo(name=path)
-            info.size = len(data)
+    with zstd.ZstdFile(archive_path, "wb", level=_ZSTD_LEVEL) as raw:
+        with tarfile.open(fileobj=raw, mode="w") as tar:
+            for path, data in sorted(members.items()):
+                info = tarfile.TarInfo(name=path)
+                info.size = len(data)
+                info.mtime = 0
+                tar.addfile(info, io.BytesIO(data))
+            info = tarfile.TarInfo(name="manifest.json")
+            info.size = len(manifest_bytes)
             info.mtime = 0
-            tar.addfile(info, io.BytesIO(data))
-        info = tarfile.TarInfo(name="manifest.json")
-        info.size = len(manifest_bytes)
-        info.mtime = 0
-        tar.addfile(info, io.BytesIO(manifest_bytes))
+            tar.addfile(info, io.BytesIO(manifest_bytes))
 
     return manifest
 
@@ -362,12 +687,11 @@ def create_export():
         raise ApiError("scopes must be a list", code="validation_error", status_code=422)
 
     effective = [s for s in requested if s in SUPPORTED_SCOPES]
-    unsupported = [s for s in requested if s not in SUPPORTED_SCOPES]
 
     export_id = str(uuid.uuid4())
     exports_dir = Path(os.environ.get("ACADEMIC_API_EXPORTS_DIR", "/tmp/academic-api-exports"))
     exports_dir.mkdir(parents=True, exist_ok=True)
-    archive_path = exports_dir / f"{export_id}.tar.gz"
+    archive_path = exports_dir / f"{export_id}.tar.zst"
 
     created_by = "system"
     try:
@@ -377,22 +701,31 @@ def create_export():
     except Exception:  # pragma: no cover - defensive
         created_by = "system"
 
+    try:
+        members, notes, failed = _build_members(effective)
+    except ApiError:
+        raise
+    except Exception as e:
+        raise ApiError(f"Failed to create export: {e}")
+
+    for scope in failed:
+        effective.remove(scope)
+    unsupported = [s for s in requested if s not in effective]
+
     manifest: dict[str, Any] = {
         "export_id": export_id,
         "created_at": _utcnow(),
         "created_by": created_by,
         "scopes": effective,
         "unsupported_scopes": unsupported,
+        "scope_notes": {scope: items for scope, items in notes.items() if items},
         "files": [],
         "schema_versions": dict(SCHEMA_VERSIONS),
         "includes_secrets": False,
     }
 
     try:
-        members = _build_members(effective)
         manifest = _write_archive(archive_path, members, manifest)
-    except ApiError:
-        raise
     except Exception as e:
         raise ApiError(f"Failed to create export: {e}")
 
@@ -413,7 +746,7 @@ def get_export(export_id: str):
 
     if export_id in _EXPORTS:
         exp = _EXPORTS[export_id]
-        return send_file(exp["archive_path"], as_attachment=True)
+        return send_file(exp["archive_path"], as_attachment=True, mimetype="application/zstd")
     raise NotFoundError("Export not found")
 
 
