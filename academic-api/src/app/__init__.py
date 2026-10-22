@@ -41,9 +41,9 @@ import atexit
 import importlib
 import secrets
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from types import ModuleType
-from typing import cast
+from typing import Protocol, cast
 
 from flask import Blueprint, Flask, Response, request
 from flask.json.provider import DefaultJSONProvider
@@ -181,12 +181,20 @@ def _apply_migrations(app: Flask, cfg: AppConfig) -> None:
         return
     if not cfg.data_dir.is_dir():
         app.logger.warning(
-            "Data directory %s does not exist — database migrations skipped; "
-            "readiness reports the missing data directory",
+            "Data directory %s does not exist — migrations skipped; readiness reports the missing data directory",
             cfg.data_dir,
         )
         return
     init_db(app)
+
+
+class _Scheduler(Protocol):
+    """The APScheduler surface the app factory touches."""
+
+    @property
+    def running(self) -> bool: ...
+
+    def get_jobs(self) -> Sequence[object]: ...
 
 
 class _SchedulerHandle:
@@ -202,6 +210,18 @@ class _SchedulerHandle:
         self.extensions: dict[str, object] = {"academic_scheduler": scheduler}
 
 
+def _try_scheduler_module() -> ModuleType | None:
+    """Return the ``app.jobs.scheduler`` module or None — jobs are a workstream.
+
+    Loaded via importlib (not ``from app.jobs.scheduler import ...``) to keep
+    the static import graph acyclic — ``app.jobs.tasks`` imports ``app`` back.
+    """
+    try:
+        return importlib.import_module("app.jobs.scheduler")
+    except ImportError:
+        return None
+
+
 def _register_scheduler_shutdown(app: Flask) -> None:
     """Bind the scheduler's lifetime to the app's — no leaked thread.
 
@@ -212,13 +232,16 @@ def _register_scheduler_shutdown(app: Flask) -> None:
       (the callback holds the scheduler, never the app),
     - ``atexit`` — fires at interpreter exit, for the long-lived process.
     """
-    try:
-        from app.jobs.scheduler import shutdown_scheduler  # noqa: PLC0415
-    except ImportError:
+    module = _try_scheduler_module()
+    if module is None:
         return
+    shutdown = getattr(module, "shutdown_scheduler", None)
+    if shutdown is None:
+        return
+    stop = cast("Callable[[object], None]", shutdown)
     handle = _SchedulerHandle(app.extensions.get("academic_scheduler"))
-    weakref.finalize(app, shutdown_scheduler, handle)
-    atexit.register(shutdown_scheduler, handle)
+    weakref.finalize(app, stop, handle)
+    atexit.register(stop, handle)
 
 
 def _start_scheduler(app: Flask) -> None:
@@ -229,19 +252,27 @@ def _start_scheduler(app: Flask) -> None:
     (``app.logger.exception``) and surfaced on the health/readiness surface
     (design/08 Phase 4 exit criterion: "failures visible").
     """
-    try:
-        from app.jobs.scheduler import start_scheduler  # noqa: PLC0415
-    except ImportError:
+    module = _try_scheduler_module()
+    if module is None:
         app.logger.warning(
             "app.jobs.scheduler is unavailable — scheduled jobs are disabled"
         )
         app.extensions["academic_scheduler_error"] = "app.jobs.scheduler is unavailable"
         return
+    start = getattr(module, "start_scheduler", None)
+    if start is None:
+        app.logger.warning(
+            "app.jobs.scheduler has no start_scheduler — scheduled jobs are disabled"
+        )
+        app.extensions["academic_scheduler_error"] = "app.jobs.scheduler.start_scheduler is missing"
+        return
+    launch = cast("Callable[[Flask], _Scheduler | None]", start)
+    scheduler: _Scheduler | None = None
     try:
-        scheduler = start_scheduler(app)
+        scheduler = launch(app)
         if scheduler is None:
             raise RuntimeError("start_scheduler returned no scheduler")
-        if not getattr(scheduler, "running", False):
+        if not scheduler.running:
             raise RuntimeError("APScheduler did not reach the running state")
     except Exception as exc:
         app.logger.exception("Job scheduler failed to start: %s", exc)
@@ -272,12 +303,13 @@ def _register_scheduler_health_surface(app: Flask) -> None:
 
     @app.after_request
     def _surface_scheduler_failure(response: Response) -> Response:
-        error = app.extensions.get("academic_scheduler_error")
+        error = cast("str | None", app.extensions.get("academic_scheduler_error"))
         if error is None or request.path not in _HEALTH_PATHS:
             return response
-        payload = response.get_json(silent=True)
-        if not isinstance(payload, dict):
+        raw = response.get_json(silent=True)
+        if not isinstance(raw, dict):
             return response
+        payload = cast("dict[str, object]", raw)
         payload["scheduler"] = {"status": "error", "message": str(error)}
         if request.path.endswith("/ready"):
             payload["ready"] = False
