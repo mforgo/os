@@ -33,7 +33,7 @@ os/
 
 ## Status
 
-Status: Phase 0 (scaffolding) — 2026-10-19
+Status: Phase 4 (API + jobs) — 2026-10-22
 
 ## Design before building
 
