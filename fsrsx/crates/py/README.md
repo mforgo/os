@@ -11,6 +11,27 @@ cargo build --manifest-path fsrsx/crates/py/Cargo.toml   # debug cdylib
 cp fsrsx/target/debug/libfsrsx_py.so /tmp/fsrsx_mod/fsrsx.so   # PyInit_fsrsx
 ```
 
+### Packaging / installing into an interpreter
+
+`pyproject.toml` (maturin backend) enables the standard path once maturin is
+available:
+
+```sh
+pip install maturin          # or: uvx maturin
+maturin develop --manifest-path fsrsx/crates/py/Cargo.toml   # into the active venv
+# or build an abi3 wheel:
+maturin build --manifest-path fsrsx/crates/py/Cargo.toml --release
+```
+
+Hosts without maturin/pip can use the bundled fallback installer, which builds
+with `cargo` and copies the cdylib into a writable site-packages as `fsrsx.so`
+(prefers the user site, so no root needed):
+
+```sh
+python3 fsrsx/crates/py/install_pyext.py [--release]
+python3 -c "import fsrsx; print(fsrsx.__version__, fsrsx.PARAM_COUNT)"
+```
+
 ## Smoke test
 
 ```sh

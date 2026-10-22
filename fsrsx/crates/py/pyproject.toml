@@ -1,0 +1,36 @@
+[build-system]
+# maturin is the standard PyO3 build backend. It is intentionally NOT a
+# hard requirement of this repo's default workflow (see crates/py/README.md):
+# on hosts without maturin/pip, build the cdylib with `cargo build` and import
+# it as `fsrsx.so` (PyInit_fsrsx). Installed for packaging/CI via
+# `pip install maturin` or `uvx maturin`.
+requires = ["maturin>=1.5,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "fsrsx"
+description = "Improved FSRS-6 engine: core scheduling, reaction-time model, interleaving, session planner, optimizer."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Academic OS contributors" }]
+keywords = ["fsrs", "spaced-repetition", "scheduler", "anki"]
+classifiers = [
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Education",
+]
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/academic-os/fsrsx"
+Documentation = "https://github.com/academic-os/fsrsx/tree/main/docs"
+
+[tool.maturin]
+# The crate is `fsrsx-py`; the importable module is `fsrsx` (see [lib] in
+# Cargo.toml and the #[pymodule] fn in src/lib.rs).
+module-name = "fsrsx"
+manifest-path = "Cargo.toml"
+# abi3-py39 wheel: one artifact for CPython >= 3.9 (features in Cargo.toml).
+features = ["pyo3/extension-module"]
+strip = true
