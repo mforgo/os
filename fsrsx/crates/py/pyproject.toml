@@ -32,5 +32,7 @@ Documentation = "https://github.com/academic-os/fsrsx/tree/main/docs"
 module-name = "fsrsx"
 manifest-path = "Cargo.toml"
 # abi3-py39 wheel: one artifact for CPython >= 3.9 (features in Cargo.toml).
-features = ["pyo3/extension-module"]
+# `extension-module` is the crate feature from Cargo.toml — it must be on for
+# a wheel, and off for `cargo test` (see Cargo.toml for the link invariant).
+features = ["extension-module"]
 strip = true

@@ -6,10 +6,15 @@ Thin marshalling only: all scheduling math lives in `crates/core`.
 ## Build
 
 ```sh
-cargo build --manifest-path fsrsx/crates/py/Cargo.toml   # debug cdylib
+cargo build --manifest-path fsrsx/crates/py/Cargo.toml --features extension-module   # debug cdylib
 # no pip/maturin on this host: import the cdylib directly
 cp fsrsx/target/debug/libfsrsx_py.so /tmp/fsrsx_mod/fsrsx.so   # PyInit_fsrsx
 ```
+
+`--features extension-module` is required for the shipped artifact: it leaves
+the Python C-API symbols unresolved so the *interpreter* supplies them at
+import time, keeping `fsrsx.so` a relocatable extension module. See
+[Feature flags](#feature-flags) below for why it is not the default.
 
 ### Packaging / installing into an interpreter
 
@@ -38,39 +43,30 @@ python3 -c "import fsrsx; print(fsrsx.__version__, fsrsx.PARAM_COUNT)"
 python3 fsrsx/crates/py/smoke_test.py        # auto-locates the built .so, exits non-zero on failure
 ```
 
-### `cargo test` link caveat (inherent PyO3 cdylib limitation)
+### Feature flags
 
-Plain `cargo test --manifest-path fsrsx/crates/py/Cargo.toml` — and therefore a
-workspace-wide `cargo test` over `fsrsx/` — fails while **linking the crate's
-`lib test` harness**:
+`extension-module` is an opt-in crate feature, because the two artifacts need
+opposite settings:
 
-```text
-ld.lld: error: undefined symbol: PyEval_RestoreThread
-ld.lld: error: undefined symbol: PyGILState_Ensure
-ld.lld: error: undefined symbol: PyTuple_Type
-```
+| Artifact | `extension-module` | Why |
+|---|---|---|
+| shipped `fsrsx.so` (cdylib) | **on** | the interpreter supplies the Python C-API symbols at import time, so the `.so` stays relocatable and never hard-links `libpython` |
+| Rust test harness (`cargo test`) | **off** (default) | the harness is an *executable* and must resolve every symbol at link time, so it links `libpython` itself |
 
-Why this is not a build-config bug: `extension-module` deliberately leaves the
-Python C-API symbols unresolved so the *interpreter* supplies them when it
-imports `fsrsx.so`. The Rust test harness, however, is an executable —
-executables must resolve every symbol at link time, and a `cdylib`'s test
-harness never links `libpython`. Dropping `extension-module` is not an option:
-the cdylib would hard-link `libpython` and stop being a relocatable extension
-module (and could bind a second copy of libpython at import time).
+Building the cdylib without the feature would hard-link `libpython` and could
+bind a second copy of it at import time; enabling it for `cargo test` would
+fail to link with `undefined symbol: PyEval_RestoreThread` and friends.
 
-To run the Rust unit tests, link `libpython` into the harness explicitly for
-that invocation (verified here: 6/6 tests pass):
+`cargo test` therefore works out of the box — no `RUSTFLAGS` needed — and the
+crate's 6 Rust unit tests run:
 
 ```sh
-RUSTFLAGS="-l python$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')" \
-  cargo test --manifest-path fsrsx/crates/py/Cargo.toml
+cargo test --manifest-path fsrsx/crates/py/Cargo.toml
 ```
 
-Without the flag only the harness link fails; the tests themselves are green
-(verified above). `fsrsx-core` is unaffected —
-`cargo test --manifest-path fsrsx/crates/core/Cargo.toml` stays green — and the
-authoritative checks for this crate are `cargo build` + `smoke_test.py`, both
-of which pass.
+maturin enables the feature automatically via `[tool.maturin] features` in
+`pyproject.toml`; `install_pyext.py` passes `--features extension-module`
+explicitly.
 
 ## API sketch
 
@@ -88,6 +84,6 @@ c = fsrsx.CardState(stability=1.0, state="review"); c.to_dict() / fsrsx.CardStat
 
 ## Notes
 
-- pyo3 0.30.1, features `abi3-py39` + `extension-module` (single abi3 wheel for Py >= 3.9).
+- pyo3 0.30.1, features `abi3-py39` (single abi3 wheel for Py >= 3.9) plus the crate's own opt-in `extension-module` feature.
 - Python 3.14.7 host: no `PYO3_USE_ABI3_FORWARD_COMPATIBILITY` needed (pyo3 0.30 knows 3.14).
 - Errors: contract violations -> `ValueError`; core `Option` -> `None`; floats `f64`, timestamps `i64` (no truncation).

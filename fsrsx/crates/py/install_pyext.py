@@ -32,7 +32,14 @@ def _cdylib_candidates(profile: str) -> list[Path]:
 
 
 def _cargo_build(release: bool) -> None:
-    cmd = ["cargo", "build", "--manifest-path", str(HERE / "Cargo.toml")]
+    cmd = [
+        "cargo",
+        "build",
+        "--manifest-path",
+        str(HERE / "Cargo.toml"),
+        "--features",
+        "extension-module",
+    ]
     if release:
         cmd.append("--release")
     print(f"+ {' '.join(cmd)}", file=sys.stderr)
