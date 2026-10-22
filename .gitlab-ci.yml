@@ -28,13 +28,18 @@ default:
 test:fsrsx:
   # Phase 2 — Rust FSRS engine (design/02-fsrs-engine.md)
   stage: test
-  image: rust:1.83
+  # 1.88 is the floor: apkg2fsrs declares rust-version 1.88 and pyo3-build-config
+  # 0.30 declares 1.85 — an older toolchain fails to build, not just to test.
+  image: rust:1.88
   rules: &rules-test
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE'
   script:
     - |
       if [ -f fsrsx/Cargo.toml ]; then
+        # The fsrsx-py test harness is an executable, so it links libpython
+        # (the shipped cdylib opts into pyo3/extension-module instead).
+        apt-get update -qq && apt-get install -y -qq python3-dev
         cargo test --manifest-path fsrsx/Cargo.toml
       else
         echo "TODO Phase 2: skipped (not yet implemented)"
@@ -43,7 +48,7 @@ test:fsrsx:
 test:apkg2fsrs:
   # Phase 2 — Anki .apkg importer (design/03-data-pipeline.md)
   stage: test
-  image: rust:1.83
+  image: rust:1.88
   rules: *rules-test
   script:
     - |
@@ -61,8 +66,9 @@ test:mffkit:
   script:
     - |
       if [ -d mffkit/tests ]; then
-        # Extend with `pip install -e ./mffkit` once packaging lands.
-        pip install -q pytest
+        # The dev extra carries the real test requirements (httpx, pydantic,
+        # pytest, pytest-httpx) — installing bare pytest cannot import mffkit.
+        pip install -q -e "./mffkit[dev]"
         python -m pytest mffkit/tests -q
       else
         echo "TODO Phase 3: skipped (not yet implemented)"
@@ -71,16 +77,41 @@ test:mffkit:
 test:api:
   # Phase 4 — Flask REST API (design/05-web-application.md)
   stage: test
-  image: python:3.12
+  # 3.14: the export archive is tar.zst (design/07 §7.3.1) and stdlib zstd
+  # landed in 3.14 — `tarfile` gained the "w:zst" mode there.
+  image: python:3.14
   rules: *rules-test
   script:
     - |
       if [ -d academic-api/tests ]; then
-        # Extend with `pip install -e ./academic-api` once packaging lands.
-        pip install -q pytest
+        # mffkit is a sibling package, not on PyPI: install it first so the
+        # academic-api dev extra resolves against the local checkout.
+        pip install -q -e ./mffkit
+        pip install -q -e "./academic-api[dev]"
         python -m pytest academic-api/tests -q
       else
         echo "TODO Phase 4: skipped (not yet implemented)"
+      fi
+
+test:api-bindings:
+  # Phase 4 — the academic-api suite against the REAL Rust FSRS bindings: the
+  # repo-root `fsrsx/` directory is only an implicit namespace package, so the
+  # extension must be built for the `needs_bindings` tests to run at all.
+  stage: test
+  image: python:3.14
+  rules: *rules-test
+  script:
+    - |
+      if [ -d academic-api/tests ] && [ -f fsrsx/crates/py/Cargo.toml ]; then
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+          | sh -s -- -y --profile minimal --default-toolchain 1.88
+        . "$HOME/.cargo/env"
+        pip install -q ./fsrsx/crates/py
+        pip install -q -e ./mffkit
+        pip install -q -e "./academic-api[dev]"
+        python -m pytest academic-api/tests -q
+      else
+        echo "TODO Phase 4: skipped (academic-api or fsrsx bindings not present)"
       fi
 
 test:web:
