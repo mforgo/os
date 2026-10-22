@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import inspect
 import re
+from types import ModuleType
 from typing import Any
 
 import pytest
@@ -155,6 +156,30 @@ def test_fallback_used_when_bindings_absent():
     out = fsrs.review(card, 3, 5.0, duration_ms=100)
     assert out == fsrs._fallback_review(card, 3, 5.0, duration_ms=100)
     assert fsrs.LAST_BINDING_ERROR is None
+
+
+def test_incomplete_module_is_not_mistaken_for_the_extension():
+    """A module exposing none of the binding API is not the extension.
+
+    From the repo root, ``fsrsx/`` (the Rust workspace) is an implicit
+    namespace package: ``import fsrsx`` succeeds, so a naive availability
+    check would advertise the Rust path and fail later with ``AttributeError``.
+    """
+    namespace_like = ModuleType("fsrsx")
+    assert not fsrs._bindings_available(namespace_like)
+
+    partial = ModuleType("fsrsx")
+    partial.CardState = object  # type: ignore[attr-defined]
+    assert not fsrs._bindings_available(partial)
+
+
+def test_availability_tracks_the_actual_extension():
+    """``USING_RUST_BINDINGS`` is only true for a module with the real API."""
+    if fsrs.USING_RUST_BINDINGS:
+        assert fsrs.fsrsx is not None
+        assert fsrs._bindings_available(fsrs.fsrsx)
+    else:
+        assert fsrs.fsrsx is None
 
 
 # ---------------------------------------------------------------------------

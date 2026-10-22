@@ -23,6 +23,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
+from types import ModuleType
 from typing import Any, Callable
 
 try:
@@ -30,7 +31,25 @@ try:
 except (ImportError, OSError):  # missing or unloadable extension module
     fsrsx = None  # type: ignore[assignment]
 
-USING_RUST_BINDINGS = fsrsx is not None
+#: The API surface this adapter requires from the binding.
+_BINDING_API = ("CardState", "Scheduler")
+
+
+def _bindings_available(module: ModuleType | None) -> bool:
+    """True when ``module`` exposes the binding API this adapter needs.
+
+    A successful import is not proof the extension is present: from the repo
+    root, ``fsrsx/`` (the Rust workspace) is an implicit namespace package on
+    ``sys.path`` and imports as ``fsrsx`` while exposing none of this API.
+    Probing the surface lets such a module fall back instead of failing deep
+    inside the adapter.
+    """
+    return module is not None and all(hasattr(module, name) for name in _BINDING_API)
+
+
+USING_RUST_BINDINGS = _bindings_available(fsrsx)
+if fsrsx is not None and not USING_RUST_BINDINGS:
+    fsrsx = None  # type: ignore[assignment]
 
 #: Last failure while crossing into the ``fsrsx`` binding (``None`` when the
 #: most recent binding call succeeded, or when the binding path was never
