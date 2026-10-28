@@ -1,9 +1,102 @@
 # academic-web
 
-**Purpose:** Svelte SPA, KaTeX, drag-drop, session analytics/dashboard, export UI.
+The browser client for the Unified Academic OS: a Svelte 5 + Vite + TypeScript
+single-page app for decks, card review, imports, MFF records, scholarship
+calculation, analytics, exports, and operations.
 
-**Current status:** Phase 0 scaffolding — not yet implemented
+**Status:** Phase 5 implemented — type-checked, unit-tested, production-built,
+and smoke-tested with Playwright.
 
-**Design docs:** See [../design/05-web-application.md](../design/05-web-application.md) for frontend specification.
+**Design specs:** [../design/05-web-application.md](../design/05-web-application.md)
+and [../design/07-operations.md](../design/07-operations.md) §7.3.
 
-**Planned tech stack:** Svelte, Vite, TypeScript, KaTeX, CSS
+## Stack
+
+- Svelte 5 runes, Vite 7, strict TypeScript
+- Tailwind CSS 3 for reset/utilities plus hand-written design tokens in `src/app.css`
+- KaTeX for card math; Anki field HTML is sanitized in `src/lib/content.ts`
+- Native SVG charts; analytics are derived client-side because the API has no
+  analytics endpoint
+- Hash routing (`#/...`) with a signed same-origin session cookie
+
+No credentials are compiled into the bundle.
+
+## Views
+
+| Route | Purpose |
+|---|---|
+| `#/` | Dashboard: queue, retention, activity, lifecycle, deck momentum |
+| `#/review` | Scheduler session, reveal flow, ratings 1–4, duration capture |
+| `#/decks` | Create, rename, delete decks; unfiled cards |
+| `#/cards` | Search/filter, paginate, create/edit/delete cards |
+| `#/import` | `.apkg` upload, merge results, attachments |
+| `#/mff` | ReCodEx sync, SIS grade import, scholarship calculator |
+| `#/analytics` | Date-range retention, ratings, FSRS state mix, deck metrics |
+| `#/export` | Create/download archives and inspect manifest file hashes |
+| `#/admin` | Health/readiness, runtime flags, job runs and logs |
+
+## Local development
+
+Requirements: Node.js **>= 20.19** (Node 22 LTS recommended), npm, and a running
+`academic-api` on `http://127.0.0.1:8080`.
+
+```bash
+cd academic-web
+npm ci
+npm run dev
+```
+
+The dev server listens on `http://127.0.0.1:5173` and proxies `/api` to the
+backend, so there is no CORS setup and the session cookie remains same-origin.
+Override the target when needed:
+
+```bash
+VITE_API_PROXY_TARGET=http://127.0.0.1:18080 npm run dev
+```
+
+Start the backend according to [../academic-api/README.md](../academic-api/README.md).
+With no PIN/TOTP configured it runs in presence mode; the login screen's
+"Enter workspace" button still establishes a session cookie.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Vite dev server with `/api` proxy |
+| `npm run check` | `svelte-check` with the strict TypeScript config |
+| `npm test` | Vitest tests for the API client, field parsing, formatting, analytics |
+| `npm run build` | Production bundle in `dist/` |
+| `npm run preview` | Preview the production bundle on port 4173 |
+| `npm run e2e` | Playwright smoke tests (API must be reachable) |
+
+## Production container
+
+The image is a two-stage build: Node builds `dist/`, then nginx serves it and
+reverse-proxies `/api/` to the compose service named `api`.
+
+From the repository root:
+
+```bash
+cp .env.example .env        # edit secrets
+mkdir -p data
+docker compose build web
+docker compose up -d api web
+```
+
+The web UI is published on **127.0.0.1:8081**; the API remains on
+**127.0.0.1:8080**. Both ports are host-loopback only — Tailscale/firewall is
+the network boundary. nginx adds CSP, frame, MIME-sniffing and referrer
+headers, streams uploads/downloads, and exposes `/healthz` for the container
+health check. The API has read-only access to the vault except
+`~/Vault/AcademicOS`, which is mounted read-write for attachment uploads.
+
+## Data and failure behavior
+
+- An import job may return `404` after a process restart; the import view treats
+  that as an expired job rather than data loss.
+- Exports are `tar.zst`; the UI lists manifest member hashes but does not
+  unpack archives.
+- Analytics are calculated from review/card/scheduler data; no extra backend
+  endpoint is required.
+- Import history is stored in `localStorage` for convenience only; the API and
+  vault remain the source of truth.

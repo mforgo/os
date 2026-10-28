@@ -1,0 +1,328 @@
+export interface ErrorEnvelope {
+  error?: {
+    code?: string;
+    message?: string;
+  };
+}
+
+export interface AuthStatus {
+  authenticated: boolean;
+  pin_required: boolean;
+  totp_required: boolean;
+}
+
+export interface Deck {
+  id: number;
+  name: string;
+}
+
+export interface DeckPage {
+  decks: Deck[];
+  next_cursor: string | null;
+}
+
+export interface Card {
+  id: number;
+  note_id: number;
+  deck_id: number | null;
+  ord: number;
+  due: number | null;
+  source: string;
+  model_id: number | null;
+  flds: string;
+  sfld: string;
+  tags: string;
+  deck_name: string | null;
+}
+
+export interface CardPage {
+  cards: Card[];
+  next_cursor: string | null;
+}
+
+/** Numeric FSRS lifecycle encoding: 0 New, 1 Review, 2 Relearning, 3 Learning. */
+export type CardLifecycle = 0 | 1 | 2 | 3;
+
+export interface CardState {
+  stability: number;
+  difficulty: number;
+  lapses: number;
+  reps: number;
+  state: CardLifecycle | number;
+}
+
+export interface Review {
+  id: number;
+  card_id: number;
+  review_time: number;
+  delta_t: number;
+  rating: number;
+  review_state: number;
+  duration_ms: number;
+  sibling_key: string | null;
+}
+
+export interface ReviewPage {
+  reviews: Review[];
+  next_cursor: string | null;
+}
+
+export interface ReviewResult {
+  card_id: number;
+  rating: number;
+  duration_ms: number;
+  delta_t_days: number;
+  updated_state: CardState;
+}
+
+export interface QueueCard {
+  id: number;
+  note_id: number;
+  deck_id: number | null;
+  ord: number;
+  due: number | null;
+  stability: number | null;
+  difficulty: number | null;
+  last_review: number | null;
+  lapses: number | null;
+  reps: number | null;
+  state: number | string | null;
+}
+
+export interface SessionPlan {
+  session_id: string;
+  queue: QueueCard[];
+  max_cards: number;
+  easy_day_factor: number;
+  cooldown_seconds: number;
+  sibling_key: string | null;
+}
+
+export interface ImportJob {
+  job_id: string;
+  status: string;
+  kind: string;
+  summary: Record<string, unknown>;
+  recorded_at: string;
+}
+
+export interface ApkgImportResult {
+  status: string;
+  job_id: string;
+  merged: Record<string, number>;
+}
+
+export interface Attachment {
+  name: string;
+  size: number;
+  sha256: string;
+  content_type: string;
+  url: string;
+  created_at?: string;
+  modified_at?: string;
+}
+
+export interface AttachmentList {
+  attachments: Attachment[];
+}
+
+export interface ExportFile {
+  path: string;
+  size: number;
+  sha256: string;
+}
+
+export interface ExportManifest {
+  export_id: string;
+  created_at: string;
+  created_by: string;
+  scopes: string[];
+  unsupported_scopes: string[];
+  scope_notes?: Record<string, string>;
+  files: ExportFile[];
+  schema_versions: Record<string, number>;
+  includes_secrets: false;
+}
+
+export interface ExportEntry {
+  export_id: string;
+  manifest: ExportManifest;
+}
+
+export interface ExportList {
+  exports: ExportEntry[];
+}
+
+export interface ExportCreated {
+  export_id: string;
+  manifest: ExportManifest;
+}
+
+export interface JobRunSummary {
+  id: number;
+  status: string;
+  summary?: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface JobSummary {
+  name: string;
+  description: string;
+  schedule: unknown;
+  enabled: boolean;
+  idempotency_scope: string;
+  last_run: JobRunSummary | null;
+}
+
+export interface JobList {
+  jobs: JobSummary[];
+}
+
+export interface JobRun {
+  id: number;
+  status: string;
+  started_at: string | null;
+  finished_at: string | null;
+  error: string | null;
+  run_key: string | null;
+}
+
+export interface JobLogEntry {
+  id: number;
+  run_id: number;
+  ts: string;
+  level: string;
+  message: string;
+}
+
+export interface JobDetail {
+  job: Omit<JobSummary, 'last_run'>;
+  runs: JobRun[];
+  logs: JobLogEntry[];
+}
+
+export interface JobRunResult {
+  ok: boolean;
+  summary: string;
+  counters: Record<string, unknown>;
+  run_id: number | null;
+}
+
+export interface Health {
+  status: string;
+  version: string;
+}
+
+export interface Readiness {
+  ready: boolean;
+  db: string;
+  checks: { data_dir?: boolean };
+}
+
+export interface RuntimeConfig {
+  version: string;
+  bind: string;
+  port: number;
+  debug: boolean;
+  flags: {
+    tailscale_only: boolean;
+    sis_enabled: boolean;
+    sis_automation: boolean;
+  };
+}
+
+export interface RecodexStatus {
+  status: string;
+  last_synced: string | null;
+}
+
+export interface RecodexSyncResult {
+  status: string;
+  job_id: string;
+  synced: Record<string, number>;
+}
+
+export interface SisGrade {
+  id: number;
+  course_code: string | null;
+  course_name: string | null;
+  semester: string | null;
+  control_type: string | null;
+  grade_value: number | string | null;
+  credits: number | null;
+  recognized: boolean | null;
+  attempt: number | null;
+  passed: boolean | null;
+  imported_at: string | null;
+  source: string | null;
+  checksum: string | null;
+  parsed_at: string | null;
+}
+
+export interface SisGradePage {
+  grades: SisGrade[];
+  next_cursor: string | null;
+}
+
+export interface SisImportResult {
+  count: number;
+  inserted: number;
+  updated: number;
+  warnings: string[];
+  provenance: Record<string, unknown>;
+  job_id: string;
+  grades: Record<string, unknown>[];
+}
+
+export interface ScholarshipCourse {
+  course_code: string;
+  course_name?: string | null;
+  control_type: string;
+  grade_value: number;
+  credits: number;
+  recognized: boolean;
+}
+
+export interface ScholarshipRequest {
+  results: ScholarshipCourse[];
+  group: string;
+  year_of_study?: number | null;
+  semester?: number | null;
+  standard_duration_years?: number | null;
+  credits_obtained_year?: number | null;
+  credits_obtained_total?: number | null;
+}
+
+export interface ScholarshipCheck {
+  name?: string;
+  label?: string;
+  passed?: boolean;
+  ok?: boolean;
+  message?: string;
+  [key: string]: unknown;
+}
+
+export interface ScholarshipGroup {
+  group?: string;
+  name?: string;
+  eligible?: boolean;
+  amount_kc?: number | null;
+  [key: string]: unknown;
+}
+
+export interface ScholarshipResult {
+  weighted_average: number | null;
+  total_credits_included: number;
+  total_weighted_sum: number;
+  gradeable_results_count: number;
+  base_checks: ScholarshipCheck[];
+  base_eligible: boolean;
+  groups: ScholarshipGroup[];
+  best_group: ScholarshipGroup | null;
+  amount_kc: number | null;
+  rule_version: string;
+  effective_from: string;
+  period_id?: number | null;
+  result_id?: number | null;
+}
