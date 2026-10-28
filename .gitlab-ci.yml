@@ -117,14 +117,16 @@ test:api-bindings:
 test:web:
   # Phase 5 — Svelte SPA (design/05-web-application.md)
   stage: test
-  image: node:20
+  image: node:22
   rules: *rules-test
   script:
     - |
       if [ -f academic-web/package.json ]; then
         cd academic-web
-        npm install --no-audit --no-fund
-        npm run test --if-present   # no-op until a "test" script exists
+        npm ci --no-audit --no-fund
+        npm run check
+        npm run test
+        npm run build
       else
         echo "TODO Phase 5: skipped (not yet implemented)"
       fi
@@ -179,10 +181,14 @@ build:api:
   script:
     - |
       if [ -f academic-api/Dockerfile ]; then
+        # The build context is the REPO ROOT: the image ships the fsrsx PyO3
+        # extension and the apkg2fsrs CLI (both Rust) and installs the sibling
+        # mffkit package, none of which live under academic-api/.
         docker buildx build \
           --build-arg BUILDKIT_INLINE_CACHE=1 \
           --tag academic-api:ci \
-          ./academic-api
+          --file academic-api/Dockerfile \
+          .
       else
         echo "TODO Phase 4: skipped (not yet implemented)"
       fi

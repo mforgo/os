@@ -33,7 +33,7 @@ os/
 
 ## Status
 
-Status: Phase 4 (API + jobs) — 2026-10-22
+Status: Phase 6 (operations hardening) — 2026-10-25. Phase 7 (OSS release) pending.
 
 ## Design before building
 

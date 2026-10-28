@@ -2,7 +2,7 @@
 
 **Purpose:** Flask REST API, auth (Tailscale-native + optional session), jobs (scheduler), business logic, integrates fsrsx+mffkit.
 
-**Current status:** Phase 4 — complete (app factory with boot-time migrations, config layer, auth, `/api/v1` resource blueprints, jobs/scheduler, OpenAPI 3.1 description, test harness: 189 passed / 2 skipped)
+**Current status:** Phase 4 complete, plus the Phase 5 attachment API (app factory with boot-time migrations, config layer, auth, `/api/v1` resource blueprints, jobs/scheduler, OpenAPI 3.1 description, attachment upload/list/download; test harness: 204 passed / 2 skipped)
 
 **Design docs:** See [../design/05-web-application.md](../design/05-web-application.md) for the API specification; network/secrets posture in [../design/06-infrastructure.md](../design/06-infrastructure.md) §6.2/§6.6 (Tailscale-only bind, no secrets in git).
 
@@ -99,3 +99,20 @@ A scope that cannot be exported (unknown scope, or a vault root that does not
 exist) is reported in `unsupported_scopes` with the reason in `scope_notes`; it
 is never silently reported as exported. Symlinks in the vault that point
 outside it are skipped, never followed.
+
+## Attachments
+
+`POST /api/v1/attachments` accepts a `multipart/form-data` upload in the `file`
+field and stores it under `$ACADEMIC_API_VAULT_ROOT/attachments/` (default
+`~/Vault/AcademicOS/attachments/`). Allowed extensions are `.pdf`, `.svg`,
+`.png`, `.jpg`, `.jpeg` and `.webp`; the maximum size is **25 MiB**. A
+successful upload returns 201 with `{name, size, sha256, content_type, url,
+created_at}`. Filenames are reduced to a safe basename and a collision gets a
+`-1`, `-2`, ... suffix instead of overwriting. Traversal components, backslashes
+and control characters are neutralized.
+
+`GET /api/v1/attachments` lists stored files sorted by name (`attachments` key,
+each with `modified_at`); a missing directory is an empty list. `GET
+/api/v1/attachments/<name>` streams a file inline with its real mimetype and
+returns 404 when it is absent. Listing and download ignore symlinks that resolve
+outside the attachments root.

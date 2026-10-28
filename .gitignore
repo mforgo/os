@@ -29,3 +29,5 @@ target/
 .vscode/
 
 .omo/
+test-results/
+playwright-report/
