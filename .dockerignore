@@ -1,0 +1,44 @@
+# Build-context exclusions for the repo-root image build (academic-api/Dockerfile).
+#
+# The context is the WHOLE repo (mffkit/ and the Rust crates must be in it),
+# so everything that is not needed to build the image is excluded here — a
+# smaller context means a faster upload and no accidental secret in a layer.
+
+.git
+.gitlab-ci.yml
+.omo
+.idea
+.vscode
+.DS_Store
+
+# Secrets — never in an image layer (design/06 §6.6)
+.env
+secrets/
+*.key
+*.pem
+rclone.conf
+sis.secret
+id_*
+
+# Runtime state
+data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Python
+**/__pycache__
+**/*.pyc
+**/*.egg-info
+**/.venv
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+
+# Rust
+**/target
+
+# Node
+**/node_modules
+**/dist

@@ -1,0 +1,142 @@
+# Deployment topology for the Unified Academic OS.
+#
+# design/06 §6.3 (docker compose) + design/06 §6.4 (CI deploy over Tailscale
+# SSH). The file lives at the REPO ROOT because that is where the deploy path
+# runs it from: `git pull && docker compose build && docker compose up -d`.
+#
+# Services:
+#   api  — the Flask REST API. Serves HTTP only; the scheduler is OFF here
+#          (ACADEMIC_API_ENABLE_SCHEDULER=0) so a second replica can never run
+#          the same schedule twice.
+#   jobs — the scheduled-jobs worker (app.jobs.worker). It owns the APScheduler
+#          background scheduler, so restarting the web tier never drops a
+#          scheduled job.
+#   web  — the academic-web SPA served by nginx. It proxies /api/ to `api` so
+#          the browser has a single same-origin endpoint (design/05).
+#
+# NOT services (and why):
+#   sync — rclone bisync runs as a HOST systemd timer, not a container
+#          (design/06 §6.3 note + §6.5: rclone bisync wants cron-like timer
+#          semantics, lockfiles and ionice/nice priority).
+#
+# Usage:
+#   cp .env.example .env      # then edit the secrets
+#   mkdir -p data && chown "$(id -u):$(id -g)" data
+#   docker compose build && docker compose up -d
+#
+# The API and web UI are published on the HOST loopback only
+# (127.0.0.1:8080 and 127.0.0.1:8081); the Tailscale exposure is the reverse
+# proxy / firewall's job (design/06 §6.2).
+
+name: academic-os
+
+services:
+  api:
+    build:
+      # Repo-root context: the image needs the sibling packages (mffkit) and
+      # the Rust crates it ships (fsrsx extension, apkg2fsrs CLI).
+      context: .
+      dockerfile: academic-api/Dockerfile
+    image: academic-api:latest
+    restart: unless-stopped
+    # Match the host user that owns ./data, otherwise the SQLite files in the
+    # bind mount are not writable (uid/gid overridable in .env).
+    user: "${ACADEMIC_UID:-1000}:${ACADEMIC_GID:-1000}"
+    environment:
+      ACADEMIC_API_DATA_DIR: /app/data
+      ACADEMIC_API_BIND: "0.0.0.0"
+      ACADEMIC_API_PORT: "8080"
+      # The scheduler lives in the `jobs` service.
+      ACADEMIC_API_ENABLE_SCHEDULER: "0"
+      ACADEMIC_API_EXPORTS_DIR: /app/data/exports
+      ACADEMIC_BACKUPS_DIR: /app/data/backups
+      # The vault is READ-ONLY except for AcademicOS/, where attachment
+      # uploads are written. Bisync still owns the rest of the mirror.
+      ACADEMIC_API_VAULT_ROOT: /vault/AcademicOS
+      # Secrets — env only, never in git (design/06 §6.6).
+      ACADEMIC_API_SESSION_SECRET: "${ACADEMIC_API_SESSION_SECRET:-}"
+      ACADEMIC_API_PIN: "${ACADEMIC_API_PIN:-}"
+      ACADEMIC_API_TOTP_SECRET: "${ACADEMIC_API_TOTP_SECRET:-}"
+      RECODEX_ACCESS_TOKEN: "${RECODEX_ACCESS_TOKEN:-}"
+      HEALTHCHECKS_URL: "${HEALTHCHECKS_URL:-}"
+      # Feature flags (design/06 §6.6).
+      TAILSCALE_ONLY: "true"
+      SIS_ENABLED: "${SIS_ENABLED:-false}"
+      SIS_AUTOMATION: "${SIS_AUTOMATION:-false}"
+    volumes:
+      - ./data:/app/data
+      - "${HOME}/Vault:/vault:ro"
+      - "${HOME}/Vault/AcademicOS:/vault/AcademicOS:rw"
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/api/v1/admin/health', timeout=4).status == 200 else 1)"
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          # Old hardware (design/06 §6.7): the API is a single-user service.
+          cpus: "2.0"
+          memory: 1G
+
+  web:
+    build:
+      context: ./academic-web
+      dockerfile: Dockerfile
+    image: academic-web:latest
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+
+  jobs:
+    build:
+      context: .
+      dockerfile: academic-api/Dockerfile
+    image: academic-api:latest
+    restart: unless-stopped
+    user: "${ACADEMIC_UID:-1000}:${ACADEMIC_GID:-1000}"
+    command: ["python", "-m", "app.jobs.worker"]
+    environment:
+      ACADEMIC_API_DATA_DIR: /app/data
+      ACADEMIC_API_BIND: "0.0.0.0"
+      ACADEMIC_API_PORT: "8080"
+      # The worker REQUIRES the scheduler — it exits non-zero without it.
+      ACADEMIC_API_ENABLE_SCHEDULER: "1"
+      ACADEMIC_API_EXPORTS_DIR: /app/data/exports
+      ACADEMIC_BACKUPS_DIR: /app/data/backups
+      ACADEMIC_API_VAULT_ROOT: /vault/AcademicOS
+      ACADEMIC_API_SESSION_SECRET: "${ACADEMIC_API_SESSION_SECRET:-}"
+      RECODEX_ACCESS_TOKEN: "${RECODEX_ACCESS_TOKEN:-}"
+      HEALTHCHECKS_URL: "${HEALTHCHECKS_URL:-}"
+      TAILSCALE_ONLY: "true"
+      SIS_ENABLED: "${SIS_ENABLED:-false}"
+      SIS_AUTOMATION: "${SIS_AUTOMATION:-false}"
+    volumes:
+      - ./data:/app/data
+      - "${HOME}/Vault:/vault:ro"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
