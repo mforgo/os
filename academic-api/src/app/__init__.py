@@ -71,6 +71,7 @@ OPTIONAL_RESOURCE_MODULES: tuple[str, ...] = (
     "app.api.mff",         # /mff/recodex, /mff/sis
     "app.api.scholarship", # /scholarship
     "app.api.exports",     # /export
+    "app.api.attachments", # /attachments
     "app.api.jobs",        # /admin/jobs
 )
 

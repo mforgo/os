@@ -732,6 +732,66 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
             "recorded_at": {"type": "string"},
         },
     },
+    "Attachment": {
+        "type": "object",
+        "description": "A stored attachment (design/05 §5.5 drag-drop).",
+        "required": ["name", "size", "sha256", "content_type", "url", "created_at"],
+        "properties": {
+            "name": {
+                "type": "string",
+                "description": "Sanitized basename actually stored (collision suffix included).",
+            },
+            "size": {"type": "integer", "minimum": 1, "description": "Stored size in bytes."},
+            "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "SHA-256 of the stored bytes.",
+            },
+            "content_type": {
+                "type": "string",
+                "description": "Mimetype derived from the stored filename.",
+                "examples": ["application/pdf", "image/svg+xml", "image/png"],
+            },
+            "url": {
+                "type": "string",
+                "description": "Download URL of the stored attachment.",
+                "examples": ["/api/v1/attachments/lecture.pdf"],
+            },
+            "created_at": {"type": "string", "description": "UTC ISO-8601 upload timestamp."},
+        },
+    },
+    "AttachmentList": {
+        "type": "object",
+        "required": ["attachments"],
+        "properties": {
+            "attachments": {
+                "type": "array",
+                "description": "Stored attachments sorted by name.",
+                "items": {
+                    "type": "object",
+                    "required": [
+                        "name",
+                        "size",
+                        "sha256",
+                        "content_type",
+                        "url",
+                        "modified_at",
+                    ],
+                    "properties": {
+                        "name": {"type": "string"},
+                        "size": {"type": "integer", "minimum": 1},
+                        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                        "content_type": {"type": "string"},
+                        "url": {"type": "string"},
+                        "modified_at": {
+                            "type": "string",
+                            "description": "UTC ISO-8601 filesystem modification timestamp.",
+                        },
+                    },
+                },
+            }
+        },
+    },
 }
 
 
@@ -750,6 +810,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "mff", "description": "MFF UK integration: ReCodEx sync and SIS grades."},
     {"name": "scholarship", "description": "Scholarship calculation."},
     {"name": "exports", "description": "Data export archives (design/07 §7.3)."},
+    {"name": "attachments", "description": "Attachment upload, listing and download (design/05 §5.5)."},
     {"name": "openapi", "description": "The OpenAPI description of this API."},
 ]
 
@@ -1088,6 +1149,79 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
             },
             "404": _error_response("No export with this id."),
             "503": _error_response("The database is unavailable."),
+        },
+    ),
+    # -- attachments -------------------------------------------------------
+    ("/api/v1/attachments", "GET"): RouteDoc(
+        summary="List stored attachments",
+        description=(
+            "Returns the files stored under the vault's `attachments/` directory, sorted by "
+            "name, with size, SHA-256, mimetype, download URL and modification time. A missing "
+            "directory yields an empty list; symlinks escaping the attachments root are skipped."
+        ),
+        tags=("attachments",),
+        responses={
+            "200": _json_response("The stored attachments.", _ref("AttachmentList")),
+            "500": _error_response("Unexpected server error."),
+        },
+    ),
+    ("/api/v1/attachments", "POST"): RouteDoc(
+        summary="Upload an attachment",
+        description=(
+            "Stores one `multipart/form-data` file under the vault's `attachments/` directory "
+            "and returns 201 with its metadata. Allowed extensions: `.pdf`, `.svg`, `.png`, "
+            "`.jpg`, `.jpeg`, `.webp`; the payload limit is 25 MiB. Filenames are reduced to a "
+            "safe basename and collisions get a `-1`, `-2`, ... suffix instead of overwriting "
+            "(design/05 §5.5, design/04 §4.7)."
+        ),
+        tags=("attachments",),
+        request_body={
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["file"],
+                        "properties": {
+                            "file": {
+                                "type": "string",
+                                "format": "binary",
+                                "description": "PDF, SVG or image file (max 25 MiB).",
+                            }
+                        },
+                    }
+                }
+            },
+        },
+        responses={
+            "201": _json_response("The stored attachment.", _ref("Attachment")),
+            "400": _error_response(
+                "Missing file/filename, empty file, invalid filename, or unsupported extension."
+            ),
+            "413": _error_response("The file exceeds the 25 MiB limit."),
+            "500": _error_response("The attachment could not be stored."),
+        },
+    ),
+    ("/api/v1/attachments/<path:name>", "GET"): RouteDoc(
+        summary="Download an attachment",
+        description=(
+            "Streams a stored attachment inline (never as an attachment disposition) with the "
+            "mimetype derived from its extension. Returns 404 when the file is absent or when a "
+            "symlink would escape the attachments root."
+        ),
+        tags=("attachments",),
+        responses={
+            "200": {
+                "description": "The stored file bytes.",
+                "content": {
+                    "application/pdf": {"schema": {"type": "string", "format": "binary"}},
+                    "image/svg+xml": {"schema": {"type": "string", "format": "binary"}},
+                    "image/png": {"schema": {"type": "string", "format": "binary"}},
+                    "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+                    "image/webp": {"schema": {"type": "string", "format": "binary"}},
+                },
+            },
+            "404": _error_response("No attachment with this name."),
         },
     ),
     # -- imports -----------------------------------------------------------
