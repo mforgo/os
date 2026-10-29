@@ -50,3 +50,4 @@ apkg2fsrs export-sql --input deck.apkg --to ./cards_import.db
 - Tests use synthetic `.apkg` fixtures only (`crates/parser/src/fixtures.rs`) —
   no real user data. Coverage spans all 3 collection formats and all 3
   migration paths.
+git -C /home/mf/mffuk/os add apkg2fsrs/README.md && git commit -m "apkg2fsrs: expand README with quickstart" 2>&1 | tail -2

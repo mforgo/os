@@ -1,0 +1,19 @@
+[Unit]
+Description=Academic OS hardened rclone bisync
+Documentation=file:%h/mffuk/os/sync-ops/README.md
+Wants=network-online.target
+After=network-online.target
+OnFailure=academic-os-alert@%n.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/academic-os/academic-os.env
+WorkingDirectory=%h/mffuk/os
+ExecStart=%h/.local/bin/academic-bisync
+# Exit 75 = another bisync still holds the flock; that is a skip, not a failure.
+SuccessExitStatus=75
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=30min

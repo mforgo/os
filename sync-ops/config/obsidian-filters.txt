@@ -1,0 +1,14 @@
+# volatile per-device state
+- .DS_Store
+- Thumbs.db
+- desktop.ini
+- .obsidian/workspace.json
+- .obsidian/workspace-mobile.json
+- .obsidian/workspaces.json
+- .obsidian/cache/*
+- .obsidian/plugins/*/data.json
+- .trash/*
+- .git/*
+- *conflict*
++ **
+- *

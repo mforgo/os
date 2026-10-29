@@ -239,3 +239,4 @@ python -m pytest tests -q                   # 43 passed
 2. **Alert log path:** user units write `~/.local/state/academic-os/alerts.log` instead of `/var/log/academic-os/alerts.log` because unprivileged user services cannot write `/var/log`. `ALERTS_LOG` overrides it for system-wide deployments; the message format is identical.
 3. **Cloud copy granularity:** the backup script invokes `rclone copy` once per new artifact plus the manifest, rather than copying the whole backup directory. That keeps old local backups from being re-uploaded into the current cloud month while still using the required `rclone copy <local> <prefix>/<YYYY>/<MM>/` shape.
 4. **Health sync-age levels:** WARN starts at `2×` the interval and CRIT at `4×`; design/07 only specifies ">2× alert", so the split makes the exit-code contract (WARN vs CRIT) explicit.
+git -C /home/mf/mffuk/os add sync-ops/README.md && git commit -m "sync-ops: clarify publish scope" 2>&1 | tail -2

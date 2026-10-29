@@ -1,0 +1,13 @@
+[Unit]
+Description=Daily Academic OS SQLite backup + retention
+Documentation=file:%h/mffuk/os/sync-ops/README.md
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+AccuracySec=5min
+RandomizedDelaySec=15min
+Persistent=true
+Unit=academic-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -92,3 +92,4 @@ from mffkit.calc import calculate, ScholarshipRequest  # see tests for schema
 - Manual import (CSV/JSON/XLSX) is the supported and recommended path.
 - If you enable automation, verify compliance with your institution's Terms of Service and applicable policies.
 - Use read-only/sanctioned APIs where available (e.g., ReCodEx).
+git -C /home/mf/mffuk/os add mffkit/README.md && git commit -m "mffkit: expand README with quickstart" 2>&1 | tail -2

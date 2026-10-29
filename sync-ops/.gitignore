@@ -1,0 +1,10 @@
+# Runtime artifacts if a developer points env/paths into the checkout.
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.log
+backups/
+state/
+academic-os-*.db
+academic-os-*.db.zst
+backup_manifest.json

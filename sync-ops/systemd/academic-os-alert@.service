@@ -1,0 +1,11 @@
+[Unit]
+Description=Academic OS failure alert for %i
+Documentation=file:%h/mffuk/os/sync-ops/README.md
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/academic-os/academic-os.env
+# Local equivalent of /var/log/academic-os/alerts.log (user units cannot write
+# /var/log without root). Set ALERTS_LOG in academic-os.env to override.
+# "%%" escapes a literal %, "$$" escapes a literal $ for the shell.
+ExecStart=/bin/sh -c 'ts=$$(date -u +%%Y-%%m-%%dT%%H:%%M:%%SZ); log="$${ALERTS_LOG:-%h/.local/state/academic-os/alerts.log}"; mkdir -p "$$(dirname "$$log")"; printf "%%s CRIT systemd unit failed: %%s\n" "$$ts" "%i" >> "$$log"; command -v logger >/dev/null 2>&1 && logger -t academic-os-alert "unit failed: %i" || true'

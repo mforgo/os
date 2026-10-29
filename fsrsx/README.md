@@ -14,3 +14,4 @@
 - Core crate lives in `crates/core` (`fsrsx-core`); zero runtime dependencies.
 - Reference parity against open-spaced-repetition/fsrs-rs is documented in [docs/reference-parity.md](docs/reference-parity.md).
 - Feature flags (`enable_short_term`, `interleave_with_siblings`, `rt_weight`) are declared in `SchedulerConfig`; only `enable_short_term` is active — extensions land in later waves.
+git -C /home/mf/mffuk/os add fsrsx/README.md && git commit -m "fsrsx: expand README with quickstart" 2>&1 | tail -2

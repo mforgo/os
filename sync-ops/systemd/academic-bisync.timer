@@ -1,0 +1,20 @@
+[Unit]
+Description=Run Academic OS bisync periodically
+Documentation=file:%h/mffuk/os/sync-ops/README.md
+
+[Timer]
+# Default 15m matches BISYNC_INTERVAL_MIN=15. systemd timers cannot expand
+# environment variables, so if you change BISYNC_INTERVAL_MIN create a drop-in:
+#   %h/.config/systemd/user/academic-bisync.timer.d/interval.conf
+#   [Timer]
+#   OnUnitActiveSec=<N>min
+# See sync-ops/README.md ("Changing the sync cadence").
+OnBootSec=5min
+OnUnitActiveSec=15m
+AccuracySec=1min
+RandomizedDelaySec=2min
+Persistent=true
+Unit=academic-bisync.service
+
+[Install]
+WantedBy=timers.target
