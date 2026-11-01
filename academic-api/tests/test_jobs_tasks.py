@@ -82,8 +82,121 @@ def test_mff_refresh_skips_sis_when_flags_off(tmp_path, monkeypatch):
         init_db(app)
         monkeypatch.delenv("SIS_AUTOMATION", raising=False)
         monkeypatch.delenv("SIS_ENABLED", raising=False)
+        monkeypatch.delenv("RECODEX_ACCESS_TOKEN", raising=False)
+        monkeypatch.delenv("RECODEX_TOKEN", raising=False)
         monkeypatch.setenv("SIS_AUTOMATION", "false")
         monkeypatch.setenv("SIS_ENABLED", "false")
         res = mff_refresh_task(JobContext())
         assert res.ok
         assert "skipped" in res.summary.lower() or "SIS" in res.summary
+
+
+def test_mff_refresh_skips_recodex_without_token(tmp_path, monkeypatch):
+    app = create_app(AppConfig.test_config(tmp_path))
+    app.config["TESTING"] = True
+    with app.app_context():
+        init_db(app)
+        monkeypatch.delenv("RECODEX_ACCESS_TOKEN", raising=False)
+        monkeypatch.delenv("RECODEX_TOKEN", raising=False)
+        monkeypatch.setenv("SIS_AUTOMATION", "false")
+        monkeypatch.setenv("SIS_ENABLED", "false")
+
+        res = mff_refresh_task(JobContext())
+
+        assert res.ok
+        assert res.counters["recodex"] == "skipped"
+        assert "not configured" in res.summary
+
+
+def test_mff_refresh_runs_recodex_sync_with_fake_client(tmp_path, monkeypatch):
+    app = create_app(AppConfig.test_config(tmp_path))
+    app.config["TESTING"] = True
+    with app.app_context():
+        init_db(app)
+        monkeypatch.setenv("RECODEX_ACCESS_TOKEN", "test-token")
+        monkeypatch.setenv("SIS_AUTOMATION", "false")
+        monkeypatch.setenv("SIS_ENABLED", "false")
+
+        import app.api.imports as imports_api
+        import mffkit.recodex as recodex
+
+        class FakeClient:
+            def __init__(self, config):
+                self.config = config
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            @property
+            def authenticated_user_id(self):
+                return "user-1"
+
+            def list_instances(self):
+                return ["inst"]
+
+        seen = {}
+
+        def fake_sync(db, client, instances, user_id):
+            seen["instances"] = instances
+            seen["user_id"] = user_id
+            return {
+                "instances": 1,
+                "assignments": 2,
+                "submissions": 3,
+                "skipped": 0,
+            }
+
+        monkeypatch.setattr(recodex, "ReCodexClient", FakeClient)
+        monkeypatch.setattr(imports_api, "_sync_recodex", fake_sync)
+
+        res = mff_refresh_task(JobContext())
+
+        assert res.ok
+        assert res.counters["recodex"] == {
+            "instances": 1,
+            "assignments": 2,
+            "submissions": 3,
+            "skipped": 0,
+        }
+        assert seen == {"instances": ["inst"], "user_id": "user-1"}
+        assert "recodex synced" in res.summary
+
+
+def test_mff_refresh_reports_recodex_failure(tmp_path, monkeypatch):
+    app = create_app(AppConfig.test_config(tmp_path))
+    app.config["TESTING"] = True
+    with app.app_context():
+        init_db(app)
+        monkeypatch.setenv("RECODEX_ACCESS_TOKEN", "test-token")
+        monkeypatch.setenv("SIS_AUTOMATION", "false")
+        monkeypatch.setenv("SIS_ENABLED", "false")
+
+        import mffkit.recodex as recodex
+
+        class FailingClient:
+            def __init__(self, config):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            @property
+            def authenticated_user_id(self):
+                return "user-1"
+
+            def list_instances(self):
+                raise RuntimeError("upstream down")
+
+        monkeypatch.setattr(recodex, "ReCodexClient", FailingClient)
+
+        res = mff_refresh_task(JobContext())
+
+        assert not res.ok
+        assert res.counters["recodex"] == "error"
+        assert "upstream down" in res.summary

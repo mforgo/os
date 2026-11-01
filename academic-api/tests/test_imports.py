@@ -444,14 +444,59 @@ def test_recodex_unreachable_host_returns_unavailable(app, api_client, monkeypat
     assert "unreachable" in body["error"]["message"]
 
 
-def test_recodex_sync_persists_submissions(app, api_client, monkeypatch):
+def test_recodex_sync_persists_groups_assignments_and_results(app, api_client, monkeypatch):
     init_db(app)
     _clear_recodex_env(monkeypatch)
     monkeypatch.setenv("RECODEX_ACCESS_TOKEN", "test-token")
 
-    from mffkit.recodex.models import Assignment, CourseInstance, Submission
+    from mffkit.recodex.models import (
+        Assignment,
+        AssignmentSolution,
+        CourseInstance,
+        Group,
+        Submission,
+        SubmissionResult,
+    )
+
+    def _test_results() -> list[dict[str, str]]:
+        return [{"testName": f"t{i}", "status": "OK"} for i in range(5)]
+
+    assignments_by_group = {
+        "g-empty": [],
+        "g-1": [
+            Assignment.model_validate(
+                {
+                    "id": "a1",
+                    "localizedTexts": [
+                        {
+                            "locale": "cs",
+                            "name": "Úloha 1",
+                            "description": "První úloha",
+                        }
+                    ],
+                    "firstDeadline": "2026-01-15T12:00:00Z",
+                    "secondDeadline": "2026-01-22T12:00:00Z",
+                    "maxPointsBeforeFirstDeadline": 10,
+                    "maxPointsBeforeSecondDeadline": 8,
+                    "isBonus": False,
+                }
+            ),
+            Assignment.model_validate(
+                {
+                    "id": "a-demo",
+                    "localizedTexts": [
+                        {"locale": "cs", "name": "Ukázková úloha"}
+                    ],
+                    "maxPointsBeforeFirstDeadline": 1,
+                }
+            ),
+        ],
+    }
+    points_by_assignment = {"a1": 10.0, "a-demo": 1.0}
 
     class _FakeClient:
+        authenticated_user_id = "u-1"
+
         def __init__(self, config=None):
             pass
 
@@ -464,24 +509,91 @@ def test_recodex_sync_persists_submissions(app, api_client, monkeypatch):
         def list_instances(self):
             return [
                 CourseInstance.model_validate(
-                    {"id": "i1", "course_code": "NPRG005", "name": "Prog 1", "semester": "ZS 2025/26"}
+                    {
+                        "id": "i1",
+                        "course_code": "IGNORED",
+                        "name": "Instance",
+                        "semester": "ZS 2025/26",
+                    }
                 )
             ]
 
         def get_instance(self, instance_id):
             return CourseInstance.model_validate(
-                {"id": instance_id, "course_code": "NZUN001", "name": "X", "semester": "ZS 2025/26"}
+                {
+                    "id": instance_id,
+                    "course_code": "IGNORED",
+                    "name": "Instance",
+                    "semester": "ZS 2025/26",
+                }
             )
 
-        def list_assignments(self, instance_id):
+        def list_groups(self, instance_id=None):
+            assert instance_id in {"i1", "abc"}
             return [
-                Assignment.model_validate(
-                    {"id": "a1", "name": "HW1", "first_deadline": "2026-01-15T12:00:00Z", "max_points": 20.0}
+                Group.model_validate(
+                    {"id": "g-empty", "description": "No course code here"}
+                ),
+                Group.model_validate(
+                    {
+                        "id": "g-1",
+                        "name": "legacy name",
+                        "externalId": "ext-g1",
+                        "localizedTexts": [
+                            {
+                                "locale": "cs",
+                                "name": "Programming 1 (Fri, 12:20, N11)",
+                                "description": (
+                                    "Skupina vytvořená z rozvrhového lístku SISu "
+                                    "`26aNMIN111x05` pro předmět `NMIN111`."
+                                ),
+                            }
+                        ],
+                    }
+                ),
+            ]
+
+        def list_group_assignments(self, group_id):
+            return assignments_by_group[group_id]
+
+        def list_user_solutions(self, assignment_id, user_id):
+            assert user_id == "u-1"
+            return [
+                AssignmentSolution.model_validate(
+                    {
+                        "id": f"sol-{assignment_id}",
+                        "assignmentId": assignment_id,
+                        "actualPoints": points_by_assignment[assignment_id],
+                    }
                 )
             ]
 
         def list_submissions(self, assignment_id, user_id=None):
-            return [Submission.model_validate({"id": "s1", "submitted_at": "2026-01-10T09:00:00Z", "points": 18.0})]
+            assert user_id == "u-1"
+            return [
+                Submission.model_validate(
+                    {
+                        "id": f"sub-{assignment_id}",
+                        "assignmentSolutionId": f"sol-{assignment_id}",
+                        "submittedAt": "2026-01-10T09:00:00Z",
+                    }
+                )
+            ]
+
+        def get_submission_result(self, submission_id):
+            assignment_id = submission_id.removeprefix("sub-")
+            return SubmissionResult.model_validate(
+                {
+                    "id": f"res-{assignment_id}",
+                    "assignmentSolutionId": f"sol-{assignment_id}",
+                    "verdict": "OK",
+                    "evaluation": {
+                        "points": points_by_assignment[assignment_id],
+                        "maxPoints": points_by_assignment[assignment_id],
+                        "testResults": _test_results(),
+                    },
+                }
+            )
 
     import mffkit.recodex
 
@@ -491,42 +603,84 @@ def test_recodex_sync_persists_submissions(app, api_client, monkeypatch):
     assert r.status_code == 200
     body = r.get_json()
     assert body["status"] == "ok"
-    assert body["synced"] == {"instances": 1, "assignments": 1, "submissions": 1, "skipped": 0}
+    assert body["synced"] == {
+        "instances": 1,
+        "assignments": 2,
+        "submissions": 2,
+        "skipped": 1,
+    }
 
     db = _open_db(app, "grades")
     try:
-        course = db.execute("SELECT id, code, name, semester, source FROM courses").fetchone()
-        assignment = db.execute(
-            "SELECT id, recodex_id, title, max_points, course_id, source FROM assignments"
-        ).fetchone()
-        sub = db.execute(
-            "SELECT recodex_id, assignment_id, submitted_at, points_awarded, points_total, "
-            "source, checksum, raw, graded_at FROM submissions_recodex"
-        ).fetchone()
+        courses = db.execute(
+            "SELECT id, code, name, semester, source, external_id, identity_key "
+            "FROM courses WHERE code = 'NMIN111'"
+        ).fetchall()
+        assignments = db.execute(
+            "SELECT id, recodex_id, title, description, max_points, course_id, "
+            "second_deadline, is_bonus, is_demo, recodex_group_id "
+            "FROM assignments ORDER BY recodex_id"
+        ).fetchall()
+        subs = db.execute(
+            "SELECT recodex_id, assignment_id, solution_id, submitted_at, "
+            "points_awarded, points_total, result_max_points, tests_total, "
+            "tests_passed, verdict, source, checksum, raw FROM submissions_recodex "
+            "ORDER BY recodex_id"
+        ).fetchall()
     finally:
         db.close()
-    assert (course["code"], course["source"]) == ("NPRG005", "recodex")
-    assert (assignment["recodex_id"], assignment["title"], assignment["max_points"]) == ("a1", "HW1", 20.0)
-    assert assignment["course_id"] == course["id"]
-    assert assignment["source"] == "recodex"
-    assert sub["recodex_id"] == "s1"
-    assert sub["assignment_id"] == assignment["id"]
-    assert sub["points_awarded"] == 18.0
-    assert sub["points_total"] == 20.0
-    assert sub["source"] == "recodex"
-    assert len(sub["checksum"]) == 64
-    assert json.loads(sub["raw"])["id"] == "s1"
-    assert sub["graded_at"] is None
+    assert len(courses) == 1
+    course = courses[0]
+    assert course["name"] == "Programming 1 (Fri, 12:20, N11)"
+    assert course["semester"] == "ZS 2025/26"
+    assert course["source"] == "recodex"
+    assert course["external_id"] == "ext-g1"
+    assert course["identity_key"] == "NMIN111"
+
+    by_recodex = {row["recodex_id"]: row for row in assignments}
+    assert set(by_recodex) == {"a1", "a-demo"}
+    first = by_recodex["a1"]
+    assert (first["title"], first["description"]) == ("Úloha 1", "První úloha")
+    assert first["max_points"] == 10.0
+    assert first["second_deadline"] == "2026-01-22T12:00:00Z"
+    assert first["is_bonus"] == 0
+    assert first["is_demo"] == 0
+    assert first["recodex_group_id"] == "g-1"
+    assert first["course_id"] == course["id"]
+
+    demo = by_recodex["a-demo"]
+    assert demo["title"] == "Ukázková úloha"
+    assert demo["max_points"] == 1.0
+    assert demo["is_demo"] == 1
+    assert demo["course_id"] == course["id"]
+
+    subs_by_recodex = {row["recodex_id"]: row for row in subs}
+    assert set(subs_by_recodex) == {"sub-a1", "sub-a-demo"}
+    for recodex_id, row in subs_by_recodex.items():
+        assignment_id = recodex_id.removeprefix("sub-")
+        assert row["assignment_id"] == by_recodex[assignment_id]["id"]
+        assert row["solution_id"] == f"sol-{assignment_id}"
+        assert row["submitted_at"] == "2026-01-10T09:00:00Z"
+        assert row["points_awarded"] == points_by_assignment[assignment_id]
+        assert row["points_total"] == points_by_assignment[assignment_id]
+        assert row["result_max_points"] == points_by_assignment[assignment_id]
+        assert (row["tests_total"], row["tests_passed"]) == (5, 5)
+        assert row["verdict"] == "OK"
+        assert row["source"] == "recodex"
+        assert len(row["checksum"]) == 64
+        assert json.loads(row["raw"])["id"] == recodex_id
 
     # Re-sync upserts, never duplicates.
     r = api_client.post("/mff/recodex")
     assert r.status_code == 200
     db = _open_db(app, "grades")
     try:
-        n = db.execute("SELECT count(*) FROM submissions_recodex").fetchone()[0]
+        n_courses = db.execute("SELECT count(*) FROM courses WHERE code = 'NMIN111'").fetchone()[0]
+        n_assignments = db.execute("SELECT count(*) FROM assignments").fetchone()[0]
+        n_submissions = db.execute("SELECT count(*) FROM submissions_recodex").fetchone()[0]
     finally:
         db.close()
-    assert n == 1
+    assert (n_courses, n_assignments, n_submissions) == (1, 2, 2)
 
     # Scoped sync through the optional instance_ids body.
     r = api_client.post("/mff/recodex", json={"instance_ids": ["abc"]})
@@ -537,12 +691,259 @@ def test_recodex_sync_persists_submissions(app, api_client, monkeypatch):
         codes = {row["code"] for row in db.execute("SELECT code FROM courses")}
     finally:
         db.close()
-    assert codes == {"NPRG005", "NZUN001"}
+    assert "NMIN111" in codes
 
     status = api_client.get(f"/import/{body['job_id']}")
     assert status.status_code == 200
     assert status.get_json()["status"] == "completed"
     assert status.get_json()["kind"] == "recodex"
+
+
+def test_group_course_code_reads_every_localized_description():
+    from app.api.imports import _group_course_code
+    from mffkit.recodex.models import Group
+
+    english = Group.model_validate(
+        {
+            "id": "g-en",
+            "localizedTexts": [
+                {"locale": "en", "description": "for course `NMIN111`."}
+            ],
+        }
+    )
+    czech = Group.model_validate(
+        {
+            "id": "g-cs",
+            "localizedTexts": [
+                {
+                    "locale": "cs",
+                    "description": "pro předmět `NMIN111`.",
+                }
+            ],
+        }
+    )
+    no_code = Group.model_validate(
+        {"id": "g-none", "externalId": "", "description": "no code here"}
+    )
+
+    assert _group_course_code(english) == "NMIN111"
+    assert _group_course_code(czech) == "NMIN111"
+    assert _group_course_code(no_code) == "g-none"
+
+
+def test_recodex_sync_dedupes_course_code_across_groups(app, api_client, monkeypatch):
+    init_db(app)
+    _clear_recodex_env(monkeypatch)
+    monkeypatch.setenv("RECODEX_ACCESS_TOKEN", "test-token")
+
+    from mffkit.recodex.models import (
+        Assignment,
+        AssignmentSolution,
+        CourseInstance,
+        Group,
+        Submission,
+        SubmissionResult,
+    )
+
+    def _assignment(assignment_id: str) -> Assignment:
+        return Assignment.model_validate(
+            {
+                "id": assignment_id,
+                "localizedTexts": [
+                    {"locale": "en", "name": f"Task {assignment_id}"}
+                ],
+                "maxPointsBeforeFirstDeadline": 10,
+            }
+        )
+
+    groups = {
+        "g-fri": _assignment("a-fri"),
+        "g-tue": _assignment("a-tue"),
+    }
+
+    class _FakeClient:
+        authenticated_user_id = "u-1"
+
+        def __init__(self, config=None):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def list_instances(self):
+            return [
+                CourseInstance.model_validate(
+                    {"id": "i1", "semester": "ZS 2025/26"}
+                )
+            ]
+
+        def list_groups(self, instance_id=None):
+            return [
+                Group.model_validate(
+                    {
+                        "id": group_id,
+                        "description": "lab for course `NMIN111`",
+                    }
+                )
+                for group_id in groups
+            ]
+
+        def list_group_assignments(self, group_id):
+            return [groups[group_id]]
+
+        def list_user_solutions(self, assignment_id, user_id):
+            return [
+                AssignmentSolution.model_validate(
+                    {
+                        "id": f"sol-{assignment_id}",
+                        "actualPoints": 10,
+                    }
+                )
+            ]
+
+        def list_submissions(self, assignment_id, user_id=None):
+            return [
+                Submission.model_validate({"id": f"sub-{assignment_id}"})
+            ]
+
+        def get_submission_result(self, submission_id):
+            assignment_id = submission_id.removeprefix("sub-")
+            return SubmissionResult.model_validate(
+                {
+                    "assignmentSolutionId": f"sol-{assignment_id}",
+                    "verdict": "OK",
+                    "evaluation": {"points": 10, "testResults": []},
+                }
+            )
+
+    import mffkit.recodex
+
+    monkeypatch.setattr(mffkit.recodex, "ReCodexClient", _FakeClient)
+
+    r = api_client.post("/mff/recodex")
+    assert r.status_code == 200
+    assert r.get_json()["synced"]["assignments"] == 2
+
+    db = _open_db(app, "grades")
+    try:
+        courses = db.execute(
+            "SELECT id FROM courses WHERE code = 'NMIN111'"
+        ).fetchall()
+        course_ids = {
+            row["course_id"]
+            for row in db.execute("SELECT course_id FROM assignments")
+        }
+        group_ids = {
+            row["recodex_group_id"]
+            for row in db.execute("SELECT recodex_group_id FROM assignments")
+        }
+    finally:
+        db.close()
+    assert len(courses) == 1
+    assert course_ids == {courses[0]["id"]}
+    assert group_ids == {"g-fri", "g-tue"}
+
+
+def test_recodex_sync_never_erases_known_points_with_null(app, monkeypatch):
+    init_db(app)
+    _clear_recodex_env(monkeypatch)
+    monkeypatch.setenv("RECODEX_ACCESS_TOKEN", "test-token")
+
+    from mffkit.recodex.models import (
+        Assignment,
+        AssignmentSolution,
+        CourseInstance,
+        Group,
+        Submission,
+        SubmissionResult,
+    )
+
+    state = {"with_points": True}
+
+    class _FakeClient:
+        authenticated_user_id = "u-1"
+
+        def __init__(self, config=None):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def list_instances(self):
+            return [CourseInstance.model_validate({"id": "i1"})]
+
+        def list_groups(self, instance_id=None):
+            return [
+                Group.model_validate(
+                    {"id": "g-1", "description": "for course `NMIN111`"}
+                )
+            ]
+
+        def list_group_assignments(self, group_id):
+            return [
+                Assignment.model_validate(
+                    {
+                        "id": "a1",
+                        "localizedTexts": [{"locale": "cs", "name": "Úloha 1"}],
+                        "maxPointsBeforeFirstDeadline": 10,
+                    }
+                )
+            ]
+
+        def list_user_solutions(self, assignment_id, user_id):
+            points = 10 if state["with_points"] else None
+            return [
+                AssignmentSolution.model_validate(
+                    {"id": "sol-1", "actualPoints": points}
+                )
+            ]
+
+        def list_submissions(self, assignment_id, user_id=None):
+            return [
+                Submission.model_validate(
+                    {"id": "sub-1", "assignmentSolutionId": "sol-1"}
+                )
+            ]
+
+        def get_submission_result(self, submission_id):
+            evaluation = (
+                {"points": 10, "testResults": [{"status": "OK"}]}
+                if state["with_points"]
+                else {}
+            )
+            return SubmissionResult.model_validate(
+                {"assignmentSolutionId": "sol-1", "evaluation": evaluation}
+            )
+
+    import mffkit.recodex
+
+    monkeypatch.setattr(mffkit.recodex, "ReCodexClient", _FakeClient)
+
+    r = app.test_client().post("/api/v1/mff/recodex")
+    assert r.status_code == 200
+    state["with_points"] = False
+    r = app.test_client().post("/api/v1/mff/recodex")
+    assert r.status_code == 200
+
+    db = _open_db(app, "grades")
+    try:
+        row = db.execute(
+            "SELECT points_awarded, points_total, result_max_points, tests_total, "
+            "tests_passed FROM submissions_recodex WHERE recodex_id = 'sub-1'"
+        ).fetchone()
+    finally:
+        db.close()
+    assert row["points_awarded"] == 10
+    assert row["points_total"] == 10
+    assert row["result_max_points"] == 10
+    assert row["tests_total"] == 1
+    assert row["tests_passed"] == 1
 
 
 def test_recodex_invalid_instance_ids_body_rejected(app, api_client, monkeypatch):

@@ -164,10 +164,82 @@ CREATE TABLE scholarship_results (
 CREATE INDEX idx_scholarship_results_period ON scholarship_results(period_id);
 """
 
+# Cached progress is only for pull sources; ReCodEx progress derives from assignments/submissions.
+_STUDY_OVERVIEW_SCHEMA = f"""\
+ALTER TABLE courses ADD COLUMN external_id TEXT;
+ALTER TABLE courses ADD COLUMN identity_key TEXT;
+ALTER TABLE courses ADD COLUMN exam_required INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE assignments ADD COLUMN description TEXT;
+ALTER TABLE assignments ADD COLUMN second_deadline TEXT;
+ALTER TABLE assignments ADD COLUMN is_bonus INTEGER;
+ALTER TABLE assignments ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE assignments ADD COLUMN recodex_group_id TEXT;
+
+ALTER TABLE submissions_recodex ADD COLUMN solution_id TEXT;
+ALTER TABLE submissions_recodex ADD COLUMN tests_total INTEGER;
+ALTER TABLE submissions_recodex ADD COLUMN tests_passed INTEGER;
+ALTER TABLE submissions_recodex ADD COLUMN verdict TEXT;
+ALTER TABLE submissions_recodex ADD COLUMN result_max_points REAL;
+
+CREATE TABLE course_requirements (
+    id             INTEGER PRIMARY KEY,
+    course_id      INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    component      TEXT NOT NULL,
+    target         REAL,
+    config_json    TEXT NOT NULL DEFAULT '{{}}',
+    rule_version   TEXT NOT NULL DEFAULT '2026-27',
+    effective_from TEXT,
+    created_at     TEXT NOT NULL DEFAULT ({_NOW}),
+    updated_at     TEXT NOT NULL DEFAULT ({_NOW})
+);
+
+CREATE UNIQUE INDEX ux_course_requirements
+    ON course_requirements(course_id, component, rule_version);
+
+CREATE TABLE course_progress (
+    id          INTEGER PRIMARY KEY,
+    course_id   INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    component   TEXT NOT NULL,
+    current     REAL,
+    required    REAL,
+    maximum     REAL,
+    status      TEXT NOT NULL DEFAULT 'unknown',
+    detail_json TEXT NOT NULL DEFAULT '{{}}',
+    source      TEXT NOT NULL,
+    checksum    TEXT,
+    fetched_at  TEXT,
+    updated_at  TEXT NOT NULL DEFAULT ({_NOW})
+);
+
+CREATE UNIQUE INDEX ux_course_progress ON course_progress(course_id, component);
+
+CREATE TABLE study_entries (
+    id          INTEGER PRIMARY KEY,
+    course_id   INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    kind        TEXT NOT NULL,
+    name        TEXT,
+    score       REAL,
+    max_score   REAL,
+    passed      INTEGER,
+    occurred_at TEXT,
+    note        TEXT,
+    created_at  TEXT NOT NULL DEFAULT ({_NOW})
+);
+
+CREATE INDEX idx_study_entries_course ON study_entries(course_id, kind);
+"""
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
         version=1,
         name="initial_grades_schema",
         up=lambda conn: run_script(conn, _INITIAL_SCHEMA),
+    ),
+    Migration(
+        version=2,
+        name="study_overview",
+        up=lambda conn: run_script(conn, _STUDY_OVERVIEW_SCHEMA),
     ),
 )

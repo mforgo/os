@@ -75,27 +75,38 @@ def list_jobs():
         if conn is not None:
             try:
                 cur = conn.execute(
-                    "SELECT id, status, summary, started_at, finished_at, error FROM job_runs WHERE job_name = ? ORDER BY id DESC LIMIT 1",
+                    "SELECT id, status, started_at, finished_at, error "
+                    "FROM job_runs WHERE job_name = ? ORDER BY id DESC LIMIT 1",
                     (job_def.name,),
                 )
                 row = cur.fetchone()
                 if row is not None:
                     try:
-                        last_run = {
-                            "id": row["id"],
-                            "status": row["status"],
-                            "summary": row["error"] if row["status"] == "failed" and row["error"] else None,
-                            "started_at": row["started_at"],
-                            "finished_at": row["finished_at"],
-                        }
+                        run_id = row["id"]
+                        status = row["status"]
+                        error = row["error"]
+                        started_at = row["started_at"]
+                        finished_at = row["finished_at"]
                     except Exception:
-                        last_run = {
-                            "id": row[0],
-                            "status": row[1],
-                            "summary": row[5] if len(row) > 5 and row[1] == "failed" else None,
-                            "started_at": row[3],
-                            "finished_at": row[4],
-                        }
+                        run_id, status, error, started_at, finished_at = row[:5]
+                    summary = error if status == "failed" and error else None
+                    if summary is None:
+                        try:
+                            log_row = conn.execute(
+                                "SELECT message FROM job_logs WHERE run_id = ? ORDER BY id DESC LIMIT 1",
+                                (run_id,),
+                            ).fetchone()
+                            if log_row is not None:
+                                summary = log_row["message"] if hasattr(log_row, "keys") else log_row[0]
+                        except Exception:
+                            summary = None
+                    last_run = {
+                        "id": run_id,
+                        "status": status,
+                        "summary": summary,
+                        "started_at": started_at,
+                        "finished_at": finished_at,
+                    }
             except Exception:
                 last_run = None
         jobs.append(

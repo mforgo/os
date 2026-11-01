@@ -16,6 +16,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -413,70 +414,161 @@ def import_sis():
 # ---------------------------------------------------------------------------
 
 
-def _upsert_recodex_course(db: sqlite3.Connection, instance: Any) -> int | None:
-    """Upsert a courses row for a course instance; returns its local id."""
-    code = instance.course_code
-    if not code:
-        return None
+_GROUP_COURSE_CODE_RE = re.compile(
+    r"(?:for\s+course|pro\s+předmět|pro\s+predmet)\s+`([A-Za-z0-9]+)`",
+    re.IGNORECASE,
+)
+
+
+def _group_course_code(group: Any) -> str | None:
+    """SIS course code from any localized description, then externalId, then id.
+
+    ReCodEx localizes the group description and the course-code sentence is
+    language-specific (``for course `X``` in English, ``pro předmět `X``` in
+    Czech). ``Group.display_description`` prefers Czech, so every localized
+    variant has to be inspected rather than just the preferred one.
+    """
+    descriptions = [group.description]
+    descriptions.extend(text.description for text in (group.localized_texts or []))
+    descriptions.append(group.display_description)
+    for description in descriptions:
+        if not description:
+            continue
+        match = _GROUP_COURSE_CODE_RE.search(description)
+        if match is not None:
+            return match.group(1)
+    return group.external_id or group.id
+
+
+def _upsert_recodex_course(
+    db: sqlite3.Connection,
+    *,
+    code: str,
+    name: str | None,
+    semester: str | None,
+    external_id: str | None,
+) -> int:
+    """Upsert the courses row identified by SIS course code; returns its id.
+
+    Matching is by ``code`` alone so the same course spread over multiple
+    lab groups (and the seeded course rows) maps to one local course.
+    """
     existing = db.execute(
-        "SELECT id FROM courses WHERE code = ? AND semester IS ?",
-        (code, instance.semester),
+        "SELECT id FROM courses WHERE code = ? "
+        "ORDER BY CASE WHEN semester IS ? THEN 0 WHEN semester IS NULL THEN 1 "
+        "ELSE 2 END, id LIMIT 1",
+        (code, semester),
     ).fetchone()
     if existing is not None:
+        course_id = int(existing["id"])
         db.execute(
-            "UPDATE courses SET name = ?, updated_at = " + _SQL_NOW + " WHERE id = ?",
-            (instance.name, int(existing["id"])),
+            "UPDATE courses SET name = COALESCE(?, name), "
+            "semester = COALESCE(semester, ?), external_id = COALESCE(?, external_id), "
+            "identity_key = COALESCE(identity_key, ?), source = 'recodex', "
+            "updated_at = " + _SQL_NOW + " WHERE id = ?",
+            (name, semester, external_id, code, course_id),
         )
-        return int(existing["id"])
+        return course_id
     cur = db.execute(
-        "INSERT INTO courses (code, name, semester, source) VALUES (?, ?, ?, 'recodex')",
-        (code, instance.name, instance.semester),
+        "INSERT INTO courses (code, name, semester, source, external_id, identity_key) "
+        "VALUES (?, ?, ?, 'recodex', ?, ?)",
+        (code, name, semester, external_id, code),
     )
-    return cur.lastrowid
+    last_id = cur.lastrowid
+    if last_id is None:
+        raise ApiError("courses insert returned no row id", code="internal_error")
+    return int(last_id)
 
 
 def _upsert_recodex_assignment(
-    db: sqlite3.Connection, assignment: Any, course_id: int | None
+    db: sqlite3.Connection,
+    assignment: Any,
+    course_id: int | None,
+    group_id: str | None,
 ) -> int:
-    """Upsert an assignments row; returns its local id."""
+    """Upsert an assignments row; returns its local id.
+
+    Known values are never overwritten with NULL: title/description/points/
+    deadlines use COALESCE so a sparse payload cannot erase a good row.
+    """
     recodex_id = assignment.id
-    title = assignment.name if assignment.name else recodex_id
+    display_name = assignment.display_name
+    insert_title = display_name or recodex_id
+    payload_title = (
+        display_name if display_name and display_name != recodex_id else None
+    )
+    max_points = assignment.effective_max_points
+    is_bonus = None if assignment.is_bonus is None else int(assignment.is_bonus)
+    is_demo = int(assignment.is_demo)
     existing = db.execute(
         "SELECT id FROM assignments WHERE recodex_id = ?", (recodex_id,)
     ).fetchone()
     if existing is not None:
+        assignment_id = int(existing["id"])
         db.execute(
-            "UPDATE assignments SET course_id = ?, title = ?, due_at = ?, max_points = ?, "
-            "updated_at = "
-            + _SQL_NOW
-            + " WHERE id = ?",
-            (course_id, title, assignment.first_deadline, assignment.max_points, int(existing["id"])),
+            "UPDATE assignments SET course_id = COALESCE(?, course_id), "
+            "title = COALESCE(?, title), description = COALESCE(?, description), "
+            "due_at = COALESCE(?, due_at), second_deadline = COALESCE(?, second_deadline), "
+            "max_points = COALESCE(?, max_points), is_bonus = COALESCE(?, is_bonus), "
+            "is_demo = MAX(is_demo, ?), recodex_group_id = COALESCE(?, recodex_group_id), "
+            "updated_at = " + _SQL_NOW + " WHERE id = ?",
+            (
+                course_id,
+                payload_title,
+                assignment.display_description,
+                assignment.first_deadline,
+                assignment.second_deadline,
+                max_points,
+                is_bonus,
+                is_demo,
+                group_id,
+                assignment_id,
+            ),
         )
-        return int(existing["id"])
+        return assignment_id
     cur = db.execute(
-        "INSERT INTO assignments (course_id, recodex_id, title, due_at, max_points, source) "
-        "VALUES (?, ?, ?, ?, ?, 'recodex')",
-        (course_id, recodex_id, title, assignment.first_deadline, assignment.max_points),
+        "INSERT INTO assignments (course_id, recodex_id, title, description, due_at, "
+        "second_deadline, max_points, is_bonus, is_demo, recodex_group_id, source) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'recodex')",
+        (
+            course_id,
+            recodex_id,
+            insert_title,
+            assignment.display_description,
+            assignment.first_deadline,
+            assignment.second_deadline,
+            max_points,
+            is_bonus,
+            is_demo,
+            group_id,
+        ),
     )
     last_id = cur.lastrowid
     if last_id is None:
         raise ApiError(
             "assignments insert returned no row id", code="internal_error"
         )
-    return last_id
+    return int(last_id)
 
 
 def _upsert_recodex_submission(
     db: sqlite3.Connection,
     submission: Any,
     assignment_id: int | None,
+    *,
+    solution_id: str | None,
+    points_awarded: float | None,
     points_total: float | None,
+    result_max_points: float | None,
+    tests_total: int | None,
+    tests_passed: int | None,
+    verdict: str | None,
 ) -> bool | None:
     """Upsert a submissions_recodex row; True=inserted, False=updated,
     None=skipped (submission without an id — nothing to dedupe on).
 
-    ``graded_at`` stays NULL: the sync fetches submission rows only, not
-    per-submission evaluation results.
+    Every learned value is written with COALESCE so a result payload that
+    omits points/tests cannot erase data stored by an earlier sync.
     """
     recodex_id = submission.id
     if not recodex_id:
@@ -488,28 +580,62 @@ def _upsert_recodex_submission(
     ).fetchone()
     if existing is not None:
         db.execute(
-            "UPDATE submissions_recodex SET assignment_id = ?, submitted_at = ?, "
-            "points_awarded = ?, points_total = ?, raw = ?, checksum = ?, source = 'recodex', "
-            "imported_at = "
-            + _SQL_NOW
-            + " WHERE id = ?",
-            (assignment_id, submission.submitted_at, submission.points, points_total, raw, checksum, int(existing["id"])),
+            "UPDATE submissions_recodex SET assignment_id = COALESCE(?, assignment_id), "
+            "submitted_at = COALESCE(?, submitted_at), solution_id = COALESCE(?, solution_id), "
+            "points_awarded = COALESCE(?, points_awarded), points_total = COALESCE(?, points_total), "
+            "result_max_points = COALESCE(?, result_max_points), "
+            "tests_total = COALESCE(?, tests_total), tests_passed = COALESCE(?, tests_passed), "
+            "verdict = COALESCE(?, verdict), raw = ?, checksum = ?, source = 'recodex', "
+            "imported_at = " + _SQL_NOW + " WHERE id = ?",
+            (
+                assignment_id,
+                submission.submitted_at,
+                solution_id,
+                points_awarded,
+                points_total,
+                result_max_points,
+                tests_total,
+                tests_passed,
+                verdict,
+                raw,
+                checksum,
+                int(existing["id"]),
+            ),
         )
         return False
     db.execute(
         "INSERT INTO submissions_recodex (assignment_id, recodex_id, submitted_at, "
-        "points_awarded, points_total, raw, source, checksum) "
-        "VALUES (?, ?, ?, ?, ?, ?, 'recodex', ?)",
-        (assignment_id, recodex_id, submission.submitted_at, submission.points, points_total, raw, checksum),
+        "solution_id, points_awarded, points_total, result_max_points, tests_total, "
+        "tests_passed, verdict, raw, source, checksum) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'recodex', ?)",
+        (
+            assignment_id,
+            recodex_id,
+            submission.submitted_at,
+            solution_id,
+            points_awarded,
+            points_total,
+            result_max_points,
+            tests_total,
+            tests_passed,
+            verdict,
+            raw,
+            checksum,
+        ),
     )
     return True
 
 
-def _sync_recodex(db: sqlite3.Connection, client: Any, instances: list[Any]) -> dict[str, int]:
-    """Fetch assignments/submissions for each instance and upsert them.
+def _sync_recodex(
+    db: sqlite3.Connection, client: Any, instances: list[Any], user_id: str
+) -> dict[str, int]:
+    """Sync groups -> courses, group assignments -> assignments, and the
+    authenticated user's submissions/results.
 
     One transaction over the whole sync: a failure mid-way rolls back
-    everything (no half-imported state).
+    everything (no half-imported state). Groups without assignments are
+    skipped, so the courses table only gains courses that actually carry
+    work; several lab groups for the same SIS code share one course row.
     """
     counts: dict[str, int] = {
         "instances": 0,
@@ -523,21 +649,87 @@ def _sync_recodex(db: sqlite3.Connection, client: Any, instances: list[Any]) -> 
             if not instance.id:
                 counts["skipped"] += 1
                 continue
-            course_id = _upsert_recodex_course(db, instance)
-            for assignment in client.list_assignments(instance.id):
-                if not assignment.id:
+            for group in client.list_groups(instance_id=instance.id):
+                if not group.id:
                     counts["skipped"] += 1
                     continue
-                assignment_id = _upsert_recodex_assignment(db, assignment, course_id)
-                counts["assignments"] += 1
-                for submission in client.list_submissions(assignment.id):
-                    outcome = _upsert_recodex_submission(
-                        db, submission, assignment_id, assignment.max_points
-                    )
-                    if outcome is None:
+                group_assignments = client.list_group_assignments(group.id)
+                if not group_assignments:
+                    counts["skipped"] += 1
+                    continue
+                code = _group_course_code(group)
+                if not code:
+                    counts["skipped"] += 1
+                    continue
+                course_id = _upsert_recodex_course(
+                    db,
+                    code=code,
+                    name=group.display_name,
+                    semester=instance.semester,
+                    external_id=group.external_id or code,
+                )
+                for assignment in group_assignments:
+                    if not assignment.id:
                         counts["skipped"] += 1
-                    else:
-                        counts["submissions"] += 1
+                        continue
+                    assignment_id = _upsert_recodex_assignment(
+                        db, assignment, course_id, group.id
+                    )
+                    counts["assignments"] += 1
+                    max_points = assignment.effective_max_points
+                    solutions = client.list_user_solutions(assignment.id, user_id)
+                    actual_points = [
+                        solution.actual_points
+                        for solution in solutions
+                        if solution.actual_points is not None
+                    ]
+                    best_points = max(actual_points, default=None)
+                    single_solution_id = (
+                        solutions[0].id if len(solutions) == 1 else None
+                    )
+                    for submission in client.list_submissions(
+                        assignment.id, user_id=user_id
+                    ):
+                        if not submission.id:
+                            counts["skipped"] += 1
+                            continue
+                        result = client.get_submission_result(submission.id)
+                        awarded = result.evaluation_points
+                        if awarded is None:
+                            awarded = result.points
+                        if awarded is None:
+                            awarded = best_points
+                        tests_total, tests_passed = result.test_counts
+                        if tests_total is None and result.tests_total is not None:
+                            tests_total = result.tests_total
+                            if result.tests_failed is not None:
+                                tests_passed = max(
+                                    result.tests_total - result.tests_failed, 0
+                                )
+                        result_max_points = (
+                            max_points
+                            if max_points is not None
+                            else result.max_points
+                        )
+                        outcome = _upsert_recodex_submission(
+                            db,
+                            submission,
+                            assignment_id,
+                            solution_id=(
+                                result.assignment_solution_id
+                                or submission.assignment_solution_id
+                            ),
+                            points_awarded=awarded,
+                            points_total=max_points,
+                            result_max_points=result_max_points,
+                            tests_total=tests_total,
+                            tests_passed=tests_passed,
+                            verdict=result.verdict,
+                        )
+                        if outcome is None:
+                            counts["skipped"] += 1
+                        else:
+                            counts["submissions"] += 1
     return counts
 
 
@@ -582,11 +774,12 @@ def sync_recodex():
     try:
         config = ReCodexConfig.from_env(access_token=token)
         with ReCodexClient(config) as client:
+            user_id = client.authenticated_user_id
             if instance_ids is not None:
                 instances = [client.get_instance(i) for i in instance_ids]
             else:
                 instances = client.list_instances()
-            counts = _sync_recodex(get_db("grades"), client, instances)
+            counts = _sync_recodex(get_db("grades"), client, instances, user_id)
     except ApiError:
         raise
     except ReCodexAuthError as e:

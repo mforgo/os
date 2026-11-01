@@ -19,6 +19,8 @@ def test_admin_jobs_endpoints(tmp_path):
     # should have default jobs
     names = {j["name"] for j in data["jobs"]}
     assert "mff_refresh" in names
+    mff_refresh = next(j for j in data["jobs"] if j["name"] == "mff_refresh")
+    assert mff_refresh["schedule"] == {"type": "cron", "hour": "*/6", "minute": 17}
 
     # detail
     resp = client.get("/api/v1/admin/jobs/mff_refresh")
@@ -46,6 +48,15 @@ def test_admin_jobs_endpoints(tmp_path):
     assert resp.status_code == 200
     runs = resp.get_json()["runs"]
     assert len(runs) >= 2  # each manual POST recorded its own job_runs row
+
+    # list reports the most recent run (job_runs has no summary column; use error/log tail)
+    resp = client.get("/api/v1/admin/jobs")
+    assert resp.status_code == 200
+    jobs = {job["name"]: job for job in resp.get_json()["jobs"]}
+    last_run = jobs["mff_refresh"]["last_run"]
+    assert last_run is not None
+    assert last_run["status"] == "succeeded"
+    assert last_run["summary"]
 
     # unknown job
     resp = client.get("/api/v1/admin/jobs/does_not_exist")

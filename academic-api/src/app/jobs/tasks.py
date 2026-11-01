@@ -32,9 +32,70 @@ def _check_sis_flags():
         return _b(os.environ.get("SIS_ENABLED")), _b(os.environ.get("SIS_AUTOMATION"))
 
 
+def _recodex_token() -> str | None:
+    """Return the configured ReCodEx token, or ``None`` when unset/placeholder."""
+    token = (
+        os.environ.get("RECODEX_ACCESS_TOKEN")
+        or os.environ.get("RECODEX_TOKEN")
+        or ""
+    ).strip()
+    if not token or token == "<empty>":
+        return None
+    return token
+
+
+def _sync_recodex_now(
+    ctx: JobContext, logger: logging.Logger
+) -> tuple[bool, str, dict[str, object]]:
+    """Run one read-only ReCodEx sync; return ``(ok, message, counters)``.
+
+    A missing token is a valid "not configured" state, not a failure: the
+    job stays green and simply skips the upstream call.
+    """
+    token = _recodex_token()
+    if token is None:
+        return (
+            True,
+            "recodex skipped: RECODEX_ACCESS_TOKEN not configured",
+            {"recodex": "skipped"},
+        )
+    if ctx.get_db is None:
+        return (
+            False,
+            "recodex unavailable: database handle missing",
+            {"recodex": "unavailable"},
+        )
+    try:
+        from mffkit.recodex import ReCodexClient, ReCodexConfig
+
+        from app.api.imports import _sync_recodex
+    except Exception as e:  # pragma: no cover - defensive import guard
+        return False, f"recodex unavailable: {e}", {"recodex": "unavailable"}
+
+    try:
+        config = ReCodexConfig.from_env(access_token=token)
+        with ReCodexClient(config) as client:
+            user_id = client.authenticated_user_id
+            instances = client.list_instances()
+            counts = _sync_recodex(
+                ctx.get_db("grades"), client, instances, user_id
+            )
+    except Exception as e:
+        logger.warning("ReCodEx sync failed: %s", e)
+        return False, f"recodex sync failed: {e}", {"recodex": "error"}
+
+    summary = (
+        f"recodex synced: {counts.get('instances', 0)} instances, "
+        f"{counts.get('assignments', 0)} assignments, "
+        f"{counts.get('submissions', 0)} submissions, "
+        f"{counts.get('skipped', 0)} skipped"
+    )
+    return True, summary, {"recodex": counts}
+
+
 def mff_refresh_task(ctx: JobContext) -> JobResult:
     logger = _get_logger(ctx)
-    counters = {}
+    counters: dict[str, object] = {}
     messages = []
     # Try to import mffkit components
     try:
@@ -45,13 +106,9 @@ def mff_refresh_task(ctx: JobContext) -> JobResult:
         return JobResult(ok=False, summary=msg, counters=counters)
 
     # ReCodEx part
-    try:
-        from mffkit import recodex  # noqa
-        messages.append("recodex available")
-        counters["recodex"] = "available"
-    except Exception as e:
-        messages.append(f"recodex unavailable: {e}")
-        counters["recodex"] = "unavailable"
+    recodex_ok, recodex_msg, recodex_counters = _sync_recodex_now(ctx, logger)
+    messages.append(recodex_msg)
+    counters.update(recodex_counters)
 
     # SIS part
     sis_enabled, sis_automation = _check_sis_flags()
@@ -70,7 +127,7 @@ def mff_refresh_task(ctx: JobContext) -> JobResult:
             counters["sis"] = "unavailable"
 
     summary = "; ".join(messages)
-    return JobResult(ok=True, summary=summary, counters=counters)
+    return JobResult(ok=recodex_ok, summary=summary, counters=counters)
 
 
 def optimizer_task(ctx: JobContext) -> JobResult:
@@ -177,7 +234,8 @@ def register_default_jobs(registry: JobRegistry) -> None:
         "mff_refresh",
         mff_refresh_task,
         description="ReCodEx + optional SIS refresh",
-        schedule={"type": "interval", "hours": 6},
+        # Cron (not interval) so container restarts cannot starve the first fire.
+        schedule={"type": "cron", "hour": "*/6", "minute": 17},
         idempotency_scope="scheduled",
         enabled_by_default=True,
     )
