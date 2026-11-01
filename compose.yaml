@@ -46,6 +46,9 @@ services:
       ACADEMIC_API_DATA_DIR: /app/data
       ACADEMIC_API_BIND: "0.0.0.0"
       ACADEMIC_API_PORT: "8080"
+      # gunicorn's control server writes under $HOME; the container runs as
+      # the host UID, which does not own the image's /home/app.
+      HOME: /tmp
       # The scheduler lives in the `jobs` service.
       ACADEMIC_API_ENABLE_SCHEDULER: "0"
       ACADEMIC_API_EXPORTS_DIR: /app/data/exports
@@ -58,6 +61,7 @@ services:
       ACADEMIC_API_PIN: "${ACADEMIC_API_PIN:-}"
       ACADEMIC_API_TOTP_SECRET: "${ACADEMIC_API_TOTP_SECRET:-}"
       RECODEX_ACCESS_TOKEN: "${RECODEX_ACCESS_TOKEN:-}"
+      RECODEX_BASE_URL: "${RECODEX_BASE_URL:-https://recodex.mff.cuni.cz/api}"
       HEALTHCHECKS_URL: "${HEALTHCHECKS_URL:-}"
       # Feature flags (design/06 §6.6).
       TAILSCALE_ONLY: "true"
@@ -117,6 +121,18 @@ services:
     restart: unless-stopped
     user: "${ACADEMIC_UID:-1000}:${ACADEMIC_GID:-1000}"
     command: ["python", "-m", "app.jobs.worker"]
+    healthcheck:
+      # The worker exposes no HTTP server, so the image healthcheck would
+      # always fail. Verify the worker process is still alive instead.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import pathlib,sys; sys.exit(0 if any('app.jobs.worker' in p.read_text(errors='ignore') for p in pathlib.Path('/proc').glob('[0-9]*/cmdline')) else 1)"
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
     environment:
       ACADEMIC_API_DATA_DIR: /app/data
       ACADEMIC_API_BIND: "0.0.0.0"
@@ -128,6 +144,7 @@ services:
       ACADEMIC_API_VAULT_ROOT: /vault/AcademicOS
       ACADEMIC_API_SESSION_SECRET: "${ACADEMIC_API_SESSION_SECRET:-}"
       RECODEX_ACCESS_TOKEN: "${RECODEX_ACCESS_TOKEN:-}"
+      RECODEX_BASE_URL: "${RECODEX_BASE_URL:-https://recodex.mff.cuni.cz/api}"
       HEALTHCHECKS_URL: "${HEALTHCHECKS_URL:-}"
       TAILSCALE_ONLY: "true"
       SIS_ENABLED: "${SIS_ENABLED:-false}"
