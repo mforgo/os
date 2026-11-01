@@ -28,8 +28,8 @@ TOKEN_ENV_VAR = "RECODEX_ACCESS_TOKEN"
 BASE_URL_ENV_VAR = "RECODEX_BASE_URL"
 TIMEOUT_ENV_VAR = "RECODEX_TIMEOUT"
 
-#: Official ReCodEx REST API root (see https://recodex.github.io/api).
-DEFAULT_BASE_URL = "https://recodex.fit.cuni.cz/api"
+#: Official MFF UK ReCodEx REST API root (see https://recodex.github.io/api).
+DEFAULT_BASE_URL = "https://recodex.mff.cuni.cz/api"
 
 
 @dataclass(frozen=True, slots=True)

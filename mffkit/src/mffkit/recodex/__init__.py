@@ -22,11 +22,17 @@ from .models import (
     Assignment,
     AssignmentSolution,
     CourseInstance,
+    Evaluation,
     Group,
+    LocalizedText,
     ReCodexModel,
     Submission,
     SubmissionResult,
+    TestResult,
     User,
+    evaluation_points,
+    evaluation_test_counts,
+    localized_text,
 )
 
 __all__ = [
@@ -35,7 +41,9 @@ __all__ = [
     "BASE_URL_ENV_VAR",
     "CourseInstance",
     "DEFAULT_BASE_URL",
+    "Evaluation",
     "Group",
+    "LocalizedText",
     "ReCodexApiError",
     "ReCodexAuthError",
     "ReCodexClient",
@@ -49,5 +57,9 @@ __all__ = [
     "SubmissionResult",
     "TIMEOUT_ENV_VAR",
     "TOKEN_ENV_VAR",
+    "TestResult",
     "User",
+    "evaluation_points",
+    "evaluation_test_counts",
+    "localized_text",
 ]

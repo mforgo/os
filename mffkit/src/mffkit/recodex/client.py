@@ -5,7 +5,7 @@ Endpoint path templates follow the official ReCodEx API documentation
 https://recodex.github.io/api/swagger.yaml, generated from the
 ``ReCodEx/api`` source tree, ``app/V1Module/router/RouterFactory.php``).
 Paths are relative to :attr:`ReCodexConfig.base_url`
-(``https://recodex.fit.cuni.cz/api`` + ``/v1/...``); every constant below
+(``https://recodex.mff.cuni.cz/api`` + ``/v1/...``); every constant below
 carries the authoritative source for its path so paths stay trivially
 adjustable if the spec changes.
 
@@ -18,6 +18,8 @@ requests are spaced by ``config.min_interval`` on a monotonic clock.
 
 from __future__ import annotations
 
+import base64
+import json
 import time
 from types import TracebackType
 from typing import TypeVar, cast
@@ -27,7 +29,7 @@ from pydantic import BaseModel, ValidationError
 
 from ._http import auth_headers, request_with_backoff
 from .config import ReCodexConfig
-from .errors import ReCodexApiError
+from .errors import ReCodexApiError, ReCodexConfigError
 from .models import (
     Assignment,
     AssignmentSolution,
@@ -109,6 +111,27 @@ def _list_items(payload: object) -> list[object] | None:
     return None
 
 
+def _jwt_subject(access_token: str) -> str | None:
+    """Extract the ``sub`` claim from a ReCodEx JWT (no signature check).
+
+    The token is already trusted and sent verbatim to ReCodEx; decoding the
+    subject locally only selects the user-scoped read endpoint. Returns
+    ``None`` for opaque or malformed tokens.
+    """
+    parts = access_token.split(".")
+    if len(parts) != 3 or not parts[0] or not parts[1] or not parts[2]:
+        return None
+    payload = parts[1] + "=" * (-len(parts[1]) % 4)
+    try:
+        claims = cast("object", json.loads(base64.urlsafe_b64decode(payload)))
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return None
+    if not isinstance(claims, dict):
+        return None
+    sub = cast("dict[str, object]", claims).get("sub")
+    return sub if isinstance(sub, str) and sub else None
+
+
 class ReCodexClient:
     """Read-only client for the ReCodEx REST API.
 
@@ -134,6 +157,22 @@ class ReCodexClient:
             headers=auth_headers(self.config.access_token),
         )
         self._last_request_at: float | None = None
+
+    @property
+    def authenticated_user_id(self) -> str:
+        """User UUID from the JWT ``sub`` claim.
+
+        ReCodEx refuses the all-solutions listing to student tokens (403), so
+        user-scoped reads must target this id explicitly. Raises
+        :class:`ReCodexConfigError` for opaque/malformed tokens.
+        """
+        sub = _jwt_subject(self.config.access_token)
+        if sub is None:
+            raise ReCodexConfigError(
+                "ReCodEx access token is not a JWT with a usable 'sub' claim; "
+                "pass user_id explicitly to list_submissions()."
+            )
+        return sub
 
     def close(self) -> None:
         """Close the underlying HTTP client."""
@@ -197,7 +236,7 @@ class ReCodexClient:
         collection — create, out of scope for this read-only client).
         The read path is: instance groups via ``GET /v1/groups?instanceId=``
         (``GroupsPresenter::actionDefault``), then full assignment objects
-        per group via ``GET /v1/groups/{id}/assignments``
+        per group via :meth:`list_group_assignments`
         (``GroupsPresenter::actionAssignments``), de-duplicated by id.
         Falls back to the instance's ``rootGroup`` when the group listing
         comes back empty.
@@ -212,14 +251,36 @@ class ReCodexClient:
         collected: dict[str, Assignment] = {}
         orphans: list[Assignment] = []
         for group_id in group_ids:
-            for assignment in self._get_many(
-                PATH_GROUP_ASSIGNMENTS, Assignment, path_params={"group_id": group_id}
-            ):
+            for assignment in self.list_group_assignments(group_id):
                 if assignment.id is None:
                     orphans.append(assignment)
                 elif assignment.id not in collected:
                     collected[assignment.id] = assignment
         return list(collected.values()) + orphans
+
+    def list_group_assignments(self, group_id: str) -> list[Assignment]:
+        """``GET /v1/groups/{id}/assignments`` — assignments of one group
+        (``GroupsPresenter::actionAssignments``)."""
+        return self._get_many(
+            PATH_GROUP_ASSIGNMENTS,
+            Assignment,
+            path_params={"group_id": group_id},
+        )
+
+    def list_user_solutions(
+        self, assignment_id: str, user_id: str
+    ) -> list[AssignmentSolution]:
+        """One user's solutions for an assignment.
+
+        ``GET /v1/exercise-assignments/{id}/users/{userId}/solutions``
+        (``AssignmentsPresenter::actionUserSolutions``) — the student-safe
+        read path that carries ``actualPoints``.
+        """
+        return self._get_many(
+            PATH_USER_SOLUTIONS,
+            AssignmentSolution,
+            path_params={"assignment_id": assignment_id, "user_id": user_id},
+        )
 
     def get_assignment(self, assignment_id: str) -> Assignment:
         """``GET /v1/exercise-assignments/{id}`` — assignments are called
@@ -249,11 +310,7 @@ class ReCodexClient:
         (``AssignmentSolutionsPresenter::actionSubmissions``).
         """
         if user_id is not None:
-            solutions = self._get_many(
-                PATH_USER_SOLUTIONS,
-                AssignmentSolution,
-                path_params={"assignment_id": assignment_id, "user_id": user_id},
-            )
+            solutions = self.list_user_solutions(assignment_id, user_id)
         else:
             solutions = self._get_many(
                 PATH_ASSIGNMENT_SOLUTIONS,
