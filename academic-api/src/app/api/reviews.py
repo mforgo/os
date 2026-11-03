@@ -48,6 +48,8 @@ _STATE_NAME_TO_INT = {name.lower(): value for value, name in _STATE_INT_TO_NAME.
 _VALID_RATINGS = frozenset({1, 2, 3, 4})
 
 _MS_PER_DAY = 86_400_000.0
+_STREAK_CORRECT_TAG = "streak-correct-3"
+_STREAK_WRONG_TAG = "streak-wrong-3"
 
 
 def _decode_cursor(cursor: str | None) -> tuple[Any, Any] | None:
@@ -115,6 +117,66 @@ def _parse_int_arg(name: str) -> int | None:
         return int(raw)
     except ValueError:
         raise ValidationProblem(f"{name} must be an integer", status_code=422)
+
+
+def _split_tags(raw_tags: Any) -> list[str]:
+    if not isinstance(raw_tags, str):
+        return []
+    return [token for token in raw_tags.split() if token]
+
+
+def _join_tags(tags: list[str]) -> str:
+    if not tags:
+        return ""
+    return f" {' '.join(tags)} "
+
+
+def _streak_kind(db: Any, card_id: int, rating: int, review_id: int) -> str | None:
+    """Classify the current review plus the two before it.
+
+    The current rating is passed in explicitly (and its row excluded from the
+    history query) so a back-dated ``reviewed_at`` cannot reorder the streak:
+    the review just submitted is always the newest step. A single wrong answer
+    therefore breaks a correct streak immediately instead of waiting for three
+    more reviews.
+    """
+    rows = db.execute(
+        "SELECT rating FROM reviews_fsrs WHERE card_id = ? AND id != ? "
+        "ORDER BY review_time DESC, id DESC LIMIT 2",
+        (card_id, review_id),
+    ).fetchall()
+    outcomes = [rating != 1]
+    outcomes.extend(row["rating"] != 1 for row in rows)
+    if len(outcomes) < 3:
+        return None
+    if all(outcomes):
+        return "correct"
+    if not any(outcomes):
+        return "wrong"
+    return None
+
+
+def _apply_streak_tag(db: Any, note_id: int, raw_tags: Any, kind: str | None) -> str:
+    """Replace the streak tags with the one matching ``kind``.
+
+    ``None`` means the streak is broken (or still too short): both streak tags
+    are removed instead of leaving a stale one behind.
+    """
+    tags = _split_tags(raw_tags)
+    filtered = [tag for tag in tags if tag not in {_STREAK_CORRECT_TAG, _STREAK_WRONG_TAG}]
+    if kind == "correct":
+        filtered.append(_STREAK_CORRECT_TAG)
+    elif kind == "wrong":
+        filtered.append(_STREAK_WRONG_TAG)
+    seen: set[str] = set()
+    deduped: list[str] = []
+    for tag in filtered:
+        if tag not in seen:
+            seen.add(tag)
+            deduped.append(tag)
+    joined = _join_tags(deduped)
+    db.execute("UPDATE notes SET tags = ? WHERE id = ?", (joined, note_id))
+    return joined
 
 
 @reviews_bp.errorhandler(ApiError)
@@ -237,9 +299,10 @@ def review_card(card_id: int):
 
     db = get_db("cards")
     card = db.execute(
-        "SELECT c.id AS card_id, c.note_id AS note_id, "
+        "SELECT c.id AS card_id, c.note_id AS note_id, n.tags AS note_tags, "
         "s.difficulty, s.stability, s.state, s.lapses, s.reps, s.last_review "
         "FROM cards c "
+        "JOIN notes n ON n.id = c.note_id "
         "LEFT JOIN card_states s ON s.card_id = c.id "
         "WHERE c.id = ?",
         (card_id,),
@@ -292,7 +355,7 @@ def review_card(card_id: int):
 
     try:
         with db:
-            _ = db.execute(
+            cur = db.execute(
                 "INSERT INTO reviews_fsrs "
                 "(card_id, review_time, delta_t, rating, review_state, duration_ms, sibling_key) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -323,6 +386,12 @@ def review_card(card_id: int):
         }, 200
 
     with db:
+        note_tags = _apply_streak_tag(
+            db,
+            note_id=int(card["note_id"]),
+            raw_tags=card["note_tags"],
+            kind=_streak_kind(db, card_id, rating, int(cur.lastrowid or 0)),
+        )
         _ = db.execute(
             "INSERT INTO card_states "
             "(card_id, difficulty, stability, state, lapses, reps, last_review, migration_path) "
@@ -339,6 +408,7 @@ def review_card(card_id: int):
         "rating": rating,
         "duration_ms": duration_ms,
         "delta_t_days": delta_t_days,
+        "tags": note_tags,
         "updated_state": {
             "stability": stability,
             "difficulty": difficulty,

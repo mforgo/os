@@ -70,6 +70,8 @@ OPTIONAL_RESOURCE_MODULES: tuple[str, ...] = (
     "app.api.imports",     # /import/apkg
     "app.api.mff",         # /mff/recodex, /mff/sis
     "app.api.scholarship", # /scholarship
+    "app.api.study",       # /study
+    "app.api.skills",      # /skills — math skill tree (design/09 §8)
     "app.api.exports",     # /export
     "app.api.attachments", # /attachments
     "app.api.jobs",        # /admin/jobs
@@ -187,6 +189,35 @@ def _apply_migrations(app: Flask, cfg: AppConfig) -> None:
         )
         return
     init_db(app)
+
+
+def _seed_study_courses(app: Flask, cfg: AppConfig) -> None:
+    """Seed the personal default courses after migrations (config-gated).
+
+    The seed is idempotent and runs outside the schema migrations: a fresh
+    database is created empty by :func:`_apply_migrations` and only the
+    served app (``seed_study_courses=True``) opts into the personal data.
+    Tests turn it off and seed explicitly where they need those courses.
+
+    A seed failure is logged, not fatal: the schema is already valid and the
+    API can serve an empty overview, so a personal-data problem must not take
+    the whole service down. The failure is still visible in the boot log.
+    """
+    if not cfg.seed_study_courses:
+        return
+    get_db = _try_get_db()
+    if get_db is None:
+        return
+    try:
+        from app.study.seed import seed_default_courses  # noqa: PLC0415
+    except ImportError:
+        app.logger.warning("app.study.seed is unavailable — course seeding skipped")
+        return
+    try:
+        with app.app_context():
+            seed_default_courses(get_db("grades"))
+    except Exception:  # noqa: BLE001 - seeding is best-effort at boot
+        app.logger.exception("Failed to seed the default study courses")
 
 
 class _Scheduler(Protocol):
@@ -402,6 +433,7 @@ def create_app(config: AppConfig | dict[str, object] | None = None) -> Flask:
     # idempotent (design/08 §104) and a boot without them answers every
     # resource endpoint with "no such table" 500s.
     _apply_migrations(app, cfg)
+    _seed_study_courses(app, cfg)
 
     # Shared /api/v1 blueprint (health + config nested at import), then any
     # optional resource blueprints — all BEFORE registering `bp` on the app.

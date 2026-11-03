@@ -1,0 +1,827 @@
+# Hand-written Czech solutions for problems whose source publishes no key.
+#
+# Fiala's NMIN105 pages publish the assignments only; the files named
+# "vysledky" are points/attendance tables, not solutions.  Every entry here is
+# therefore authored for this application ("authored"), never presented as an
+# official answer.  build_solutions.py merges this file with the official
+# solutions it extracts from the other sources and writes solutions.yaml.
+#
+# Keys are canonical problem ids.  Duplicate problems cited under two ids are
+# expanded by build_solutions.py (see DUPLICATES there).
+version: 1
+solutions:
+  fiala-dm1@01:1:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-zadani.pdf"
+    text: |
+      **Odpověď:** Sókratés je poctivý, Platón je lhář.
+
+      Kdyby Sókratés lhal, muselo by být jeho tvrzení nepravdivé. To by
+      znamenalo, že ani Sókratés, ani Platón není lhář — spor s předpokladem,
+      že Sókratés lže. Sókratés tedy mluví pravdu.
+
+      Jeho tvrzení „alespoň jeden z nás dvou je lhář“ je pravdivé. Protože
+      Sókratés lhář není, musí být lhářem Platón.
+  fiala-dm1@01:2:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-zadani.pdf"
+    text: |
+      **Odpověď:** Stačí otočit karty **A** a **7**.
+
+      Pravidlo má tvar „samohláska na jedné straně ⇒ sudé číslo na druhé“.
+      Ověřujeme ho tak, že hledáme protipříklad: samohlásku se sudým číslem na
+      rubu a liché číslo se samohláskou na rubu.
+
+      - U karty **A** musíme zkontrolovat, zda na rubu není liché číslo.
+      - U karty **7** musíme zkontrolovat, zda na rubu není samohláska.
+      - Kartu **K** otáčet nemusíme: na rubu může být cokoli, pravidlo o
+        souhlásce nic neříká.
+      - Kartu **4** také otáčet nemusíme: sudé číslo může být na rubu
+        samohlásky i souhlásky, pravidlo zakazuje jen liché číslo u
+        samohlásky.
+
+      Otočení A a 7 je tedy nutné a stačí.
+  fiala-dm1@01:3:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-zadani.pdf"
+    text: |
+      **Odpověď:** S doplňkem nejvýše **16** množin, pouze s množinovým
+      rozdílem nejvýše **8** množin.
+
+      Množiny A a B rozdělí univerzum U na čtyři atomy
+      \[
+        A\cap B,\quad A\setminus B,\quad B\setminus A,\quad U\setminus(A\cup B).
+      \]
+      Každá množina vytvořená z A a B pomocí \(\cap,\cup\) a doplňku je sjednocením
+      některých těchto atomů. Protože atomů je 16 podmnožin, vznikne nejvýše
+      \(2^4=16\) různých množin. Tohoto počtu lze dosáhnout například pro
+      \(A=\{1,2\}\), \(B=\{2,3\}\), \(U=\{1,2,3,4\}\).
+
+      Povolíme-li místo doplňku jen množinový rozdíl \(X\setminus Y\), zůstaneme
+      vždy uvnitř \(A\cup B\). Uvnitř něj jsou jen tři atomy
+      \(A\setminus B\), \(A\cap B\), \(B\setminus A\), takže vznikne nejvýše
+      \(2^3=8\) množin. Všech osm skutečně vznikne:
+      \[
+        \varnothing=A\setminus A,\quad
+        A\setminus B,\quad B\setminus A,\quad A\cap B=A\setminus(A\setminus B),
+      \]
+      \[
+        A=(A\setminus B)\cup(A\cap B),\quad
+        B=(B\setminus A)\cup(A\cap B),\quad
+        A\cup B.
+      \]
+  fiala-dm1@01:4:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-zadani.pdf"
+    text: |
+      **Odpověď:** Vyplatit lze každý nezáporný celočíselný obnos kromě
+      **1** a **3**.
+
+      Dvoukorunou a pětikorunou umíme zaplatit
+      \[
+        0,\ 2,\ 4=2+2,\ 5,\ 6=2+2+2,\ 7=5+2.
+      \]
+      Každé další číslo \(n\ge 8\) dostaneme z čísla \(n-2\) přidáním jedné
+      dvoukoruny, takže indukcí umíme zaplatit všechna sudá čísla od 2 výše a
+      všechna lichá čísla od 5 výše. Čísla 1 a 3 zjevně vyplatit nelze.
+  fiala-dm1@01:5:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-zadani.pdf"
+    text: |
+      **Odpověď:** Pro každé přirozené \(n\) končí nulou první a třetí
+      polynom; druhý ne.
+
+      Rozložíme postupně:
+      \[
+        p_1(n)=n(n+1)(n+2)(n+3)(n+4),
+      \]
+      \[
+        p_2(n)=n(n-2)(n+1)(n+3)(n+4),
+      \]
+      \[
+        p_3(n)=n(n+1)(n+13)(n+14)(n+22).
+      \]
+
+      - \(p_1\) je součin pěti po sobě jdoucích čísel. Je dělitelný dvěma
+        (dokonce vícekrát) i pěti, tedy deseti.
+      - \(p_3\): součin \(n(n+1)\) je sudý. Modulo 5 jsou čísla
+        \(n,\ n+1,\ n+13,\ n+14,\ n+22\) postupně kongruentní s
+        \(n,\ n+1,\ n+3,\ n+4,\ n+2\), což jsou všechny zbytky modulo 5.
+        Proto je \(p_3\) dělitelný pěti, a tedy i deseti.
+      - \(p_2(3)=3\cdot1\cdot4\cdot6\cdot7=504\), což končí na 4. Druhý
+        polynom tedy podmínku nesplňuje.
+  fiala-dm1@01:6:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-zadani.pdf"
+    text: |
+      **Odpověď:** \(n\in\{3,6,12,30\}\).
+
+      Podmínka \(n+6\mid 6n\) je ekvivalentní s
+      \[
+        n+6 \mid 6(n+6)-6n=36.
+      \]
+      Navíc \(n\ge1\), takže \(n+6>6\). Kladní dělitelé čísla 36 větší než 6
+      jsou \(9,12,18,36\). Odtud
+      \[
+        n\in\{3,6,12,30\}.
+      \]
+      Zkouška: \(6n/(n+6)\) postupně dává \(2,3,4,5\).
+  fiala-dm1@01:7:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-zadani.pdf"
+    text: |
+      **Odpověď:** (a) pro žádné \(n\); (b) právě pro lichá \(n\).
+
+      Obarvíme šachovnici obvykle černobíle. Každý domino \(2\times1\) pokryje
+      právě jedno bílé a jedno černé políčko.
+
+      **(a)** Dva protilehlé rohy mají při sudém \(n\) stejnou barvu. Po jejich
+      odebrání zůstane o dvě políčka jedné barvy více než druhé, takže pokrytí
+      dominy neexistuje. Při lichém \(n\) mají protilehlé rohy opačné barvy,
+      ale zbylých polí je \(n^2-2\), což je liché číslo, takže je také nelze
+      rozdělit na dvojice.
+
+      **(b)** Pro sudé \(n\) je \(n^2-1\) liché, takže pokrytí neexistuje.
+      Pro liché \(n\) naopak stačí odebrat roh v prvním řádku: zbytek prvního
+      řádku má sudý počet políček a dá se pokrýt vodorovnými dominy. Zbývá
+      \(n-1\) řádků, což je sudý počet; ty pokryjeme svislými dominy.
+  fiala-dm1@01:8:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-zadani.pdf"
+    text: |
+      **Odpověď:** Ano, pro každé \(n\ge0\).
+
+      Pro \(n=0\) je deska \(1\times1\) a po odebrání jediného políčka zbude
+      prázdná deska, kterou pokryjeme nulou dlaždic.
+
+      Pro \(n\ge1\) postupujeme indukcí. Desku \(2^n\times2^n\) rozdělíme na
+      čtyři čtvrtiny \(2^{n-1}\times2^{n-1}\). Ve čtvrtině s chybějícím
+      políčkem položíme jednu dlaždici tvaru L tak, aby pokryla právě jedno
+      rohové políčko každé ze tří zbývajících čtvrtin. Tím v každé čtvrtině
+      vznikne deska \(2^{n-1}\times2^{n-1}\) s jedním chybějícím políčkem a
+      použijeme indukční předpoklad.
+
+      Podmínka \(3\mid 2^{2n}-1\) platí, protože \(2^2=4\equiv1\pmod3\).
+  fiala-dm1@01:9:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-zadani.pdf"
+    text: |
+      **Odpověď:** \(360\) úseček.
+
+      Vrcholy sítě tvoří mřížku \(11\times11\). Úsečka délky \(\sqrt5\) musí
+      spojovat vrcholy, jejichž souřadnice se liší o \((1,2)\) nebo \((2,1)\)
+      (v absolutní hodnotě).
+
+      Pro posun \((1,2)\): počáteční vrchol může být v \(10\) sloupcích a
+      \(9\) řádcích, což dává \(10\cdot9=90\) úseček se svislým posunem \(+2\);
+      stejně mnoho je jich s posunem \(-2\). Celkem \(180\).
+
+      Pro posun \((2,1)\): analogicky \(9\cdot10\cdot2=180\) úseček.
+
+      Dohromady \(180+180=360\).
+  fiala-dm1@01:10:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-zadani.pdf"
+    text: |
+      **Odpověď:** \(5\) podmnožin.
+
+      Součet všech čísel \(1+\cdots+63=2016\). Podmnožina \(S\) má součet
+      2009 právě tehdy, když její doplněk \(S^c\) má součet
+      \(2016-2009=7\). Počet hledaných podmnožin je tedy roven počtu rozkladů
+      čísla 7 na navzájem různá kladná čísla:
+      \[
+        7,\quad 1+6,\quad 2+5,\quad 3+4,\quad 1+2+4.
+      \]
+      To je pět možností.
+  fiala-dm1@01:11:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-zadani.pdf"
+    text: |
+      **Odpověď:** Největší číslo je **202**; jde o součet \(198+199+200+201+202\).
+
+      Máme \(k\ge2\) po sobě jdoucích přirozených čísel začínajících \(a\).
+      Potom
+      \[
+        1000=\frac{k(2a+k-1)}2,
+        \qquad\text{tj.}\qquad k(2a+k-1)=2000.
+      \]
+      Proto \(k\mid2000\) a
+      \[
+        a=\frac{2000/k-k+1}{2},\qquad
+        a+k-1=\frac{2000/k+k-1}{2}.
+      \]
+      Pro \(k=2,4\) vyjde necelé \(a\); pro \(k=5\) je
+      \(a=198\) a největší člen \(202\). Pro \(k\ge8\) je největší člen
+      nejvýše \((2000/8+8-1)/2<202\). Číslo 202 je tedy maximální.
+  fiala-dm1@01:12:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-zadani.pdf"
+    text: |
+      **Odpověď:** Salinger si vybral **10** a **13**.
+
+      Součet všech čísel \(1\) až \(17\) je \(153\). Označme vybraná čísla
+      \(a,b\). Podmínka říká
+      \[
+        ab=153-a-b,
+      \]
+      neboli
+      \[
+        ab+a+b=153 \quad\Longleftrightarrow\quad (a+1)(b+1)=154.
+      \]
+      Protože \(154=2\cdot7\cdot11\), přicházejí v úvahu rozklady
+      \[
+        154=1\cdot154=2\cdot77=7\cdot22=11\cdot14.
+      \]
+      Čísla \(a+1,b+1\) musí ležet mezi 2 a 18, čemuž vyhovuje jen
+      \(11\cdot14\). Odtud \(a=10\), \(b=13\).
+  fiala-dm1@01:13:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-zadani.pdf"
+    text: |
+      **Odpověď:** Newton řekl součin **420**.
+
+      Ada nemohla rozhodnout o paritě součtu, právě když ke stejnému součinu
+      existují dvě pětičlenné podmnožiny \(\{1,\dots,7\}\) s různou paritou
+      součtu. Projdeme všechny pětice; jediný součin s touto vlastností je
+      \[
+        420=1\cdot2\cdot5\cdot6\cdot7=1\cdot3\cdot4\cdot5\cdot7.
+      \]
+      První pětice má lichý součet \(21\), druhá sudý součet \(20\). U
+      ostatních součinů je parita součtu určena jednoznačně.
+  fiala-dm1@01:14:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-zadani.pdf"
+    text: |
+      **Odpověď:** Nejmenší součet je **477**, například pro prvočísla
+      \[
+        2,\ 5,\ 23,\ 41,\ 47,\ 59,\ 61,\ 67,\ 83,\ 89.
+      \]
+      Každá cifra \(1,\dots,9\) je použita právě dvakrát.
+
+      **Proč menší součet nejde:** Víceciferné prvočíslo může končit jen cifrou
+      \(1,3,7\) nebo \(9\). Cifry \(2,4,6,8\) tedy musí být buď na místě
+      desítek, nebo tvořit jednociferné prvočíslo. Nejlevnější varianta je
+      použít 2 a 5 jako jednociferná prvočísla; pak zbývá právě osm desítek
+      \(2,4,4,5,6,6,8,8\) a osm jednotek \(1,1,3,3,7,7,9,9\). Součet všech
+      osmi dvojciferných čísel je pevně
+      \[
+        10(2+4+4+5+6+6+8+8)+(1+1+3+3+7+7+9+9)
+        =430+40=470,
+      \]
+      takže s dvojkou a pětkou samostatně nelze dostat méně než \(470+2+5=477\).
+      Použití trojciferného prvočísla nebo přesun cifry 2 či 5 na místo desítek
+      součet jen zvětší.
+  fiala-dm1@02:2:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/02-zadani.pdf"
+    text: |
+      Předpokládejme \(a\equiv b\pmod n\) a \(a'\equiv b'\pmod n\), tj.
+      \(n\mid(a-b)\) a \(n\mid(a'-b')\).
+
+      **Součet:**
+      \[
+        (a+a')-(b+b')=(a-b)+(a'-b'),
+      \]
+      což je dělitelné \(n\). Tedy \(a+a'\equiv b+b'\pmod n\).
+
+      **Součin:**
+      \[
+        aa'-bb'=a(a'-b')+b'(a-b).
+      \]
+      Oba členy na pravé straně jsou dělitelné \(n\), proto
+      \(aa'\equiv bb'\pmod n\). Speciálně pro \(a=b\) a \(a'=b'\) dostáváme
+      \(a^k\equiv b^k\pmod n\) indukcí podle \(k\).
+  fiala-dm1@02:3:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/02-zadani.pdf"
+    text: |
+      **a)** \(3x\equiv4\pmod7\). Inverzní prvek k 3 modulo 7 je 5, protože
+      \(3\cdot5=15\equiv1\). Proto
+      \[
+        x\equiv5\cdot4=20\equiv6\pmod7.
+      \]
+
+      **b)** \(2x\equiv1\pmod6\) nemá řešení: levá strana je sudá, pravá lichá.
+
+      **c)** \(4x\equiv2\pmod6\). Vydělíme dvěma (i modulus):
+      \[
+        2x\equiv1\pmod3 \quad\Longleftrightarrow\quad x\equiv2\pmod3.
+      \]
+      V oboru modulo 6 to jsou zbytky
+      \[
+        x\equiv2\pmod6 \quad\text{nebo}\quad x\equiv5\pmod6.
+      \]
+  fiala-dm1@02:5:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/02-zadani.pdf"
+    text: |
+      **Odpověď:** \(\dfrac{n(n-3)}2\) příček; pro \(n=1000\) je to
+      \(498\,500\).
+
+      Konvexní \(n\)-úhelník má \(\binom n2\) dvojic vrcholů. Z nich \(n\)
+      dvojic tvoří strany, zbývající dvojice určují právě jednu příčku. Proto
+      \[
+        \binom n2-n=\frac{n(n-1)}2-n=\frac{n(n-3)}2.
+      \]
+      Pro \(n=1000\):
+      \[
+        \frac{1000\cdot997}{2}=500\cdot997=498\,500.
+      \]
+  fiala-dm1@02:6:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/02-zadani.pdf"
+    text: |
+      Označme
+      \[
+        a_n=x^n+x^{-n},\qquad m=x+x^{-1}\in\mathbb Z.
+      \]
+      Zřejmě \(a_0=2\) a \(a_1=m\). Pro \(n\ge1\) platí
+      \[
+        a_{n+1}=x^{n+1}+x^{-(n+1)}
+        =(x+x^{-1})(x^n+x^{-n})-(x^{n-1}+x^{-(n-1)}),
+      \]
+      takže
+      \[
+        a_{n+1}=m\,a_n-a_{n-1}.
+      \]
+      Protože \(a_0=2\) a \(a_1=m\) jsou celá čísla, jsou podle tohoto
+      rekurentního vztahu celá i všechna další \(a_n\).
+  fiala-dm1@02:7:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/02-zadani.pdf"
+    text: |
+      **Rovina:** První přímka rozdělí rovinu na 2 části. \(k\)-tá přímka
+      protne předchozích \(k-1\) přímek nejvýše v \(k-1\) bodech, a tím se
+      rozdělí nejvýše na \(k\) úseků. Každý úsek vytvoří jeden nový region.
+      Proto
+      \[
+        1+\sum_{k=1}^n k=1+\frac{n(n+1)}2.
+      \]
+
+      **Prostor:** První rovina rozdělí prostor na 2 části. \(k\)-tá rovina
+      protne předchozích \(k-1\) rovin v nejvýše \(k-1\) přímkách, které ji
+      rozdělí na nejvýše
+      \[
+        1+\frac{(k-1)k}{2}
+      \]
+      částí. Každá z nich přidá jeden nový prostorový region. Celkem
+      \[
+        1+\sum_{k=1}^n\left(1+\frac{(k-1)k}{2}\right)
+        =1+n+\frac{n(n-1)(n+1)}6.
+      \]
+      To je totéž jako
+      \[
+        \binom n0+\binom n1+\binom n2+\binom n3.
+      \]
+  fiala-dm1@02:8:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/02-zadani.pdf"
+    text: |
+      **Odpověď:** Počet možností zůstane stejný, \(462\).
+
+      **Před Jirkovou nemocí:** Rozdělujeme 12 hráčů na dva neoznačené týmy po
+      šesti. Vybereme šestici pro jeden tým a neoznačenost týmů vydělíme dvěma:
+      \[
+        \frac12\binom{12}{6}=\frac{924}{2}=462.
+      \]
+
+      **Po Jirkově nemoci:** Zbývá 11 hráčů a týmy mají 6 a 5 členů. Stačí
+      vybrat šestici (nebo pětici) pro jeden tým:
+      \[
+        \binom{11}{6}=462.
+      \]
+      Počet se tedy nezměnil.
+  fiala-dm1@02:9:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/02-zadani.pdf"
+    text: |
+      **Odpověď:** \(3612\) způsobů.
+
+      Celkem lze umístit černého a bílého krále na různá políčka
+      \(64\cdot63=4032\) způsoby. Odečteme uspořádané dvojice, kdy se králové
+      ohrožují.
+
+      Pro každé pole, na kterém stojí černý král, spočítáme sousední pole
+      (vodorovně, svisle i diagonálně). Roh má 3 sousedy, krajové pole mimo roh
+      5 sousedů a vnitřní pole 8 sousedů. Součet stupňů je
+      \[
+        4\cdot3+24\cdot5+36\cdot8=12+120+288=420.
+      \]
+      Proto neohrožujících rozmístění je
+      \[
+        4032-420=3612.
+      \]
+  fiala-dm1@02:10:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/02-zadani.pdf"
+    text: |
+      **Odpověď:** Uspořádaných dvojic je \(3^n\), uspořádaných čtveřic je
+      \(6^n\).
+
+      **Dvojice \(A\subseteq B\subseteq\{1,\dots,n\}\):** Každý prvek má tři
+      možnosti — není v \(B\); je v \(B\), ale ne v \(A\); je v \(A\) (a tím
+      i v \(B\)). Proto \(3^n\).
+
+      **Čtveřice \(A\subseteq B\subseteq D\), \(A\subseteq C\subseteq D\):**
+      Pro každý prvek určíme, zda je v \(A,B,C,D\). Přípustné jsou právě
+      vzory
+      \[
+        0000,\quad 0001,\quad 0101,\quad 0011,\quad 0111,\quad 1111,
+      \]
+      kde první znak udává příslušnost do \(A\), druhý do \(B\), třetí do
+      \(C\) a čtvrtý do \(D\). Je jich šest, takže výsledek je \(6^n\).
+  fiala-dm1@02:11:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/02-zadani.pdf"
+    text: |
+      **Odpověď:**
+      \[
+        \frac{64!}{(2!)^{32}}.
+      \]
+      Rozlišujeme 64 pozic ve čtverci \(8\times8\). Karty téhož páru jsou
+      nerozlišitelné, takže z \(64!\) permutací musíme vydělit dvěma za každý
+      z 32 párů.
+  fiala-dm1@02:12:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/02-zadani.pdf"
+    text: |
+      **Odpověď:**
+      \[
+        \frac{12!}{5!\,4!\,3!}=27\,720.
+      \]
+      Věž má 12 pozic. Vybereme 5 pozic pro zelené kostky, ze zbývajících 7
+      vybereme 4 pro červené a zbytek tvoří modré:
+      \[
+        \binom{12}{5}\binom74=\frac{12!}{5!\,4!\,3!}.
+      \]
+  fiala-dm1@03:4:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/03-zadani.pdf"
+    text: |
+      Označme \(k\) počet kuliček a \(n\) počet přihrádek. Hledané počty jsou:
+
+      | kuličky | nejvýše jedna v přihrádce | libovolně mnoho | alespoň jedna v každé |
+      |---|---|---|---|
+      | různobarevné | \(\displaystyle \frac{n!}{(n-k)!}\) | \(\displaystyle n^k\) | \(\displaystyle n!\,S(k,n)\) |
+      | stejnobarevné | \(\displaystyle \binom nk\) | \(\displaystyle \binom{n+k-1}{k}\) | \(\displaystyle \binom{k-1}{n-1}\) |
+
+      Ve třetím sloupci se u stejnobarevných kuliček jedná o rozklad \(k\) na
+      \(n\) kladných částí (hvězdičky a přepážky), u různobarevných o počet
+      surjekcí z \(k\)-prvkové množiny na \(n\)-prvkovou; \(S(k,n)\) je Stirlingovo
+      číslo druhého druhu. Pokud \(k<n\), jsou příslušné počty nulové.
+  fiala-dm1@03:5:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/03-zadani.pdf"
+    text: |
+      **Odpověď:** \(\binom{13}{5}=1287\) způsobů.
+
+      Z rohu 5. avenue a 15. street na roh 10. avenue a 23. street je třeba
+      ujít 5 bloků jedním směrem a 8 bloků druhým směrem, celkem 13 kroků.
+      Cesta je jednoznačně určena tím, ve kterých 5 z těchto 13 kroků půjdeme
+      severozápadním směrem:
+      \[
+        \binom{13}{5}=1287.
+      \]
+  fiala-dm1@03:6:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/03-zadani.pdf"
+    text: |
+      **Odpověď:** Koeficient u \(xy^2\) je \(3\), u \(xyz\) je \(6\).
+      Koeficient u \(x^6y^6z^6\) v \((x^2+3y+2z^3)^{11}\) je \(13\,471\,920\).
+
+      V \((x+y+z)^3\) je koeficient u \(x^ay^bz^c\) roven
+      \(\frac{3!}{a!b!c!}\). Pro \(xy^2\) dostaneme
+      \(\frac{3!}{1!2!0!}=3\), pro \(xyz\) je to \(3!=6\).
+
+      V druhém výrazu potřebujeme
+      \[
+        (x^2)^a(3y)^b(2z^3)^c,\qquad a+b+c=11,
+      \]
+      přičemž \(2a=6\), \(b=6\), \(3c=6\). Odtud \(a=3\), \(b=6\), \(c=2\).
+      Koeficient je
+      \[
+        \frac{11!}{3!\,6!\,2!}\cdot3^6\cdot2^2
+        =4620\cdot729\cdot4=13\,471\,920.
+      \]
+  fiala-dm1@03:7:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/03-zadani.pdf"
+    text: |
+      **Odpověď:** (a) \(56\), (b) \(33\,868\,800\), (c) \(3\), (d) \(26\),
+      (e) \(80\).
+
+      **(a)** Nejprve rozestavíme 7 čarodějnic. Vznikne 8 mezer (před první,
+      mezi nimi a za poslední). Pro 5 vodníků vybereme 5 mezer, aby žádní dva
+      nestáli vedle sebe:
+      \[
+        \binom85=56.
+      \]
+
+      **(b)** Každé z 56 nerozlišitelných rozestavení rozlišíme \(5!\) způsoby
+      pro vodníky a \(7!\) způsoby pro čarodějnice:
+      \[
+        56\cdot5!\cdot7!=33\,868\,800.
+      \]
+
+      **(c)** V kruhu tvoří 5 vodníků 5 mezer, v každé musí být alespoň jedna
+      čarodějnice. Rozdělujeme 7 čarodějnic do 5 kladných částí:
+      \(\binom64=15\) lineárních možností. Protože jde o kruh, vydělíme pěti
+      otočeními (žádná neperiodická možnost zde neexistuje):
+      \(15/5=3\).
+
+      **(d)** 10 čarodějnic do 5 kladných mezer: \(\binom94=126\).
+      Burnsideova věta pro otočení pětiúhelníku dá
+      \[
+        \frac{126+4\cdot1}{5}=26.
+      \]
+
+      **(e)** 12 čarodějnic do 6 kladných mezer: \(\binom{11}{5}=462\).
+      Burnsideova věta pro otočení šestiúhelníku:
+      \[
+        \frac{462+2\cdot1+2\cdot3+10}{6}=\frac{480}{6}=80.
+      \]
+      (Sčítance odpovídají otočením o \(0,1,2,3\) pozic; poslední člen je
+      otočení o 3 pozice.)
+  fiala-dm1@04:1:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/04-zadani.pdf"
+    text: |
+      **Odpověď:**
+      \[
+        \sum_{k=m}^n \binom km\binom nk=\binom nm2^{n-m}.
+      \]
+      Kombinatoricky: vybereme \(m\)-prvkovou množinu \(A\subseteq\{1,\dots,n\}\)
+      a poté libovolnou podmnožinu zbývajících \(n-m\) prvků. To je
+      \(\binom nm2^{n-m}\) možností.
+
+      Na druhé straně můžeme nejprve zvolit \(k\)-prvkovou množinu \(K\), kde
+      \(m\le k\le n\) (tj. \(\binom nk\)), a v ní \(m\)-prvkovou podmnožinu
+      \(A\) (tj. \(\binom km\)). Sečtením přes \(k\) dostaneme týž počet.
+  fiala-dm1@04:3:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/04-zadani.pdf"
+    text: |
+      **Odpověď:** Počet je Catalanovo číslo
+      \[
+        C_n=\frac1{n+1}\binom{2n}{n}.
+      \]
+
+      Správné uzávorkování odpovídá cestě v mřížce z \((0,0)\) do \((n,n)\),
+      která nikdy nejde pod diagonálu. Všech cest je \(\binom{2n}{n}\).
+      Špatná cesta se poprvé dostane na úroveň \(-1\); zrcadlením zbytku cesty
+      podle diagonály dostaneme bijekci na cesty z \((0,0)\) do \((n,n)\),
+      které končí o krok výš, tj. na cesty do \((n+1,n-1)\). Těch je
+      \(\binom{2n}{n+1}\). Proto
+      \[
+        \binom{2n}{n}-\binom{2n}{n+1}
+        =\frac1{n+1}\binom{2n}{n}.
+      \]
+  fiala-dm1@04:4:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/04-zadani.pdf"
+    text: |
+      **Odpověď:** \(35\) dělníků.
+
+      Označme \(Z,T,M\) množiny zedníků, tesařů a malířů. Ze zadání
+      \(|Z|=|M|=50\), \(|T|=45\), \(|Z\cup T\cup M|=80\) a
+      \(|Z\cap T\cap M|=15\).
+
+      Pro průniky dvou množin platí
+      \[
+        |Z\cup T\cup M|=|Z|+|T|+|M|-|Z\cap T|-|T\cap M|-|Z\cap M|+15.
+      \]
+      Odtud
+      \[
+        |Z\cap T|+|T\cap M|+|Z\cap M|=50+45+50+15-80=80.
+      \]
+      Každý dělník se třemi profesemi je započten ve všech třech párových
+      průnicích. Proto počet dělníků s právě dvěma profesemi je
+      \[
+        (|Z\cap T|-15)+(|T\cap M|-15)+(|Z\cap M|-15)
+        =80-45=35.
+      \]
+  fiala-dm1@04:5:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/04-zadani.pdf"
+    text: |
+      **Odpověď:** \(\dfrac{656}{729}\).
+
+      U jedné kostky je pravděpodobnost, že padne alespoň 3, rovna
+      \(\frac46=\frac23\). Počet kostek s alespoň třemi oky je tedy
+      \(X\sim\operatorname{Bin}(6,\frac23)\). Hledáme
+      \[
+        P(X\ge3)=\sum_{k=3}^6\binom6k\left(\frac23\right)^k\left(\frac13\right)^{6-k}.
+      \]
+      Po vynásobení \(3^6=729\) dostaneme
+      \[
+        \sum_{k=3}^6\binom6k2^k
+        =160+240+192+64=656.
+      \]
+      Proto je pravděpodobnost \(\frac{656}{729}\).
+  fiala-dm1@04:6:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/04-zadani.pdf"
+    text: |
+      Předpokládejme, že každý z obou různých prstenů dopadne nezávisle a
+      rovnoměrně k jednomu z 25 hostů (8 žen, 17 mužů).
+
+      - **Oba prsteny dostane jedna osoba:**
+        \[
+          \frac{25}{25^2}=\frac1{25}.
+        \]
+      - **Žádný muž nedostane prsten** (oba prsteny dostanou ženy):
+        \[
+          \left(\frac8{25}\right)^2=\frac{64}{625}.
+        \]
+      - **Prsteny dostanou dva muži** (dva různí muži):
+        \[
+          \frac{17}{25}\cdot\frac{16}{25}=\frac{272}{625}.
+        \]
+      - **Jeden muž a jedna žena** (v obou pořadích):
+        \[
+          2\cdot\frac{17}{25}\cdot\frac8{25}=\frac{272}{625}.
+        \]
+  fiala-dm1@du1:1:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-du.pdf"
+    text: |
+      **Odpověď:** Ano, výraz je vždy dělitelný 60; největší společný dělitel
+      všech hodnot pro prvočísla \(p>373\) je **360**.
+
+      Rozložíme
+      \[
+        p^5-5p^3+4p=p(p^2-1)(p^2-4)
+        =p(p-2)(p-1)(p+1)(p+2).
+      \]
+
+      Pro prvočíslo \(p>5\) je \(p\) liché a není dělitelné 3 ani 5.
+
+      - **Dělitelnost 8:** \(p-1\) a \(p+1\) jsou dvě po sobě jdoucí sudá čísla,
+        takže jedno z nich je dělitelné 4 a druhé 2. Jejich součin je dělitelný
+        8.
+      - **Dělitelnost 9:** Mezi pěti po sobě jdoucími čísly
+        \(p-2,\dots,p+2\) jsou dvě dělitelná třemi (protože \(p\) samo třemi
+        dělitelné není). Jejich součin je tedy dělitelný 9.
+      - **Dělitelnost 5:** Mezi pěti po sobě jdoucími čísly je násobek pěti;
+        protože \(p>5\), je to některý z ostatních čtyř faktorů.
+
+      Proto \(8\cdot9\cdot5=360\) dělí každou hodnotu. Že větší univerzální
+      dělitel neexistuje, ukazují hodnoty pro \(p=7\) a \(p=11\): u \(p=7\)
+      je trojka v součinu obsažena jen dvakrát a u \(p=11\) jen třikrát
+      dvojka, takže největší možný dělitel je skutečně 360 (a 60 je jeho
+      dělitel).
+  fiala-dm1@du1:2:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/01-du.pdf"
+    text: |
+      **Odpověď:** Přeslechnuté operace mohly být
+      \[
+        \times2,\ +8 \qquad\text{nebo}\qquad \times3,\ -9.
+      \]
+      V obou případech si hráč myslel číslo \(9\).
+
+      Po známých operacích \(-5,\ \times4,\ +1\) se z čísla \(x\) stane
+      \(4(x-5)+1=4x-19\). Pak následují dvě přeslechnuté operace, potom
+      \(\times7\) a \(+5\) s výsledkem 299. Před posledním násobením tedy bylo
+      \[
+        \frac{299-5}{7}=42.
+      \]
+      Operace se střídají, a protože před přeslechnutou částí bylo \(+1\),
+      musí mít tvar \(\times a\), pak \(\pm b\). Hledáme tedy
+      \[
+        (4x-19)\cdot a\pm b=42
+      \]
+      s jednocifernými \(a,b\). Pro \(x=9\) je \(4x-19=17\), a skutečně
+      \[
+        17\cdot2+8=42,\qquad 17\cdot3-9=42.
+      \]
+      Zkouška zpět: \(9\to4\to16\to17\to34\to42\to294\to299\), resp.
+      \(9\to4\to16\to17\to51\to42\to294\to299\). Jiná řešení nedají
+      jednociferné operace.
+
+      Hadač nemusel obracet všech sedm operací: stačilo mu od 299 odečíst 5,
+      vydělit 7 a dostat 42. Pak si všiml, že z mezivýsledku 17 se k 42
+      dostane jednou z uvedených dvojic operací.
+  fiala-dm1@du2:1:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/02-du.pdf"
+    text: |
+      **Odpověď:** \(5\,456\,880\) způsobů.
+
+      Vybereme 4 z 55 států: \(\binom{55}{4}\). Z každého vybraného státu
+      můžeme vzít jednoho ze dvou senátorů, což dává \(2^4\) možností. Celkem
+      \[
+        \binom{55}{4}\cdot2^4
+        =\frac{55\cdot54\cdot53\cdot52}{24}\cdot16
+        =341\,055\cdot16=5\,456\,880.
+      \]
+  fiala-dm1@du2:2:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/02-du.pdf"
+    text: |
+      **Odpověď:** Obecně
+      \[
+        \binom m2\binom n2,
+      \]
+      pro \(m=11\), \(n=21\) je to \(11\,550\).
+
+      Obdélník je určen volbou dvou vodorovných a dvou svislých čar mřížky.
+      Proto
+      \[
+        \binom m2\binom n2
+        =\frac{m(m-1)}2\cdot\frac{n(n-1)}2.
+      \]
+      Dosazením:
+      \[
+        \binom{11}{2}\binom{21}{2}=55\cdot210=11\,550.
+      \]
+  fiala-dm1@du3:1:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/03-du.pdf"
+    text: |
+      **Odpověď:** \(4\cdot6^7=1\,119\,744\) způsobů.
+
+      Starosta nesmí být ve zkrášlovací komisi, ale může být libovolně
+      v sportovní a kulturní. Má tedy \(2^2=4\) možnosti.
+
+      Každý z 7 radních nesmí být současně v kulturní a zkrášlovací komisi.
+      Pro jednoho radního jsou přípustné tyto kombinace členství:
+      \[
+        \varnothing,\ \{S\},\ \{K\},\ \{Z\},\ \{S,K\},\ \{S,Z\}.
+      \]
+      To je 6 možností. Volby jednotlivých osob jsou nezávislé, takže
+      \[
+        4\cdot6^7=4\cdot279\,936=1\,119\,744.
+      \]
+  fiala-dm1@du3:2:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/03-du.pdf"
+    text: |
+      **Odpověď:** Kmotrovských značek je \(2710\) z \(10\,000\), tj.
+      **27,1 %**.
+
+      Čtyřčíslí má \(10^4=10\,000\) možností. Spočítejme doplněk: čtyřčíslí,
+      v němž žádné dvě sousední cifry nejsou stejné. První cifru volíme
+      10 způsoby, každou další pak 9 způsoby (nesmí se rovnat předchozí):
+      \[
+        10\cdot9^3=7290.
+      \]
+      Hledaných čtyřčíslí s alespoň jednou dvojicí stejných sousedních cifer je
+      \[
+        10\,000-7290=2710.
+      \]
+      Podíl je tedy
+      \[
+        \frac{2710}{10\,000}=0{,}271=27{,}1\,\%.
+      \]
+  fiala-dm1@du4:1:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/04-du.pdf"
+    text: |
+      **Odpověď:** \(369\) různých odstínů.
+
+      Doplníme-li chybějící kapky „čirou“ barvou, můžeme předpokládat, že na
+      každý bod padne právě 8 kapek. Stav je tedy čtveřice
+      \((c,m,y,k)\) nezáporných celých čísel s
+      \(c+m+y+k\le8\).
+
+      Pravidlo říká, že trojice po jedné kapce C, M, Y se nahradí dvěma
+      černými:
+      \[
+        (c,m,y,k)\sim(c-1,m-1,y-1,k+2).
+      \]
+      Dokud jsou \(c,m,y\) všechny kladné, můžeme tuto úpravu opakovat. Každou
+      třídu tak můžeme převést na jednoznačný kanonický tvar, v němž je alespoň
+      jedna z hodnot \(c,m,y\) nulová. Počet tříd je proto roven počtu čtveřic
+      s \(c+m+y+k\le8\) a \(\min(c,m,y)=0\).
+
+      Všech čtveřic s \(c+m+y+k\le8\) je (hvězdičky a přepážky)
+      \(\binom{12}{4}=495\). Čtveřic s \(c,m,y\ge1\) je po substituci
+      \(c'=c-1,\dots\) totéž jako čtveřic s
+      \(c'+m'+y'+k\le5\), tedy \(\binom94=126\). Hledaný počet je
+      \[
+        495-126=369.
+      \]
+  fiala-dm1@du4:2:
+    provenance: authored
+    source: "https://kam.mff.cuni.cz/~fiala/DM.CV/04-du.pdf"
+    text: |
+      **Odpověď:** \(\dfrac{121}{128}\), tj. přibližně \(94{,}53\,\%\).
+
+      Tabulka Toblerone 360 g má 11 trojúhelníků, tedy 10 spojů mezi
+      sousedními trojúhelníky. Rozlomení je určeno tím, které spoje praskly.
+      Podle zadání jsou všechna možná rozlomení stejně pravděpodobná, což
+      odpovídá tomu, že každý z 10 spojů praskne nezávisle s pravděpodobností
+      \(\frac12\) (a celkem je \(2^{10}\) vzorů).
+
+      Počet kusů je \(1+\) počet prasklých spojů. Alespoň 4 kusy tedy
+      znamenají alespoň 3 prasklé spoje. Pravděpodobnost doplňku (0, 1 nebo 2
+      prasklé spoje) je
+      \[
+        \frac{\binom{10}{0}+\binom{10}{1}+\binom{10}{2}}{2^{10}}
+        =\frac{1+10+45}{1024}=\frac{56}{1024}=\frac7{128}.
+      \]
+      Hledaná pravděpodobnost je
+      \[
+        1-\frac7{128}=\frac{121}{128}\approx0{,}9453.
+      \]

@@ -230,6 +230,92 @@ CREATE TABLE study_entries (
 CREATE INDEX idx_study_entries_course ON study_entries(course_id, kind);
 """
 
+# ReCodEx keeps teacher-assigned bonus points on the assignment *solution*,
+# separate from the submission evaluation's base points. Store them beside the
+# awarded points so the study overview can report 10+1 without losing the base.
+_RECODEX_BONUS_SCHEMA = f"""\
+ALTER TABLE submissions_recodex ADD COLUMN bonus_points REAL;
+"""
+
+# Postal Owl (owl.mff.cuni.cz) is read-only in this project: a parsed snapshot
+# of the student's courses, topic scores and comment threads. It is kept in
+# dedicated tables (rather than folded into courses/assignments) because OWL
+# identifies courses as (semester, course ident) and has no SIS course codes.
+_OWL_SCHEMA = f"""\
+CREATE TABLE owl_courses (
+    id            INTEGER PRIMARY KEY,
+    sident        TEXT NOT NULL,
+    cident        TEXT NOT NULL,
+    name          TEXT NOT NULL,
+    semester      TEXT,
+    url           TEXT,
+    is_teacher    INTEGER NOT NULL DEFAULT 0,
+    total_points  REAL,
+    total_max     REAL,
+    pass_threshold REAL,
+    source        TEXT NOT NULL DEFAULT 'owl',
+    checksum      TEXT,
+    synced_at     TEXT,
+    created_at    TEXT NOT NULL DEFAULT ({_NOW}),
+    updated_at    TEXT NOT NULL DEFAULT ({_NOW})
+);
+
+CREATE UNIQUE INDEX ux_owl_courses ON owl_courses(sident, cident);
+
+CREATE TABLE owl_topics (
+    id            INTEGER PRIMARY KEY,
+    course_id     INTEGER NOT NULL REFERENCES owl_courses(id) ON DELETE CASCADE,
+    tident        TEXT NOT NULL,
+    title         TEXT NOT NULL,
+    url           TEXT,
+    type          TEXT,
+    deadline      TEXT,
+    deadline_raw  TEXT,
+    points        REAL,
+    points_raw    TEXT,
+    max_points    REAL,
+    binary        INTEGER NOT NULL DEFAULT 0,
+    position      INTEGER,
+    checksum      TEXT,
+    synced_at     TEXT,
+    created_at    TEXT NOT NULL DEFAULT ({_NOW}),
+    updated_at    TEXT NOT NULL DEFAULT ({_NOW})
+);
+
+CREATE UNIQUE INDEX ux_owl_topics ON owl_topics(course_id, tident);
+
+CREATE TABLE owl_posts (
+    id            INTEGER PRIMARY KEY,
+    topic_id      INTEGER NOT NULL REFERENCES owl_topics(id) ON DELETE CASCADE,
+    post_key      TEXT NOT NULL,
+    author        TEXT,
+    kind          TEXT,
+    posted_at     TEXT,
+    posted_at_raw TEXT,
+    points        REAL,
+    points_raw    TEXT,
+    comment       TEXT,
+    checksum      TEXT,
+    synced_at     TEXT,
+    created_at    TEXT NOT NULL DEFAULT ({_NOW}),
+    updated_at    TEXT NOT NULL DEFAULT ({_NOW})
+);
+
+CREATE UNIQUE INDEX ux_owl_posts ON owl_posts(topic_id, post_key);
+
+CREATE TABLE owl_sync_runs (
+    id          INTEGER PRIMARY KEY,
+    started_at  TEXT NOT NULL,
+    finished_at TEXT,
+    status      TEXT NOT NULL,
+    courses     INTEGER NOT NULL DEFAULT 0,
+    topics      INTEGER NOT NULL DEFAULT 0,
+    posts       INTEGER NOT NULL DEFAULT 0,
+    error       TEXT,
+    source      TEXT NOT NULL DEFAULT 'owl'
+);
+"""
+
 
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
@@ -241,5 +327,15 @@ MIGRATIONS: tuple[Migration, ...] = (
         version=2,
         name="study_overview",
         up=lambda conn: run_script(conn, _STUDY_OVERVIEW_SCHEMA),
+    ),
+    Migration(
+        version=3,
+        name="recodex_bonus_points",
+        up=lambda conn: run_script(conn, _RECODEX_BONUS_SCHEMA),
+    ),
+    Migration(
+        version=4,
+        name="owl_snapshot",
+        up=lambda conn: run_script(conn, _OWL_SCHEMA),
     ),
 )

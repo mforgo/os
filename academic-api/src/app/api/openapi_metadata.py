@@ -653,6 +653,80 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
             }
         },
     },
+    "OwlPost": {
+        "type": "object",
+        "description": "One post in an OWL topic thread.",
+        "required": ["post_key"],
+        "properties": {
+            "post_key": {"type": "string"},
+            "author": {"type": ["string", "null"]},
+            "kind": {"type": ["string", "null"]},
+            "posted_at": {"type": ["string", "null"], "description": "Local time, `YYYY-MM-DDTHH:MM`."},
+            "posted_at_raw": {"type": ["string", "null"]},
+            "points": {"type": ["number", "null"]},
+            "points_raw": {"type": ["string", "null"]},
+            "comment": {"type": ["string", "null"]},
+        },
+    },
+    "OwlTopic": {
+        "type": "object",
+        "description": "One OWL topic (homework, exam, …) with its thread.",
+        "required": ["tident", "title"],
+        "properties": {
+            "tident": {"type": "string"},
+            "title": {"type": "string"},
+            "url": {"type": ["string", "null"]},
+            "deadline": {"type": ["string", "null"]},
+            "deadline_raw": {"type": ["string", "null"]},
+            "points": {"type": ["number", "null"]},
+            "points_raw": {"type": ["string", "null"]},
+            "max_points": {"type": ["number", "null"]},
+            "binary": {"type": "boolean"},
+            "position": {"type": ["integer", "null"]},
+            "posts": {"type": "array", "items": _ref("OwlPost")},
+        },
+    },
+    "OwlCourse": {
+        "type": "object",
+        "description": "One OWL course with its stored topics.",
+        "required": ["sident", "cident", "name", "topics"],
+        "properties": {
+            "sident": {"type": "string"},
+            "cident": {"type": "string"},
+            "name": {"type": "string"},
+            "semester": {"type": ["string", "null"]},
+            "url": {"type": ["string", "null"]},
+            "is_teacher": {"type": "boolean"},
+            "total_points": {"type": ["number", "null"]},
+            "total_max": {"type": ["number", "null"]},
+            "pass_threshold": {"type": ["number", "null"]},
+            "synced_at": {"type": ["string", "null"]},
+            "topics": {"type": "array", "items": _ref("OwlTopic")},
+        },
+    },
+    "OwlOverview": {
+        "type": "object",
+        "description": "Stored OWL snapshot plus credential state (no secret is exposed).",
+        "required": ["status", "configured", "auth_mode", "courses", "counts"],
+        "properties": {
+            "status": {"type": "string", "examples": ["ok"]},
+            "configured": {"type": "boolean"},
+            "auth_mode": {"type": ["string", "null"], "enum": ["access_key", "session_cookie", None]},
+            "last_synced": {"type": ["string", "null"]},
+            "last_run": {"type": ["object", "null"], "additionalProperties": True},
+            "counts": {"type": "object", "additionalProperties": {"type": "integer"}},
+            "courses": {"type": "array", "items": _ref("OwlCourse")},
+        },
+    },
+    "OwlSyncResult": {
+        "type": "object",
+        "required": ["status", "job_id", "synced"],
+        "properties": {
+            "status": {"type": "string", "examples": ["ok"]},
+            "job_id": {"type": "string"},
+            "synced": {"type": "object", "additionalProperties": {"type": "integer"}},
+        },
+    },
     "SisGrade": {
         "type": "object",
         "description": "One normalized grade row from the SIS export.",
@@ -792,12 +866,500 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
             }
         },
     },
+    "SkillTree": {
+        "type": "object",
+        "description": "The full math skill tree with derived statuses (design/09 §8).",
+        "required": ["branches", "nodes", "edges", "summary"],
+        "properties": {
+            "branches": {
+                "type": "array",
+                "items": _ref("SkillBranch"),
+            },
+            "nodes": {"type": "array", "items": _ref("SkillNode")},
+            "edges": {
+                "type": "array",
+                "description": "Prerequisite edges, source → target.",
+                "items": {
+                    "type": "object",
+                    "required": ["source", "target"],
+                    "properties": {
+                        "source": {"type": "string"},
+                        "target": {"type": "string"},
+                    },
+                },
+            },
+            "summary": {
+                "type": "object",
+                "required": [
+                    "nodes",
+                    "mastered",
+                    "available",
+                    "locked",
+                    "solved_problems",
+                    "checkpoints_passed",
+                    "branches",
+                    "edges",
+                ],
+                "properties": {
+                    "nodes": {"type": "integer"},
+                    "mastered": {"type": "integer"},
+                    "available": {"type": "integer"},
+                    "locked": {"type": "integer"},
+                    "solved_problems": {"type": "integer"},
+                    "checkpoints_passed": {"type": "integer"},
+                    "branches": {"type": "integer"},
+                    "edges": {"type": "integer"},
+                },
+            },
+        },
+    },
+    "SkillBranch": {
+        "type": "object",
+        "required": [
+            "id",
+            "title",
+            "description",
+            "node_count",
+            "counts",
+            "synced_at",
+        ],
+        "properties": {
+            "id": {"type": "string"},
+            "title": {"type": "string"},
+            "description": {"type": "string"},
+            "data_version": {"type": "integer"},
+            "synced_at": {"type": "string"},
+            "node_count": {"type": "integer"},
+            "counts": {
+                "type": "object",
+                "required": ["mastered", "available", "locked"],
+                "properties": {
+                    "mastered": {"type": "integer"},
+                    "available": {"type": "integer"},
+                    "locked": {"type": "integer"},
+                },
+            },
+        },
+    },
+    "SkillNode": {
+        "type": "object",
+        "description": "One skill, concept or checkpoint node with derived status.",
+        "required": [
+            "id",
+            "branch",
+            "name",
+            "tags",
+            "kind",
+            "prereq",
+            "unlock",
+            "gate",
+            "problems",
+            "status",
+            "progress",
+        ],
+        "properties": {
+            "id": {"type": "string"},
+            "branch": {"type": "string"},
+            "name": {"type": "string"},
+            "tags": {"type": "array", "items": {"type": "string"}},
+            "kind": {
+                "type": "string",
+                "enum": ["concept", "skill", "checkpoint"],
+            },
+            "prereq": {"type": "array", "items": {"type": "string"}},
+            "unlock": {"type": "array", "items": {"type": "string"}},
+            "gate": {
+                "type": "object",
+                "properties": {
+                    "min_solved": {"type": ["integer", "null"]},
+                    "min_stars": {"type": ["integer", "null"]},
+                    "checkpoint": {"type": ["string", "null"]},
+                },
+            },
+            "sources": {"type": "array", "items": {"type": "object"}},
+            "problems": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["id", "stars", "solved"],
+                    "properties": {
+                        "id": {
+                            "type": "string",
+                            "description": "Source-qualified id, e.g. `stovicek@w03:3.9`.",
+                        },
+                        "stars": {"type": "integer"},
+                        "solved": {"type": "boolean"},
+                        "solved_at": {"type": ["string", "null"]},
+                    },
+                },
+            },
+            "status": {
+                "type": "string",
+                "enum": ["mastered", "available", "locked"],
+            },
+            "progress": {
+                "type": "object",
+                "properties": {
+                    "solved": {"type": "integer"},
+                    "stars": {"type": "integer"},
+                    "required_solved": {"type": ["integer", "null"]},
+                    "required_stars": {"type": ["integer", "null"]},
+                    "met": {"type": "boolean"},
+                    "checkpoint_status": {"type": ["string", "null"]},
+                    "score": {"type": ["number", "null"]},
+                    "max_score": {"type": ["number", "null"]},
+                    "attempted_at": {"type": ["string", "null"]},
+                    "note": {"type": "string"},
+                },
+            },
+        },
+    },
+    "SkillProgressRequest": {
+        "type": "object",
+        "required": ["problem_id"],
+        "properties": {
+            "problem_id": {
+                "type": "string",
+                "description": "Source-qualified problem id from the dataset.",
+            },
+            "evidence": {
+                "type": "string",
+                "description": "Optional free-form note (e.g. a solution URL).",
+            },
+            "solved_at": {
+                "type": ["string", "null"],
+                "description": "ISO-8601 timestamp; defaults to now (UTC).",
+            },
+        },
+    },
+    "SkillCheckpointRequest": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+            "status": {
+                "type": "string",
+                "enum": ["passed", "failed", "not-attempted"],
+            },
+            "score": {"type": ["number", "null"]},
+            "max_score": {"type": ["number", "null"]},
+            "note": {"type": "string"},
+        },
+    },
+    # -- study overview (design/03 §3.3.4) --------------------------------
+    "StudyOverview": {
+        "type": "object",
+        "description": "Per-course progress plus the imported SIS grade summary.",
+        "required": ["generated_at", "summary", "grades", "courses"],
+        "properties": {
+            "generated_at": {"type": "string"},
+            "summary": _ref("StudySummary"),
+            "grades": {"type": "array", "items": _ref("StudyGrade")},
+            "courses": {"type": "array", "items": _ref("StudyCourse")},
+        },
+    },
+    "StudySummary": {
+        "type": "object",
+        "required": [
+            "credits_earned",
+            "credits_attempted",
+            "weighted_average",
+            "graded_courses",
+            "failed_courses",
+            "recognized_courses",
+        ],
+        "properties": {
+            "credits_earned": {"type": "number"},
+            "credits_attempted": {"type": "number"},
+            "weighted_average": {"type": ["number", "null"]},
+            "graded_courses": {"type": "integer"},
+            "failed_courses": {"type": "integer"},
+            "recognized_courses": {"type": "integer"},
+        },
+    },
+    "StudyGrade": {
+        "type": "object",
+        "description": "One normalized ``sis_grades`` row (design/03 §3.3.2).",
+        "required": [
+            "id",
+            "course_code",
+            "course_name",
+            "semester",
+            "control_type",
+            "grade_value",
+            "credits",
+            "recognized",
+            "attempt",
+            "passed",
+            "imported_at",
+            "source",
+            "checksum",
+            "parsed_at",
+        ],
+        "properties": {
+            "id": {"type": "integer"},
+            "course_code": {"type": ["string", "null"]},
+            "course_name": {"type": ["string", "null"]},
+            "semester": {"type": ["string", "null"]},
+            "control_type": {"type": ["string", "null"]},
+            "grade_value": {
+                "type": ["number", "string", "null"],
+                "description": "Numeric grade, letter grade, or null.",
+            },
+            "credits": {"type": ["number", "null"]},
+            "recognized": {"type": ["boolean", "null"]},
+            "attempt": {"type": ["integer", "null"]},
+            "passed": {"type": ["boolean", "null"]},
+            "imported_at": {"type": "string"},
+            "source": {"type": "string"},
+            "checksum": {"type": "string"},
+            "parsed_at": {"type": "string"},
+        },
+    },
+    "StudyCourse": {
+        "type": "object",
+        "description": "One course and the evidence-derived component statuses.",
+        "required": [
+            "id",
+            "code",
+            "name",
+            "semester",
+            "source",
+            "exam_required",
+            "status",
+            "components",
+            "assignments",
+            "entries",
+            "refreshed_at",
+            "detail",
+        ],
+        "properties": {
+            "id": {"type": "integer"},
+            "code": {"type": "string"},
+            "name": {"type": "string"},
+            "semester": {"type": ["string", "null"]},
+            "source": {
+                "type": "string",
+                "enum": ["recodex", "gsheet", "pdf", "manual"],
+            },
+            "exam_required": {"type": "boolean"},
+            "status": {
+                "type": "string",
+                "enum": ["ok", "at_risk", "unknown"],
+            },
+            "components": {
+                "type": "array",
+                "items": _ref("StudyComponent"),
+            },
+            "assignments": {
+                "type": "array",
+                "items": _ref("StudyAssignment"),
+            },
+            "entries": {
+                "type": "array",
+                "items": _ref("StudyEntry"),
+            },
+            "refreshed_at": {"type": ["string", "null"]},
+            "detail": {"type": "object"},
+        },
+    },
+    "StudyComponent": {
+        "type": "object",
+        "required": [
+            "component",
+            "current",
+            "required",
+            "maximum",
+            "status",
+            "detail",
+        ],
+        "properties": {
+            "component": {
+                "type": "string",
+                "enum": [
+                    "points",
+                    "assignments_passed",
+                    "assessment",
+                    "attendance",
+                    "exam",
+                ],
+            },
+            "current": {"type": ["number", "null"]},
+            "required": {"type": ["number", "null"]},
+            "maximum": {"type": ["number", "null"]},
+            "status": {
+                "type": "string",
+                "enum": ["ok", "at_risk", "unknown"],
+            },
+            "detail": {"type": "object"},
+        },
+    },
+    "StudyAssignment": {
+        "type": "object",
+        "required": [
+            "id",
+            "title",
+            "due_at",
+            "max_points",
+            "points",
+            "bonus_points",
+            "total_points",
+            "is_bonus",
+            "tests_passed",
+            "tests_total",
+            "verdict",
+            "status",
+        ],
+        "properties": {
+            "id": {"type": "integer"},
+            "title": {"type": "string"},
+            "due_at": {"type": ["string", "null"]},
+            "max_points": {"type": ["number", "null"]},
+            "points": {"type": ["number", "null"]},
+            "bonus_points": {"type": ["number", "null"]},
+            "total_points": {"type": ["number", "null"]},
+            "is_bonus": {"type": "boolean"},
+            "tests_passed": {"type": ["integer", "null"]},
+            "tests_total": {"type": ["integer", "null"]},
+            "verdict": {"type": ["string", "null"]},
+            "status": {
+                "type": "string",
+                "enum": ["ok", "at_risk", "unknown"],
+            },
+        },
+    },
+    "StudyEntry": {
+        "type": "object",
+        "description": "One manual evidence entry (assessment, absence, exam, points).",
+        "required": [
+            "id",
+            "course_id",
+            "kind",
+            "name",
+            "score",
+            "max_score",
+            "passed",
+            "occurred_at",
+            "note",
+        ],
+        "properties": {
+            "id": {"type": "integer"},
+            "course_id": {"type": "integer"},
+            "kind": {
+                "type": "string",
+                "enum": ["assessment", "absence", "exam", "points"],
+            },
+            "name": {"type": ["string", "null"]},
+            "score": {"type": ["number", "null"]},
+            "max_score": {"type": ["number", "null"]},
+            "passed": {"type": ["boolean", "null"]},
+            "occurred_at": {"type": ["string", "null"]},
+            "note": {"type": ["string", "null"]},
+        },
+    },
+    "StudyEntryRequest": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+            "kind": {
+                "type": "string",
+                "enum": ["assessment", "absence", "exam", "points"],
+            },
+            "name": {"type": ["string", "null"]},
+            "score": {"type": ["number", "null"]},
+            "max_score": {"type": ["number", "null"]},
+            "passed": {"type": ["boolean", "null"]},
+            "occurred_at": {"type": ["string", "null"]},
+            "note": {"type": ["string", "null"]},
+        },
+    },
+    "StudyRequirement": {
+        "type": "object",
+        "required": ["component", "target", "config", "rule_version"],
+        "properties": {
+            "component": {
+                "type": "string",
+                "enum": [
+                    "points",
+                    "assignments_passed",
+                    "assessment",
+                    "attendance",
+                    "exam",
+                ],
+            },
+            "target": {"type": ["number", "null"]},
+            "config": {"type": "object"},
+            "rule_version": {"type": "string"},
+        },
+    },
+    "StudyRequirementsRequest": {
+        "type": "object",
+        "required": ["requirements"],
+        "properties": {
+            "requirements": {
+                "type": "array",
+                "items": _ref("StudyRequirementInput"),
+            },
+        },
+    },
+    "StudyRequirementInput": {
+        "type": "object",
+        "required": ["component"],
+        "properties": {
+            "component": {
+                "type": "string",
+                "enum": [
+                    "points",
+                    "assignments_passed",
+                    "assessment",
+                    "attendance",
+                    "exam",
+                ],
+            },
+            "target": {"type": ["number", "null"]},
+            "config": {"type": "object"},
+            "rule_version": {
+                "type": "string",
+                "description": "Defaults to the latest rule version for the component.",
+            },
+        },
+    },
+    "StudyRequirementsResponse": {
+        "type": "object",
+        "required": ["requirements"],
+        "properties": {
+            "requirements": {
+                "type": "array",
+                "items": _ref("StudyRequirement"),
+            },
+        },
+    },
+    "StudyRefresh": {
+        "type": "object",
+        "description": "Per-course refresh outcome; failures never fail the request.",
+        "required": ["status", "courses", "errors"],
+        "properties": {
+            "status": {
+                "type": "string",
+                "enum": ["ok", "partial", "error"],
+            },
+            "courses": {
+                "type": "array",
+                "items": _ref("StudyRefreshCourse"),
+            },
+            "errors": {"type": "array", "items": {"type": "string"}},
+        },
+    },
+    "StudyRefreshCourse": {
+        "type": "object",
+        "required": ["id", "source", "status", "message"],
+        "properties": {
+            "id": {"type": "integer"},
+            "source": {"type": "string"},
+            "status": {"type": "string", "enum": ["ok", "error"]},
+            "message": {"type": ["string", "null"]},
+        },
+    },
 }
-
-
-# ---------------------------------------------------------------------------
-# Tag catalogue
-# ---------------------------------------------------------------------------
 
 TAGS: list[dict[str, str]] = [
     {"name": "admin", "description": "Health, runtime posture and scheduled jobs."},
@@ -809,6 +1371,8 @@ TAGS: list[dict[str, str]] = [
     {"name": "imports", "description": "Anki .apkg ingestion and import-job status."},
     {"name": "mff", "description": "MFF UK integration: ReCodEx sync and SIS grades."},
     {"name": "scholarship", "description": "Scholarship calculation."},
+    {"name": "study", "description": "Per-course study overview, manual evidence and thresholds."},
+    {"name": "skills", "description": "Math skill tree: datasets, derived statuses, progress and checkpoints."},
     {"name": "exports", "description": "Data export archives (design/07 §7.3)."},
     {"name": "attachments", "description": "Attachment upload, listing and download (design/05 §5.5)."},
     {"name": "openapi", "description": "The OpenAPI description of this API."},
@@ -1293,6 +1857,36 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
             "503": _error_response("The database or mffkit is unavailable."),
         },
     ),
+    ("/api/v1/mff/owl", "GET"): RouteDoc(
+        summary="Read the stored Postal Owl snapshot",
+        description=(
+            "Returns courses → topics → posts from the last OWL sync, plus whether "
+            "credentials are configured. This never contacts OWL and never returns the "
+            "credential value."
+        ),
+        tags=("mff",),
+        responses={
+            "200": _json_response("The stored OWL snapshot.", _ref("OwlOverview")),
+            "500": _error_response("The OWL snapshot could not be read."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/mff/owl", "POST"): RouteDoc(
+        summary="Sync Postal Owl into the local database",
+        description=(
+            "Read-only sync of OWL courses, topics, deadlines, points and comment threads. "
+            "Requires `OWL_ACCESS_KEY` or `OWL_SESSION_COOKIE` in the environment — "
+            "credentials are never read from the request body. OWL has no student API, so "
+            "the web UI is parsed; upstream failures surface as real errors (401/502/503)."
+        ),
+        tags=("mff",),
+        responses={
+            "200": _json_response("The sync finished — `synced` counts rows per table.", _ref("OwlSyncResult")),
+            "401": _error_response("OWL credentials are missing or rejected."),
+            "502": _error_response("OWL returned an error or an unparseable page."),
+            "503": _error_response("The database, mffkit or OWL is unavailable."),
+        },
+    ),
     ("/api/v1/mff/sis", "GET"): RouteDoc(
         summary="List imported SIS grades",
         description=(
@@ -1448,6 +2042,147 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
             "200": _json_response("The calculation result.", _ref("ScholarshipResult")),
             "400": _error_response("Malformed request payload."),
             "503": _error_response("The database or mffkit.calc is unavailable."),
+        },
+    ),
+    # -- study (design/03 §3.3.4) -----------------------------------------
+    ("/api/v1/study", "GET"): RouteDoc(
+        summary="Read the study overview",
+        description=(
+            "Combines imported SIS grades with per-course progress derived from three evidence "
+            "families: ReCodEx assignments/submissions, cached gsheet/pdf progress, and manual "
+            "entries. Thresholds come from the latest `course_requirements` row per component; "
+            "every course carries its component statuses (`ok`/`at_risk`/`unknown`)."
+        ),
+        tags=("study",),
+        responses={
+            "200": _json_response("The per-course overview.", _ref("StudyOverview")),
+            "500": _error_response("The overview could not be computed."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/study/refresh", "POST"): RouteDoc(
+        summary="Refresh external point sources",
+        description=(
+            "Re-pulls the gsheet and pdf course sources, caches their points in "
+            "`course_progress` and reports one outcome per course. Each source is isolated: a "
+            "failure makes the overall status `partial` (some failed) or `error` (all failed) "
+            "instead of failing the request."
+        ),
+        tags=("study",),
+        responses={
+            "200": _json_response("The per-course refresh outcome.", _ref("StudyRefresh")),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/study/courses/<int:course_id>/entries", "POST"): RouteDoc(
+        summary="Add a manual study entry",
+        description=(
+            "Records one assessment, absence, exam or points entry for a course. Manual "
+            "evidence feeds the matching component status alongside the automatic sources."
+        ),
+        tags=("study",),
+        request_body=_json_body(_ref("StudyEntryRequest")),
+        responses={
+            "201": _json_response("The stored entry.", _ref("StudyEntry")),
+            "400": _error_response("Malformed body or unknown entry kind."),
+            "404": _error_response("No course with this id."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/study/entries/<int:entry_id>", "DELETE"): RouteDoc(
+        summary="Delete a manual study entry",
+        description="Removes one manual evidence entry; the course overview is recomputed on the next read.",
+        tags=("study",),
+        responses={
+            "204": {"description": "The entry was deleted."},
+            "404": _error_response("No entry with this id."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/study/courses/<int:course_id>/requirements", "PUT"): RouteDoc(
+        summary="Upsert course thresholds",
+        description=(
+            "Upserts requirements on `(course_id, component, rule_version)` and returns the "
+            "normalized rows. `rule_version` defaults to the latest version already stored for "
+            "the component, then to the default academic-year rule version."
+        ),
+        tags=("study",),
+        request_body=_json_body(_ref("StudyRequirementsRequest")),
+        responses={
+            "200": _json_response("The normalized requirements.", _ref("StudyRequirementsResponse")),
+            "400": _error_response("Malformed body, unknown component, or invalid rule version."),
+            "404": _error_response("No course with this id."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    # -- skills (design/09 §8) --------------------------------------------
+    ("/api/v1/skills", "GET"): RouteDoc(
+        summary="Read the math skill tree",
+        description=(
+            "Returns every branch, node, prerequisite edge and the derived `mastered` / "
+            "`available` / `locked` status, plus a summary. The tree is a synced snapshot of the "
+            "validated `design/skill-tree/*.yaml` datasets in meta.db. Progress lives in a ledger "
+            "without a foreign key to the definitions, so resyncs never erase history."
+        ),
+        tags=("skills",),
+        responses={
+            "200": _json_response("The whole skill tree.", _ref("SkillTree")),
+            "503": _error_response("The datasets or the database are unavailable."),
+        },
+    ),
+    ("/api/v1/skills/<node_id>", "GET"): RouteDoc(
+        summary="Read one skill node",
+        description="Returns a single node in the same shape it appears in the tree.",
+        tags=("skills",),
+        responses={
+            "200": _json_response("The requested node.", _ref("SkillNode")),
+            "404": _error_response("No node with this id."),
+            "503": _error_response("The datasets or the database are unavailable."),
+        },
+    ),
+    ("/api/v1/skills/progress", "POST"): RouteDoc(
+        summary="Mark a problem solved",
+        description=(
+            "Records a source-qualified problem as solved for the current learner. Stars come "
+            "from the dataset, never from the client. Returns the affected node with refreshed "
+            "status and gate progress."
+        ),
+        tags=("skills",),
+        request_body=_json_body(_ref("SkillProgressRequest")),
+        responses={
+            "200": _json_response("The updated node.", _ref("SkillNode")),
+            "400": _error_response("Missing or malformed body."),
+            "404": _error_response("No problem with this id in the datasets."),
+            "503": _error_response("The datasets or the database are unavailable."),
+        },
+    ),
+    ("/api/v1/skills/progress/<problem_id>", "DELETE"): RouteDoc(
+        summary="Unmark a solved problem",
+        description=(
+            "Removes a solved mark (idempotent when it was not set). Useful when a solution was "
+            "recorded by mistake; dependent nodes re-lock if the gate is no longer met."
+        ),
+        tags=("skills",),
+        responses={
+            "204": {"description": "The mark was removed."},
+            "404": _error_response("No problem with this id in the datasets."),
+            "503": _error_response("The datasets or the database are unavailable."),
+        },
+    ),
+    ("/api/v1/skills/checkpoints/<node_id>", "POST"): RouteDoc(
+        summary="Record a checkpoint attempt",
+        description=(
+            "Records `passed` / `failed` / `not-attempted` for a checkpoint node, optionally "
+            "with score and note. `not-attempted` clears the attempt. Non-checkpoint nodes are "
+            "rejected with 400."
+        ),
+        tags=("skills",),
+        request_body=_json_body(_ref("SkillCheckpointRequest")),
+        responses={
+            "200": _json_response("The updated checkpoint node.", _ref("SkillNode")),
+            "400": _error_response("Missing body, invalid status, or not a checkpoint node."),
+            "404": _error_response("No node with this id."),
+            "503": _error_response("The datasets or the database are unavailable."),
         },
     ),
 }

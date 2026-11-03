@@ -1,0 +1,126 @@
+"""Skills blueprint — the math skill tree (design/09 §8, v1a).
+
+Contract (all routes under ``/api/v1``, JSON):
+
+- ``GET /skills`` → the full tree: ``branches``, ``nodes`` (with derived
+  ``status`` and gate ``progress``), ``edges`` and a ``summary``. The tree is
+  small (tens of nodes) and the UI needs every edge to draw the DAG, so there
+  is no pagination.
+- ``GET /skills/<node_id>`` → one node, same shape as in the tree (404 when
+  unknown).
+- ``POST /skills/progress`` ``{problem_id, evidence?, solved_at?}`` → the
+  updated node. Marks a source-qualified problem (e.g.
+  ``stovicek@w03:3.9``) solved; stars come from the dataset, never the
+  client. Unknown problem → 404.
+- ``DELETE /skills/progress/<problem_id>`` → 204. Removes the mark (idempotent
+  when it was not set); unknown problem → 404.
+- ``POST /skills/checkpoints/<node_id>``
+  ``{status: passed|failed|not-attempted, score?, max_score?, note?}`` → the
+  updated checkpoint node. ``not-attempted`` clears the attempt. Non-checkpoint
+  nodes → 400.
+
+Statuses are computed, never stored: ``mastered`` (gate met / checkpoint
+passed), ``available`` (all prerequisites mastered), ``locked``.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from flask import Blueprint, request
+
+from app.errors import ApiError, UnavailableError, ValidationProblem, error_response
+
+try:
+    from app import skills
+    from app.db import get_db
+except ImportError:  # pragma: no cover - defensive, mirrors sibling modules
+    skills = None  # type: ignore[assignment]
+    get_db = None  # type: ignore[assignment]
+
+skills_bp = Blueprint("skills", __name__)
+
+
+@skills_bp.errorhandler(ApiError)
+def _handle_api_error(exc: ApiError):
+    return error_response(exc)
+
+
+def _require_db() -> Any:
+    if get_db is None or skills is None:
+        raise UnavailableError("Skill tree is unavailable")
+    return get_db("meta")
+
+
+def _require_tree() -> Any:
+    if skills is None:
+        raise UnavailableError("Skill tree is unavailable")
+    return skills
+
+
+def _json_object() -> dict[str, Any]:
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise ValidationProblem("A JSON object body is required")
+    return data
+
+
+@skills_bp.route("/skills", methods=["GET"])
+def get_tree():
+    service = _require_tree()
+    return service.build_tree(_require_db())
+
+
+@skills_bp.route("/skills/<node_id>", methods=["GET"])
+def get_skill(node_id: str):
+    service = _require_tree()
+    return service.get_node(_require_db(), node_id)
+
+
+@skills_bp.route("/skills/progress", methods=["POST"])
+def mark_problem():
+    service = _require_tree()
+    data = _json_object()
+    problem_id = data.get("problem_id")
+    if not isinstance(problem_id, str) or not problem_id.strip():
+        raise ValidationProblem("problem_id is required")
+    evidence = data.get("evidence", "")
+    if not isinstance(evidence, str):
+        raise ValidationProblem("evidence must be a string")
+    solved_at = data.get("solved_at")
+    if solved_at is not None and not isinstance(solved_at, str):
+        raise ValidationProblem("solved_at must be an ISO-8601 string or null")
+    db = _require_db()
+    node_id = service.mark_problem_solved(
+        db, problem_id.strip(), evidence=evidence, solved_at=solved_at
+    )
+    return service.get_node(db, node_id)
+
+
+@skills_bp.route("/skills/progress/<problem_id>", methods=["DELETE"])
+def unmark_problem(problem_id: str):
+    service = _require_tree()
+    service.unmark_problem_solved(_require_db(), problem_id)
+    return "", 204
+
+
+@skills_bp.route("/skills/checkpoints/<node_id>", methods=["POST"])
+def record_checkpoint(node_id: str):
+    service = _require_tree()
+    data = _json_object()
+    status = data.get("status")
+    if not isinstance(status, str) or not status.strip():
+        raise ValidationProblem("status is required")
+    note = data.get("note", "")
+    if not isinstance(note, str):
+        raise ValidationProblem("note must be a string")
+    db = _require_db()
+    service.record_checkpoint(
+        db,
+        node_id,
+        status=status.strip(),
+        score=data.get("score"),
+        max_score=data.get("max_score"),
+        note=note,
+    )
+    return service.get_node(db, node_id)

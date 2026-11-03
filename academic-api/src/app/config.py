@@ -75,6 +75,11 @@ class AppConfig:
       ``ACADEMIC_API_ENABLE_SCHEDULER`` (``0``/``false``/``no``/``off``
       disables it). :meth:`test_config` turns it OFF: a background thread per
       test app would make the suite flaky and slow.
+    - ``seed_study_courses`` — insert the personal default courses into an
+      empty ``grades.db`` at boot. Env override: ``ACADEMIC_API_SEED_STUDY``
+      (default ON for the served app). :meth:`test_config` turns it OFF so a
+      test app starts with an empty ``courses`` table and the study tests
+      seed explicitly.
     """
 
     data_dir: Path
@@ -92,6 +97,13 @@ class AppConfig:
     # Lifecycle switch, not a feature flag: the app factory starts the
     # APScheduler background scheduler only when this is True.
     enable_scheduler: bool = True
+    # Optional override for the math skill-tree YAML directory (design/09 §8).
+    # Unset means "resolve the dev checkout / /app/skill-tree copy" — see
+    # app.skills.resolve_tree_dir.
+    skill_tree_dir: Path | None = None
+    # Boot-time seed of the personal study courses. Disabled in tests so the
+    # ``courses`` table starts empty there (see app.study.seed).
+    seed_study_courses: bool = True
 
     @classmethod
     def from_env(cls) -> AppConfig:
@@ -113,6 +125,14 @@ class AppConfig:
             # The served app runs the scheduled jobs (design/08 Phase 4 task
             # 3); operators can disable them without touching the code.
             enable_scheduler=_env_bool("ACADEMIC_API_ENABLE_SCHEDULER", True),
+            # Skill-tree datasets: the image sets this to /app/skill-tree,
+            # a dev checkout leaves it unset (resolved automatically).
+            skill_tree_dir=(
+                Path(os.environ["ACADEMIC_API_SKILL_TREE_DIR"])
+                if os.environ.get("ACADEMIC_API_SKILL_TREE_DIR")
+                else None
+            ),
+            seed_study_courses=_env_bool("ACADEMIC_API_SEED_STUDY", True),
         )
 
     @classmethod
@@ -122,13 +142,16 @@ class AppConfig:
         Data lives under ``tmp_path``; ``session_secret``/``pin`` stay empty
         (never required in tests, never hardcoded anywhere in the repo).
         The scheduler stays OFF: a background APScheduler thread per test app
-        would make the suite flaky and slow.
+        would make the suite flaky and slow. Course seeding is OFF too: tests
+        that need the default courses seed them explicitly, and every other
+        test sees an empty ``courses`` table.
         """
         return cls(
             data_dir=Path(tmp_path),
             debug=True,
             tailscale_only=True,
             enable_scheduler=False,
+            seed_study_courses=False,
         )
 
     @property

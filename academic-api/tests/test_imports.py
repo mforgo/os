@@ -493,6 +493,7 @@ def test_recodex_sync_persists_groups_assignments_and_results(app, api_client, m
         ],
     }
     points_by_assignment = {"a1": 10.0, "a-demo": 1.0}
+    bonus_by_assignment = {"a1": 1.0, "a-demo": 0.0}
 
     class _FakeClient:
         authenticated_user_id = "u-1"
@@ -564,6 +565,7 @@ def test_recodex_sync_persists_groups_assignments_and_results(app, api_client, m
                         "id": f"sol-{assignment_id}",
                         "assignmentId": assignment_id,
                         "actualPoints": points_by_assignment[assignment_id],
+                        "bonusPoints": bonus_by_assignment[assignment_id],
                     }
                 )
             ]
@@ -623,9 +625,9 @@ def test_recodex_sync_persists_groups_assignments_and_results(app, api_client, m
         ).fetchall()
         subs = db.execute(
             "SELECT recodex_id, assignment_id, solution_id, submitted_at, "
-            "points_awarded, points_total, result_max_points, tests_total, "
-            "tests_passed, verdict, source, checksum, raw FROM submissions_recodex "
-            "ORDER BY recodex_id"
+            "points_awarded, points_total, result_max_points, bonus_points, "
+            "tests_total, tests_passed, verdict, source, checksum, raw "
+            "FROM submissions_recodex ORDER BY recodex_id"
         ).fetchall()
     finally:
         db.close()
@@ -664,6 +666,7 @@ def test_recodex_sync_persists_groups_assignments_and_results(app, api_client, m
         assert row["points_awarded"] == points_by_assignment[assignment_id]
         assert row["points_total"] == points_by_assignment[assignment_id]
         assert row["result_max_points"] == points_by_assignment[assignment_id]
+        assert row["bonus_points"] == bonus_by_assignment[assignment_id]
         assert (row["tests_total"], row["tests_passed"]) == (5, 5)
         assert row["verdict"] == "OK"
         assert row["source"] == "recodex"

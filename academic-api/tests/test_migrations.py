@@ -20,6 +20,7 @@ import pytest
 
 from app.db import DB_NAMES, _connect, db_path  # pyright: ignore[reportPrivateUsage]
 from app.migrations import MIGRATIONS, Migration, MigrationError, apply_migrations
+from app.migrations import meta_schema
 from app.migrations.base import run_script
 
 _MFFKIT_SRC = Path(__file__).resolve().parents[2] / "mffkit" / "src"
@@ -148,6 +149,7 @@ EXPECTED_TABLES: dict[str, set[str]] = {
     "grades": {
         "courses", "assignments", "submissions_recodex", "sis_grades",
         "sis_attempts", "scholarship_periods", "scholarship_results",
+        "owl_courses", "owl_topics", "owl_posts", "owl_sync_runs",
         "migrations",
     },
     "jobs": {"jobs", "job_runs", "job_logs", "migrations"},
@@ -370,6 +372,101 @@ def test_jobs_monitoring_indexes_exist(tmp_path: Path) -> None:
         "idx_job_runs_job",
         "idx_job_logs_run",
     } <= indexes
+    conn.close()
+
+
+def test_skill_problems_statement_column(tmp_path: Path) -> None:
+    """v3 adds the imported statement; it defaults to empty (UI fallback)."""
+    conn = migrated(tmp_path, "meta")
+    assert "statement" in column_names(conn, "skill_problems")
+
+    _ = conn.execute(
+        "INSERT INTO skill_branches (branch, title, source_hash) "
+        "VALUES ('b', 'B', 'hash')"
+    )
+    _ = conn.execute(
+        "INSERT INTO skill_nodes (id, branch, name, kind) VALUES ('n', 'b', 'N', 'skill')"
+    )
+    _ = conn.execute(
+        "INSERT INTO skill_problems (id, node_id, stars) VALUES ('p', 'n', 0)"
+    )
+    row = conn.execute(
+        "SELECT statement FROM skill_problems WHERE id = 'p'"
+    ).fetchone()
+    assert row[0] == ""
+
+    # The column is NOT NULL, so a resync never stores NULL.
+    columns = {
+        info[1]: info for info in conn.execute("PRAGMA table_info(skill_problems)")
+    }
+    assert columns["statement"][3] == 1  # notnull flag
+    conn.close()
+
+
+def test_skill_problems_solution_columns(tmp_path: Path) -> None:
+    """v4 adds imported solutions plus provenance; they default to empty."""
+    conn = migrated(tmp_path, "meta")
+    columns = {
+        info[1]: info for info in conn.execute("PRAGMA table_info(skill_problems)")
+    }
+    assert {"solution", "solution_provenance", "solution_source"} <= set(columns)
+    assert columns["solution"][3] == 1  # notnull flag
+    assert columns["solution_provenance"][3] == 1
+    assert columns["solution_source"][3] == 1
+
+    _ = conn.execute(
+        "INSERT INTO skill_branches (branch, title, source_hash) "
+        "VALUES ('b', 'B', 'hash')"
+    )
+    _ = conn.execute(
+        "INSERT INTO skill_nodes (id, branch, name, kind) VALUES ('n', 'b', 'N', 'skill')"
+    )
+    _ = conn.execute(
+        "INSERT INTO skill_problems (id, node_id, stars) VALUES ('p', 'n', 0)"
+    )
+    row = conn.execute(
+        "SELECT solution, solution_provenance, solution_source "
+        "FROM skill_problems WHERE id = 'p'"
+    ).fetchone()
+    assert tuple(row) == ("", "", "")
+    conn.close()
+
+
+def test_meta_v2_database_upgrades_to_v4(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An existing meta.db that only has v2 gains statements and solutions."""
+    monkeypatch.setitem(MIGRATIONS, "meta", meta_schema.MIGRATIONS[:2])
+    conn = open_db(tmp_path, "meta")
+    assert apply_migrations(conn, "meta") == [1, 2]
+    assert "statement" not in column_names(conn, "skill_problems")
+    assert "solution" not in column_names(conn, "skill_problems")
+
+    monkeypatch.setitem(MIGRATIONS, "meta", meta_schema.MIGRATIONS)
+    assert apply_migrations(conn, "meta") == [3, 4]
+    assert "statement" in column_names(conn, "skill_problems")
+    assert {"solution", "solution_provenance", "solution_source"} <= set(
+        column_names(conn, "skill_problems")
+    )
+    assert apply_migrations(conn, "meta") == []
+    conn.close()
+
+
+def test_meta_v3_database_upgrades_to_v4(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A meta.db at v3 gains only the solution columns on the next migration."""
+    monkeypatch.setitem(MIGRATIONS, "meta", meta_schema.MIGRATIONS[:3])
+    conn = open_db(tmp_path, "meta")
+    assert apply_migrations(conn, "meta") == [1, 2, 3]
+    assert "statement" in column_names(conn, "skill_problems")
+    assert "solution" not in column_names(conn, "skill_problems")
+
+    monkeypatch.setitem(MIGRATIONS, "meta", meta_schema.MIGRATIONS)
+    assert apply_migrations(conn, "meta") == [4]
+    assert {"solution", "solution_provenance", "solution_source"} <= set(
+        column_names(conn, "skill_problems")
+    )
     conn.close()
 
 

@@ -1,0 +1,121 @@
+# Tier 2 — Competition track (Řešitelský seminář, KMA MFF UK).
+# Problems of the running year (2026/27) are the gate currency. Item ids:
+# resitel@<serie>-<year>:<label>, e.g. resitel@D1-2026:A1.
+# Star mapping: 5-pt contest items = 0★, 10-pt and 15-pt items = 2★,
+# homework items (10 pts each) = 2★. The seminar prints an A/M/C/N/G label
+# per problem; where that label is clearly off, the item is filed by actual
+# mathematical content and the printed label is noted in the source entry.
+# comp-90 is a capstone; the schema only supports AND-prerequisites, so it
+# requires the three core subject nodes instead of the design's "any two".
+version: 1
+branch: competition
+title: "Tier 2 — Řešitelský seminář"
+description: >
+  Five subject gates (algebra, analysis, combinatorics, number theory,
+  geometry) fed by the 2026/27 seminar series and homework, plus a
+  90-minute-format capstone. Credit flows back into the matching Tier-1 skills.
+
+nodes:
+  comp-A:
+    name: "Soutěžní algebra a diskrétní struktury"
+    tags: [soutez, algebra, diskretni]
+    kind: skill
+    prereq: [la-g000, la-z000]
+    sources:
+      - { ref: resitel, set: "D1-2026", items: ["A1", "A5"] }
+      - { ref: resitel, set: "S2-2026", items: ["A1"] }
+      - { ref: resitel, set: "S1-2026", items: ["C1"], note: "printed C; permutation order is group theory" }
+    problems:
+      - { id: "resitel@D1-2026:A1", stars: 2 }
+      - { id: "resitel@D1-2026:A5", stars: 2 }
+      - { id: "resitel@S2-2026:A1", stars: 0 }
+      - { id: "resitel@S1-2026:C1", stars: 0 }
+    gate: { min-solved: 3, min-stars: 2 }
+    unlock: [comp-90]
+    evidence: []
+
+  comp-M:
+    name: "Soutěžní analýza a nerovnosti"
+    tags: [soutez, analyza, nerovnosti]
+    kind: skill
+    prereq: [ma-m000, ma-m005]
+    sources:
+      - { ref: resitel, set: "S1-2026", items: ["M3"] }
+      - { ref: resitel, set: "S2-2026", items: ["M2"] }
+      - { ref: resitel, set: "D2-2026", items: ["M1", "G5"], note: "G5 printed G; content is an integral inequality" }
+    problems:
+      - { id: "resitel@S1-2026:M3", stars: 2 }
+      - { id: "resitel@D2-2026:M1", stars: 2 }
+      - { id: "resitel@S2-2026:M2", stars: 2 }
+      - { id: "resitel@D2-2026:G5", stars: 2 }
+    gate: { min-solved: 3, min-stars: 2 }
+    unlock: [comp-90]
+    evidence: []
+
+  comp-C:
+    name: "Soutěžní kombinatorika a pravděpodobnost"
+    tags: [soutez, kombinatorika, pravdepodobnost]
+    kind: skill
+    prereq: [dm-c005]
+    sources:
+      - { ref: resitel, set: "D1-2026", items: ["C4"] }
+      - { ref: resitel, set: "S1-2026", items: ["C4"] }
+      - { ref: resitel, set: "S2-2026", items: ["C3"] }
+      - { ref: resitel, set: "D2-2026", items: ["C3", "M6"], note: "M6 printed M; content is dice probability" }
+    problems:
+      - { id: "resitel@D1-2026:C4", stars: 2 }
+      - { id: "resitel@S1-2026:C4", stars: 2 }
+      - { id: "resitel@S2-2026:C3", stars: 2 }
+      - { id: "resitel@D2-2026:C3", stars: 2 }
+      - { id: "resitel@D2-2026:M6", stars: 2 }
+    gate: { min-solved: 3, min-stars: 2 }
+    unlock: [comp-90]
+    evidence: []
+
+  comp-N:
+    name: "Soutěžní teorie čísel"
+    tags: [soutez, teorie-cisel]
+    kind: skill
+    prereq: [t000-proof-techniques]
+    sources:
+      - { ref: resitel, set: "D1-2026", items: ["N2"] }
+      - { ref: resitel, set: "S2-2026", items: ["N4"] }
+      - { ref: resitel, set: "D2-2026", items: ["A4"], note: "A4 printed A; content is prime-factor counting" }
+    problems:
+      - { id: "resitel@D1-2026:N2", stars: 2 }
+      - { id: "resitel@S2-2026:N4", stars: 2 }
+      - { id: "resitel@D2-2026:A4", stars: 2 }
+    gate: { min-solved: 2, min-stars: 2 }
+    unlock: []
+    evidence: []
+
+  comp-G:
+    name: "Soutěžní geometrie"
+    tags: [soutez, geometrie]
+    kind: skill
+    prereq: [t000-induction]
+    sources:
+      - { ref: resitel, set: "S1-2026", items: ["G2"] }
+      - { ref: resitel, set: "D1-2026", items: ["G6"] }
+      - { ref: resitel, set: "D2-2026", items: ["N2"], note: "N2 printed N; content is a regular d-gon inscribed in a cube" }
+    problems:
+      - { id: "resitel@S1-2026:G2", stars: 0 }
+      - { id: "resitel@D1-2026:G6", stars: 2 }
+      - { id: "resitel@D2-2026:N2", stars: 2 }
+    gate: { min-solved: 2, min-stars: 2 }
+    unlock: []
+    evidence: []
+
+  comp-90:
+    name: "90minutový soutěžní formát"
+    tags: [soutez, checkpoint, format]
+    kind: checkpoint
+    prereq: [comp-A, comp-M, comp-C]
+    sources:
+      - { ref: resitel, set: "S1-2026", note: "live 90-minute contest format, 4 problems" }
+      - { ref: resitel, set: "S2-2026", note: "live 90-minute contest format, 4 problems" }
+    problems: []
+    gate:
+      checkpoint: "Zvládnout 90minutový formát: vyřešit alespoň 2 úlohy v jedné živé soutěžní sérii (nebo ekvivalentní domácí prezentaci). Zapiš výsledek mezi checkpoints."
+    unlock: []
+    evidence: []

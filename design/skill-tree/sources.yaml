@@ -1,0 +1,88 @@
+# Source registry for the math skill tree.
+# Every node problem id is `<source>@<session>:<item>` and must reference an entry here.
+version: 1
+
+sources:
+  hencl:
+    title: "Hencl — Cvičení z matematické analýzy (MFF UK)"
+    url: "https://www.karlin.mff.cuni.cz/~hencl/cviceni.pdf"
+    kind: pdf
+    tier: 1
+    subject: analyza
+    star-scale: [0, 1, 2]        # unstarred / * / **
+    note: "Item ids: cvičení session number (01–26) and item label inside that session."
+
+  stovicek:
+    title: "Stovíček — Lineární algebra 1 (NMAG111/113, ZS 26/27)"
+    url: "https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111"
+    kind: web
+    tier: 1
+    subject: lingebra
+    star-scale: [0, 1, 2]        # 0 basic, 1 harder exercise, 2 homework/proof task
+    note: >-
+      Item ids: `w01`–`w13` weekly exercise sheets (item labels as printed, e.g.
+      stovicek@w03:3.9), `du1`–`du5` homework sets (stovicek@du2:2.1), and
+      `midterm-1`/`midterm-2`/`zapocet`/`exam-blueprint` for the checkpoint sources.
+      0★ = basic exercise, 1★ = "Obtížnější"/"Rozšiřující příklady", 2★ = DÚ
+      (answers must be proved) and midterm/exam-style proof tasks.
+
+  fiala-dm1:
+    title: "Fiala — Diskrétní matematika 1 (NMIN105, ZS 26/27)"
+    url: "https://kam.mff.cuni.cz/~fiala/index.shtml.cs"
+    kind: web
+    tier: 1
+    subject: diskretni
+    star-scale: [0, 1, 2]
+    note: >-
+      Item ids: `NN` cvičení sessions (01–04) and problem number from the weekly
+      zadaní (`fiala-dm1@03:6`), DÚ sets (`fiala-dm1@du2:1`), and `vysledky`
+      for the checkpoint. 0★ = standard cvičení, 1★ = harder/non-routine
+      cvičení, 2★ = DÚ (written solution).
+
+  resitel:
+    title: "Řešitelský seminář (KMA MFF UK)"
+    url: "https://karlin.mff.cuni.cz/resitel/"
+    kind: web
+    tier: 2
+    subject: soutez
+    star-scale: [0, 1, 2]        # 0 = 5 pts, 1 = 8–9 pts, 2 = 10+ pts
+    note: >-
+      Item ids: `<serie>-<year>:<label>`, e.g. `resitel@D1-2026:M3` or
+      `resitel@S2-2026:A1`; `D` = domácí (homework, 10 pts), `S` = soutěžní
+      (contest, typically 5/10/15 pts).
+
+  rokyta-uvodni:
+    title: "Rokyta — Úvodní kurz z matematiky pro 1. ročník MFF UK"
+    url: "https://www2.karlin.mff.cuni.cz/~rokyta/vyuka/uvodni_kurz/"
+    kind: web
+    tier: 0
+    subject: skola
+    star-scale: [0]
+    note: "Tier-0 gap-fill only; not used for gates yet."
+
+  reseneulohy:
+    title: "Sbírka řešených úloh (matematika.reseneulohy.cz)"
+    url: "http://matematika.reseneulohy.cz/cs"
+    kind: web
+    tier: 0
+    subject: skola
+    star-scale: [0, 1]
+    note: "Optional drill source for Tier-0 nodes."
+
+  matousek-miniatury:
+    title: "Matoušek — Šestnáct miniatur"
+    url: "http://kam.mff.cuni.cz/~matousek/la-appls-2pp.ps"
+    kind: book
+    tier: 3
+    subject: lingebra
+    star-scale: [0, 1]
+    note: "Depth track: LA applications, mainly graph theory."
+
+  motl-zahradnik:
+    title: "Motl–Zahradník — Pěstujeme lineární algebru"
+    url: ""
+    kind: book
+    tier: 3
+    subject: lingebra
+    star-scale: [0, 1, 2]
+    note: "Depth track: demanding LA with geometry/physics applications."

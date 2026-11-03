@@ -1,0 +1,27 @@
+# Progress ledger for the math skill tree.
+#
+# Fill this in as you solve. The renderer derives node status from it.
+# - solved:      problem id  -> { date, stars, evidence }
+# - checkpoints: node id     -> { date, score, note }
+#
+# Problem ids must match a node's `problems[].id` in the branch files.
+# `stars` should equal the node's declared star value (kept denormalised so
+# the ledger stays useful even if a node is later re-scoped).
+solved: {}
+checkpoints: {}
+
+# Example (uncomment once real):
+# solved:
+#   hencl@09:1:
+#     date: 2026-10-30
+#     stars: 0
+#     evidence: "~/Vault/AcademicOS/analysis/hencl-09-1.pdf"
+#   hencl@09:8:
+#     date: 2026-10-31
+#     stars: 1
+#     evidence: ""
+# checkpoints:
+#   ma-m035:
+#     date: 2026-11-05
+#     score: 0.62
+#     note: "first zápočtová písemka"

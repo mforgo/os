@@ -13,6 +13,8 @@ dependencies = [
     "apscheduler>=3.10",
     "pydantic>=2.6",
     "httpx>=0.27",
+    # Skill-tree datasets are YAML (design/09 §4); see app/skills.py.
+    "pyyaml>=6",
 ]
 
 [project.optional-dependencies]

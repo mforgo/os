@@ -1,0 +1,418 @@
+# Tier 1 — Analysis branch (MA 1, Hencl).
+# The node order mirrors the live cvičení schedule; upward edges unlock the next
+# session type. Item ids are `<source>@<session>:<item>` with sessions from the
+# Hencl cvičení PDF (01–26).
+version: 1
+branch: analysis
+title: "Tier 1 — Matematická analýza 1"
+description: >
+  Sequence limits → sandwich → roots/subsequences → recursion → lim sup/inf →
+  checkpoint → function limits → 1^∞ → hard limits → derivatives → l'Hospital →
+  checkpoint → function analysis → Taylor → exam papers.
+
+nodes:
+  ma-m000:
+    name: "Limity posloupností podle definice"
+    tags: [analyza, posloupnosti, definice]
+    kind: skill
+    prereq: [t000-proof-techniques, t000-supremum]
+    sources:
+      - { ref: hencl, lecture: 5, items: ["d1", "d2", "d3", "e9"] }
+    problems:
+      - { id: "hencl@05:d1", stars: 0 }
+      - { id: "hencl@05:d2", stars: 0 }
+      - { id: "hencl@05:d3", stars: 0 }
+      - { id: "hencl@05:e9", stars: 0 }
+    gate: { min-solved: 2, min-stars: 0 }
+    unlock: [ma-m005, comp-M]
+    evidence: []
+
+  ma-m005:
+    name: "Aritmetika limit"
+    tags: [analyza, posloupnosti, limity]
+    kind: skill
+    prereq: [ma-m000]
+    sources:
+      - { ref: hencl, lecture: 5, items: ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8"] }
+    problems:
+      - { id: "hencl@05:a1", stars: 0 }
+      - { id: "hencl@05:a2", stars: 0 }
+      - { id: "hencl@05:a3", stars: 0 }
+      - { id: "hencl@05:a4", stars: 0 }
+      - { id: "hencl@05:a5", stars: 0 }
+      - { id: "hencl@05:a6", stars: 0 }
+      - { id: "hencl@05:a7", stars: 0 }
+      - { id: "hencl@05:a8", stars: 0 }
+    gate: { min-solved: 4, min-stars: 0 }
+    unlock: [ma-m010, comp-M]
+    evidence: []
+
+  ma-m010:
+    name: "Dva policajti (sendvičová věta)"
+    tags: [analyza, posloupnosti, odhady]
+    kind: skill
+    prereq: [ma-m005]
+    sources:
+      - { ref: hencl, lecture: 6, items: ["1", "2", "3", "4", "5", "6", "7", "8"] }
+    problems:
+      - { id: "hencl@06:1", stars: 0 }
+      - { id: "hencl@06:2", stars: 0 }
+      - { id: "hencl@06:3", stars: 0 }
+      - { id: "hencl@06:4", stars: 0 }
+      - { id: "hencl@06:5", stars: 0 }
+      - { id: "hencl@06:6", stars: 0 }
+      - { id: "hencl@06:7", stars: 0 }
+      - { id: "hencl@06:8", stars: 0 }
+    gate: { min-solved: 4, min-stars: 0 }
+    unlock: [ma-m015]
+    evidence: []
+
+  ma-m015:
+    name: "Rozdíly odmocnin a vybrané posloupnosti"
+    tags: [analyza, posloupnosti, limity]
+    kind: skill
+    prereq: [ma-m010]
+    sources:
+      - { ref: hencl, lecture: 7, items: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] }
+    problems:
+      - { id: "hencl@07:1", stars: 0 }
+      - { id: "hencl@07:2", stars: 0 }
+      - { id: "hencl@07:3", stars: 0 }
+      - { id: "hencl@07:4", stars: 0 }
+      - { id: "hencl@07:5", stars: 0 }
+      - { id: "hencl@07:6", stars: 0 }
+      - { id: "hencl@07:7", stars: 0 }
+      - { id: "hencl@07:8", stars: 0 }
+      - { id: "hencl@07:9", stars: 0 }
+      - { id: "hencl@07:10", stars: 1 }
+    gate: { min-solved: 4, min-stars: 1 }
+    unlock: [ma-m020, ma-m030]
+    evidence: []
+
+  ma-m020:
+    name: "Rekurentně zadané posloupnosti"
+    tags: [analyza, posloupnosti, rekurence]
+    kind: skill
+    prereq: [ma-m015]
+    sources:
+      - { ref: hencl, lecture: 9, items: ["1", "2", "3", "4", "5", "6", "7", "8", "9"] }
+    problems:
+      - { id: "hencl@09:1", stars: 0 }
+      - { id: "hencl@09:2", stars: 0 }
+      - { id: "hencl@09:3", stars: 0 }
+      - { id: "hencl@09:4", stars: 0 }
+      - { id: "hencl@09:5", stars: 0 }
+      - { id: "hencl@09:6", stars: 0 }
+      - { id: "hencl@09:7", stars: 0 }
+      - { id: "hencl@09:8", stars: 1 }
+      - { id: "hencl@09:9", stars: 1 }
+    gate: { min-solved: 4, min-stars: 2 }
+    unlock: [ma-m025, ma-m035]
+    evidence: []
+
+  ma-m030:
+    name: "Limes superior a limes inferior"
+    tags: [analyza, posloupnosti, limsup]
+    kind: skill
+    prereq: [ma-m015]
+    sources:
+      - { ref: hencl, lecture: 8, items: ["1", "2", "3", "4", "5", "6", "7", "8", "9"] }
+    problems:
+      - { id: "hencl@08:1", stars: 0 }
+      - { id: "hencl@08:2", stars: 0 }
+      - { id: "hencl@08:3", stars: 0 }
+      - { id: "hencl@08:4", stars: 0 }
+      - { id: "hencl@08:5", stars: 0 }
+      - { id: "hencl@08:6", stars: 0 }
+      - { id: "hencl@08:7", stars: 0 }
+      - { id: "hencl@08:8", stars: 0 }
+      - { id: "hencl@08:9", stars: 1 }
+    gate: { min-solved: 4, min-stars: 1 }
+    unlock: [ma-m025, ma-m035]
+    evidence: []
+
+  ma-m025:
+    name: "Těžší limity a hromadné body"
+    tags: [analyza, posloupnosti, tezsi]
+    kind: skill
+    prereq: [ma-m020, ma-m030]
+    sources:
+      - { ref: hencl, lecture: 11, items: ["1", "2", "3", "4", "5", "6", "7", "8"] }
+    problems:
+      - { id: "hencl@11:1", stars: 0 }
+      - { id: "hencl@11:2", stars: 0 }
+      - { id: "hencl@11:3", stars: 0 }
+      - { id: "hencl@11:4", stars: 0 }
+      - { id: "hencl@11:5", stars: 0 }
+      - { id: "hencl@11:6", stars: 0 }
+      - { id: "hencl@11:7", stars: 0 }
+      - { id: "hencl@11:8", stars: 1 }
+    gate: { min-solved: 4, min-stars: 1 }
+    unlock: [ma-m035]
+    evidence: []
+
+  ma-m035:
+    name: "První zápočtová písemka (checkpoint)"
+    tags: [analyza, checkpoint]
+    kind: checkpoint
+    prereq: [ma-m020, ma-m025, ma-m030]
+    sources:
+      - { ref: hencl, lecture: 10, items: [] }
+    problems: []
+    gate:
+      checkpoint: "Sit the in-class 1st zápočtová písemka; target ≥ 50 % of its points. Record it under checkpoints in progress.yaml."
+    unlock: [ma-f000]
+    evidence: []
+
+  ma-f000:
+    name: "Limity funkcí: definice a jednostranné limity"
+    tags: [analyza, funkce, limity]
+    kind: skill
+    prereq: [ma-m035]
+    sources:
+      - { ref: hencl, lecture: 12, items: ["8", "9", "10"] }
+    problems:
+      - { id: "hencl@12:8", stars: 0 }
+      - { id: "hencl@12:9", stars: 0 }
+      - { id: "hencl@12:10", stars: 0 }
+    gate: { min-solved: 2, min-stars: 0 }
+    unlock: [ma-f005]
+    evidence: []
+
+  ma-f005:
+    name: "Limity funkcí: standardní limity a algebra"
+    tags: [analyza, funkce, limity]
+    kind: skill
+    prereq: [ma-f000]
+    sources:
+      - { ref: hencl, lecture: 12, items: ["1", "2", "3", "4", "5", "6", "7"] }
+      - { ref: hencl, lecture: 13, items: ["1", "2", "3", "4", "5", "6", "7", "8", "9"] }
+      - { ref: hencl, lecture: 14, items: ["1", "2", "3", "4", "5", "6", "7", "8", "9"] }
+    problems:
+      - { id: "hencl@12:1", stars: 0 }
+      - { id: "hencl@12:2", stars: 0 }
+      - { id: "hencl@12:3", stars: 0 }
+      - { id: "hencl@12:4", stars: 0 }
+      - { id: "hencl@12:5", stars: 0 }
+      - { id: "hencl@12:6", stars: 0 }
+      - { id: "hencl@12:7", stars: 0 }
+      - { id: "hencl@13:1", stars: 0 }
+      - { id: "hencl@13:2", stars: 0 }
+      - { id: "hencl@13:3", stars: 0 }
+      - { id: "hencl@13:4", stars: 0 }
+      - { id: "hencl@13:5", stars: 0 }
+      - { id: "hencl@13:6", stars: 0 }
+      - { id: "hencl@13:7", stars: 0 }
+      - { id: "hencl@13:8", stars: 0 }
+      - { id: "hencl@13:9", stars: 1 }
+      - { id: "hencl@14:1", stars: 0 }
+      - { id: "hencl@14:2", stars: 0 }
+      - { id: "hencl@14:3", stars: 0 }
+      - { id: "hencl@14:4", stars: 0 }
+      - { id: "hencl@14:5", stars: 0 }
+      - { id: "hencl@14:6", stars: 0 }
+      - { id: "hencl@14:7", stars: 0 }
+      - { id: "hencl@14:8", stars: 0 }
+      - { id: "hencl@14:9", stars: 1 }
+    gate: { min-solved: 6, min-stars: 1 }
+    unlock: [ma-f010, ma-f015]
+    evidence: []
+
+  ma-f010:
+    name: "Limity typu 1^∞ a exponenciální trik"
+    tags: [analyza, funkce, limity]
+    kind: skill
+    prereq: [ma-f005]
+    sources:
+      - { ref: hencl, lecture: 15, items: ["1", "2", "3", "4", "5", "6"] }
+    problems:
+      - { id: "hencl@15:1", stars: 0 }
+      - { id: "hencl@15:2", stars: 0 }
+      - { id: "hencl@15:3", stars: 0 }
+      - { id: "hencl@15:4", stars: 0 }
+      - { id: "hencl@15:5", stars: 0 }
+      - { id: "hencl@15:6", stars: 1 }
+    gate: { min-solved: 3, min-stars: 1 }
+    unlock: [ma-f015]
+    evidence: []
+
+  ma-f015:
+    name: "Těžší limity funkcí a substituce"
+    tags: [analyza, funkce, tezsi]
+    kind: skill
+    prereq: [ma-f010, ma-f005]
+    sources:
+      - { ref: hencl, lecture: 16, items: ["1", "2", "3", "4", "5", "6", "7", "8"] }
+      - { ref: hencl, lecture: 17, items: ["1", "2", "3", "4", "5", "6", "7", "8"] }
+    problems:
+      - { id: "hencl@16:1", stars: 0 }
+      - { id: "hencl@16:2", stars: 0 }
+      - { id: "hencl@16:3", stars: 0 }
+      - { id: "hencl@16:4", stars: 0 }
+      - { id: "hencl@16:5", stars: 0 }
+      - { id: "hencl@16:6", stars: 0 }
+      - { id: "hencl@16:7", stars: 0 }
+      - { id: "hencl@16:8", stars: 2 }
+      - { id: "hencl@17:1", stars: 0 }
+      - { id: "hencl@17:2", stars: 0 }
+      - { id: "hencl@17:3", stars: 0 }
+      - { id: "hencl@17:4", stars: 0 }
+      - { id: "hencl@17:5", stars: 0 }
+      - { id: "hencl@17:6", stars: 0 }
+      - { id: "hencl@17:7", stars: 0 }
+      - { id: "hencl@17:8", stars: 0 }
+    gate: { min-solved: 5, min-stars: 2 }
+    unlock: [ma-d000]
+    evidence: []
+
+  ma-d000:
+    name: "Derivace: pravidla a problémové body"
+    tags: [analyza, derivace]
+    kind: skill
+    prereq: [ma-f015]
+    sources:
+      - { ref: hencl, lecture: 18, items: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"] }
+      - { ref: hencl, lecture: 19, items: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] }
+    problems:
+      - { id: "hencl@18:1", stars: 0 }
+      - { id: "hencl@18:2", stars: 0 }
+      - { id: "hencl@18:3", stars: 0 }
+      - { id: "hencl@18:4", stars: 0 }
+      - { id: "hencl@18:5", stars: 0 }
+      - { id: "hencl@18:6", stars: 0 }
+      - { id: "hencl@18:7", stars: 0 }
+      - { id: "hencl@18:8", stars: 0 }
+      - { id: "hencl@18:9", stars: 0 }
+      - { id: "hencl@18:10", stars: 0 }
+      - { id: "hencl@18:11", stars: 0 }
+      - { id: "hencl@18:12", stars: 0 }
+      - { id: "hencl@19:1", stars: 0 }
+      - { id: "hencl@19:2", stars: 0 }
+      - { id: "hencl@19:3", stars: 0 }
+      - { id: "hencl@19:4", stars: 0 }
+      - { id: "hencl@19:5", stars: 1 }
+      - { id: "hencl@19:6", stars: 0 }
+      - { id: "hencl@19:7", stars: 0 }
+      - { id: "hencl@19:8", stars: 0 }
+      - { id: "hencl@19:9", stars: 0 }
+      - { id: "hencl@19:10", stars: 0 }
+    gate: { min-solved: 5, min-stars: 1 }
+    unlock: [ma-d005, ma-T010, ma-g005]
+    evidence: []
+
+  ma-d005:
+    name: "l'Hospitalovo pravidlo"
+    tags: [analyza, limity, lhospital]
+    kind: skill
+    prereq: [ma-d000]
+    sources:
+      - { ref: hencl, lecture: 20, items: ["1", "2", "3", "4", "5", "6", "7", "8"] }
+    problems:
+      - { id: "hencl@20:1", stars: 0 }
+      - { id: "hencl@20:2", stars: 0 }
+      - { id: "hencl@20:3", stars: 0 }
+      - { id: "hencl@20:4", stars: 0 }
+      - { id: "hencl@20:5", stars: 0 }
+      - { id: "hencl@20:6", stars: 0 }
+      - { id: "hencl@20:7", stars: 0 }
+      - { id: "hencl@20:8", stars: 0 }
+    gate: { min-solved: 4, min-stars: 0 }
+    unlock: [ma-d010, ma-g005]
+    evidence: []
+
+  ma-d010:
+    name: "Druhá zápočtová písemka (checkpoint)"
+    tags: [analyza, checkpoint]
+    kind: checkpoint
+    prereq: [ma-d005]
+    sources:
+      - { ref: hencl, lecture: 21, items: [] }
+    problems: []
+    gate:
+      checkpoint: "Sit the in-class 2nd zápočtová písemka; target ≥ 50 % of its points. Record it under checkpoints in progress.yaml."
+    unlock: [ma-x005]
+    evidence: []
+
+  ma-g005:
+    name: "Průběh funkce a důkazy nerovností"
+    tags: [analyza, prubeh, nerovnosti]
+    kind: skill
+    prereq: [ma-d005, ma-d000]
+    sources:
+      - { ref: hencl, lecture: 22, items: ["1", "2", "3", "4", "5", "6"] }
+      - { ref: hencl, lecture: 23, items: ["1", "2", "3", "4", "5"] }
+    problems:
+      - { id: "hencl@22:1", stars: 0 }
+      - { id: "hencl@22:2", stars: 0 }
+      - { id: "hencl@22:3", stars: 0 }
+      - { id: "hencl@22:4", stars: 0 }
+      - { id: "hencl@22:5", stars: 0 }
+      - { id: "hencl@22:6", stars: 0 }
+      - { id: "hencl@23:1", stars: 0 }
+      - { id: "hencl@23:2", stars: 0 }
+      - { id: "hencl@23:3", stars: 0 }
+      - { id: "hencl@23:4", stars: 0 }
+      - { id: "hencl@23:5", stars: 1 }
+    gate: { min-solved: 4, min-stars: 1 }
+    unlock: [ma-T015, ma-x005]
+    evidence: []
+
+  ma-T010:
+    name: "Taylorův polynom 1"
+    tags: [analyza, taylor]
+    kind: skill
+    prereq: [ma-d000]
+    sources:
+      - { ref: hencl, lecture: 24, items: ["1", "2", "3", "4", "5", "6", "7", "8", "9"] }
+    problems:
+      - { id: "hencl@24:1", stars: 0 }
+      - { id: "hencl@24:2", stars: 0 }
+      - { id: "hencl@24:3", stars: 0 }
+      - { id: "hencl@24:4", stars: 0 }
+      - { id: "hencl@24:5", stars: 0 }
+      - { id: "hencl@24:6", stars: 0 }
+      - { id: "hencl@24:7", stars: 0 }
+      - { id: "hencl@24:8", stars: 0 }
+      - { id: "hencl@24:9", stars: 0 }
+    gate: { min-solved: 4, min-stars: 0 }
+    unlock: [ma-T015]
+    evidence: []
+
+  ma-T015:
+    name: "Taylorův polynom 2"
+    tags: [analyza, taylor]
+    kind: skill
+    prereq: [ma-T010, ma-g005]
+    sources:
+      - { ref: hencl, lecture: 25, items: ["1", "2", "3", "4", "5", "6", "7"] }
+    problems:
+      - { id: "hencl@25:1", stars: 0 }
+      - { id: "hencl@25:2", stars: 0 }
+      - { id: "hencl@25:3", stars: 0 }
+      - { id: "hencl@25:4", stars: 0 }
+      - { id: "hencl@25:5", stars: 0 }
+      - { id: "hencl@25:6", stars: 0 }
+      - { id: "hencl@25:7", stars: 0 }
+    gate: { min-solved: 4, min-stars: 0 }
+    unlock: [ma-x005]
+    evidence: []
+
+  ma-x005:
+    name: "Zkouškové písemky"
+    tags: [analyza, zkouska]
+    kind: skill
+    prereq: [ma-g005, ma-T015, ma-d010]
+    sources:
+      - { ref: hencl, lecture: 26, items: ["1", "2", "3", "4", "5", "6", "7", "8"] }
+    problems:
+      - { id: "hencl@26:1", stars: 0 }
+      - { id: "hencl@26:2", stars: 0 }
+      - { id: "hencl@26:3", stars: 0 }
+      - { id: "hencl@26:4", stars: 0 }
+      - { id: "hencl@26:5", stars: 0 }
+      - { id: "hencl@26:6", stars: 0 }
+      - { id: "hencl@26:7", stars: 0 }
+      - { id: "hencl@26:8", stars: 0 }
+    gate: { min-solved: 4, min-stars: 0 }
+    unlock: []
+    evidence: []

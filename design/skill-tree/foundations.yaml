@@ -1,0 +1,124 @@
+# Tier 0 — school foundations.
+# Gateless in the sense that nothing below them exists: everything in the tree starts here.
+# Item ids follow the Hencl cvičení PDF (sessions 01–04), which doubles as the drill set.
+version: 1
+branch: foundations
+title: "Tier 0 — School foundations"
+description: >
+  The honest entry ring: school algebra, logic, induction, proof technique, suprema and
+  cardinality. Solve the cited drill items once; no competition difficulty required.
+
+nodes:
+  t000-school-algebra:
+    name: "Školská algebra: nerovnice, odmocniny, absolutní hodnota, inverze"
+    tags: [skola, algebra]
+    kind: concept
+    prereq: []
+    sources:
+      - { ref: hencl, lecture: 1, items: ["1", "2", "3", "4", "inv"] }
+    problems:
+      - { id: "hencl@01:1", stars: 0 }
+      - { id: "hencl@01:2", stars: 0 }
+      - { id: "hencl@01:3", stars: 0 }
+      - { id: "hencl@01:4", stars: 0 }
+      - { id: "hencl@01:inv", stars: 0 }
+    gate: { min-solved: 3, min-stars: 0 }
+    unlock: [t000-logic, t000-induction, la-g000]
+    evidence: []
+
+  t000-logic:
+    name: "Výroky, kvantifikátory a negace"
+    tags: [skola, logika]
+    kind: concept
+    prereq: [t000-school-algebra]
+    sources:
+      - { ref: hencl, lecture: 1, items: ["n1", "n2", "n3"] }
+    problems:
+      - { id: "hencl@01:n1", stars: 0 }
+      - { id: "hencl@01:n2", stars: 0 }
+      - { id: "hencl@01:n3", stars: 0 }
+    gate: { min-solved: 2, min-stars: 0 }
+    unlock: [t000-proof-techniques, dm-l000]
+    evidence: []
+
+  t000-induction:
+    name: "Matematická indukce"
+    tags: [skola, dukazy]
+    kind: concept
+    prereq: [t000-school-algebra]
+    sources:
+      - { ref: hencl, lecture: 1, items: ["k1", "k2", "k3", "k4"] }
+    problems:
+      - { id: "hencl@01:k1", stars: 0 }
+      - { id: "hencl@01:k2", stars: 0 }
+      - { id: "hencl@01:k3", stars: 0 }
+      - { id: "hencl@01:k4", stars: 0 }
+    gate: { min-solved: 3, min-stars: 0 }
+    unlock: [t000-proof-techniques, t000-trig-sums, dm-n000, dm-i000, comp-G]
+    evidence: []
+
+  t000-proof-techniques:
+    name: "Metody důkazů: přímý, protipříklad, množiny a vzory"
+    tags: [skola, dukazy]
+    kind: concept
+    prereq: [t000-induction, t000-logic]
+    sources:
+      - { ref: hencl, lecture: 2, items: ["1", "2", "3", "4", "5", "7", "9"] }
+    problems:
+      - { id: "hencl@02:1", stars: 0 }
+      - { id: "hencl@02:2", stars: 0 }
+      - { id: "hencl@02:3", stars: 0 }
+      - { id: "hencl@02:4", stars: 0 }
+      - { id: "hencl@02:5", stars: 0 }
+      - { id: "hencl@02:7", stars: 0 }
+      - { id: "hencl@02:9", stars: 1 }
+    gate: { min-solved: 3, min-stars: 1 }
+    unlock: [t000-supremum, ma-m000, dm-l000, comp-N]
+    evidence: []
+
+  t000-trig-sums:
+    name: "Součty goniometrických řad (Moivre)"
+    tags: [skola, trigonometrie]
+    kind: concept
+    prereq: [t000-induction]
+    sources:
+      - { ref: hencl, lecture: 2, items: ["8"] }
+    problems:
+      - { id: "hencl@02:8", stars: 0 }
+    gate: { min-solved: 1, min-stars: 0 }
+    unlock: []
+    evidence: []
+
+  t000-supremum:
+    name: "Supremum a infimum"
+    tags: [analyza, supremum]
+    kind: concept
+    prereq: [t000-proof-techniques]
+    sources:
+      - { ref: hencl, lecture: 3, items: ["M1", "M2", "M3", "M4", "M5", "T1", "T2"] }
+    problems:
+      - { id: "hencl@03:M1", stars: 0 }
+      - { id: "hencl@03:M2", stars: 0 }
+      - { id: "hencl@03:M3", stars: 0 }
+      - { id: "hencl@03:M4", stars: 0 }
+      - { id: "hencl@03:M5", stars: 0 }
+      - { id: "hencl@03:T1", stars: 0 }
+      - { id: "hencl@03:T2", stars: 0 }
+    gate: { min-solved: 3, min-stars: 0 }
+    unlock: [t000-cardinality, ma-m000]
+    evidence: []
+
+  t000-cardinality:
+    name: "Mohutnosti množin (volitelná hloubka)"
+    tags: [analyza, mohutnost]
+    kind: concept
+    prereq: [t000-supremum]
+    sources:
+      - { ref: hencl, lecture: 4, items: ["1", "2", "3"] }
+    problems:
+      - { id: "hencl@04:1", stars: 0 }
+      - { id: "hencl@04:2", stars: 0 }
+      - { id: "hencl@04:3", stars: 1 }
+    gate: { min-solved: 2, min-stars: 1 }
+    unlock: []
+    evidence: []

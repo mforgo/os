@@ -20,6 +20,16 @@ scheduler_bp = Blueprint("scheduler", __name__)
 # In-process store as fallback
 _SESSIONS: dict[str, dict[str, Any]] = {}
 
+_STREAK_CORRECT_TAG = "streak-correct-3"
+_STREAK_WRONG_TAG = "streak-wrong-3"
+_STREAK_WRONG_PRIORITY = 100.0
+
+
+def _has_tag(raw_tags: Any, tag: str) -> bool:
+    if not isinstance(raw_tags, str):
+        return False
+    return tag in {token for token in raw_tags.split() if token}
+
 
 @scheduler_bp.errorhandler(ApiError)
 def _handle_api_error(exc: ApiError):
@@ -43,10 +53,11 @@ def create_session():
         try:
             db = get_db("cards")
             sql = """
-                SELECT c.id, c.note_id, c.deck_id, c.ord, c.due,
+                SELECT c.id, c.note_id, c.deck_id, c.ord, c.due, n.tags AS note_tags,
                        cs.stability, cs.difficulty, cs.last_review,
                        cs.lapses, cs.reps, cs.state
                 FROM cards c
+                JOIN notes n ON n.id = c.note_id
                 LEFT JOIN card_states cs ON cs.card_id = c.id
                 WHERE 1=1
             """
@@ -59,6 +70,10 @@ def create_session():
             rows = cur.fetchall()
             for row in rows:
                 card = dict(row)
+                if _has_tag(card.get("note_tags"), _STREAK_CORRECT_TAG):
+                    continue
+                if _has_tag(card.get("note_tags"), _STREAK_WRONG_TAG):
+                    card["priority"] = _STREAK_WRONG_PRIORITY
                 cards.append(card)
         except Exception as e:
             # An empty queue must mean "nothing due", never "the read failed".

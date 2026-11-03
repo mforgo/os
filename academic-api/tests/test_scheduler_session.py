@@ -72,6 +72,83 @@ def test_scheduler_session_with_explicit_cards_still_works():
         assert "queue" in data
 
 
+def test_scheduler_session_excludes_three_correct_tagged_cards():
+    with tempfile.TemporaryDirectory() as td:
+        app = create_app({"TESTING": True, "DATA_DIR": td})
+        init_db(app)
+        client = app.test_client()
+
+        with app.app_context():
+            db = get_db("cards")
+            deck_id = db.execute("INSERT INTO decks (name) VALUES (?)", ("D1",)).lastrowid
+            note_a = db.execute(
+                "INSERT INTO notes (model_id, flds, sfld, tags, source) VALUES (?, ?, ?, ?, ?)",
+                (1, "Q1\x1fA1", "Q1", " streak-correct-3 ", "apkg"),
+            ).lastrowid
+            note_b = db.execute(
+                "INSERT INTO notes (model_id, flds, sfld, tags, source) VALUES (?, ?, ?, ?, ?)",
+                (1, "Q2\x1fA2", "Q2", "", "apkg"),
+            ).lastrowid
+            db.execute(
+                "INSERT INTO cards (id, note_id, deck_id, ord, due, source) VALUES (?, ?, ?, ?, ?, ?)",
+                (1, note_a, deck_id, 0, None, "apkg"),
+            )
+            db.execute(
+                "INSERT INTO cards (id, note_id, deck_id, ord, due, source) VALUES (?, ?, ?, ?, ?, ?)",
+                (2, note_b, deck_id, 0, None, "apkg"),
+            )
+            db.commit()
+
+        r = client.post("/api/v1/scheduler/session", json={"deck_id": deck_id, "max_cards": 10})
+        assert r.status_code in (200, 201)
+        queue = r.get_json()["queue"]
+        ids = [card["id"] for card in queue]
+        assert 1 not in ids
+        assert 2 in ids
+
+
+def test_scheduler_session_prioritizes_three_wrong_tagged_cards():
+    with tempfile.TemporaryDirectory() as td:
+        app = create_app({"TESTING": True, "DATA_DIR": td})
+        init_db(app)
+        client = app.test_client()
+
+        with app.app_context():
+            db = get_db("cards")
+            deck_id = db.execute("INSERT INTO decks (name) VALUES (?)", ("D1",)).lastrowid
+            note_wrong = db.execute(
+                "INSERT INTO notes (model_id, flds, sfld, tags, source) VALUES (?, ?, ?, ?, ?)",
+                (1, "Q1\x1fA1", "Q1", " streak-wrong-3 ", "apkg"),
+            ).lastrowid
+            note_learning = db.execute(
+                "INSERT INTO notes (model_id, flds, sfld, tags, source) VALUES (?, ?, ?, ?, ?)",
+                (1, "Q2\x1fA2", "Q2", "", "apkg"),
+            ).lastrowid
+            db.execute(
+                "INSERT INTO cards (id, note_id, deck_id, ord, due, source) VALUES (?, ?, ?, ?, ?, ?)",
+                (1, note_wrong, deck_id, 0, None, "apkg"),
+            )
+            db.execute(
+                "INSERT INTO cards (id, note_id, deck_id, ord, due, source) VALUES (?, ?, ?, ?, ?, ?)",
+                (2, note_learning, deck_id, 0, None, "apkg"),
+            )
+            db.execute(
+                "INSERT INTO card_states (card_id, difficulty, stability, state, lapses, reps, last_review, migration_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (1, 5.0, 10.0, 1, 0, 0, 0, "new"),
+            )
+            db.execute(
+                "INSERT INTO card_states (card_id, difficulty, stability, state, lapses, reps, last_review, migration_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (2, 5.0, 1.0, 3, 0, 0, 0, "new"),
+            )
+            db.commit()
+
+        r = client.post("/api/v1/scheduler/session", json={"deck_id": deck_id, "max_cards": 10})
+        assert r.status_code in (200, 201)
+        queue = r.get_json()["queue"]
+        ids = [card["id"] for card in queue]
+        assert ids[:2] == [1, 2]
+
+
 def test_scheduler_session_surfaces_database_failure():
     with tempfile.TemporaryDirectory() as td:
         app = create_app({"TESTING": True, "DATA_DIR": td})

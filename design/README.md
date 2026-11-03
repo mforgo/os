@@ -40,6 +40,7 @@ This document is the index for the full design plan requested: a complete techni
 6. [06-infrastructure.md](./06-infrastructure.md) — Hardware, Eduroam, Tailscale, Docker multi-service, GitLab CI/CD over Tailscale SSH, systemd, security
 7. [07-operations.md](./07-operations.md) — Backups (3-2-1), monitoring/alerting (healthchecks.io + local), data export, retention, runbooks
 8. [08-roadmap.md](./08-roadmap.md) — Phased plan with acceptance criteria, time-boxed spikes, parallelization, definition of done
+9. [09-math-skill-tree.md](./09-math-skill-tree.md) — Math skill tree: solve-to-unlock problem-based progression, MFF first-year spine (Hencl MA 1 / Stovíček LA 1 / Fiala DM) + Řešitel competition gates
 
 ## 5. Decision Log
 
@@ -53,4 +54,4 @@ This document is the index for the full design plan requested: a complete techni
 | Tailscale-native auth, no JWT inside mesh | Redundant complexity; add second factor at app if needed. | Approved |
 | Backups/monitoring/export required; offline low priority | Matches user requirements. | Approved |
 
-**Last updated:** 2026-10-18
+**Last updated:** 2026-10-31

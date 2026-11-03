@@ -69,6 +69,50 @@ def get_recodex_status():
         ) from e
 
 
+@mff_bp.route("/mff/owl", methods=["GET"])
+def get_owl_overview():
+    """Stored OWL snapshot (courses → topics → posts) plus credential state.
+
+    Never contacts OWL: a GET must stay fast and work while the upstream is
+    down. Credential *values* are never returned — only whether a credential
+    is configured and which mode it uses.
+    """
+    if get_db is None:
+        raise ApiError("Database unavailable", code="unavailable", status_code=503)
+
+    from app import owl as owl_store
+
+    try:
+        data = owl_store.overview(get_db("grades"))
+    except Exception as e:
+        current_app.logger.exception("Failed to read OWL snapshot")
+        raise ApiError(
+            f"Failed to read OWL snapshot: {e}",
+            code="internal_error",
+            status_code=500,
+        ) from e
+
+    configured = False
+    auth_mode = None
+    try:
+        from mffkit.owl import OwlConfig
+
+        config = OwlConfig.from_env()
+        configured = config.has_credentials
+        auth_mode = config.auth_mode
+    except Exception:
+        # mffkit absent or env invalid: the stored snapshot is still readable.
+        configured = False
+        auth_mode = None
+
+    return {
+        "status": "ok",
+        "configured": configured,
+        "auth_mode": auth_mode,
+        **data,
+    }, 200
+
+
 @mff_bp.route("/mff/sis", methods=["GET"])
 def get_sis_grades():
     if get_db is None:

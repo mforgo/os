@@ -60,12 +60,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     ACADEMIC_API_BIND=0.0.0.0 \
     ACADEMIC_API_PORT=8080 \
     ACADEMIC_API_DATA_DIR=/app/data \
+    ACADEMIC_API_SKILL_TREE_DIR=/app/skill-tree \
     HOME=/home/app
 
 COPY --from=builder /wheels /wheels
 COPY --from=builder /src/apkg2fsrs/target/release/apkg2fsrs /usr/local/bin/apkg2fsrs
 
 WORKDIR /app
+# The math skill tree is data, not code: copy the validated datasets from the
+# repo root context into the image (design/09 §8). app.skills.py reads them
+# from ACADEMIC_API_SKILL_TREE_DIR and snapshots them into meta.db.
+COPY design/skill-tree/ /app/skill-tree/
 # mffkit and academic-api are installed from the local sources. mffkit is a
 # sibling package that is NOT on PyPI; academic-api does not declare it as a
 # runtime dependency (only the `dev` extra carries the pin), so it is
@@ -77,7 +82,7 @@ COPY academic-api/ /src/academic-api/
 # gunicorn is the WSGI server; it is an IMAGE-level runtime dependency and is
 # deliberately not added to academic-api's package metadata (the library stays
 # installable without a server).
-RUN pip install /wheels/fsrsx_py-*.whl \
+RUN pip install /wheels/fsrsx-*.whl \
  && pip install /src/mffkit \
  && pip install /src/academic-api \
  && pip install gunicorn \

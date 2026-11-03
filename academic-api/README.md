@@ -2,7 +2,7 @@
 
 **Purpose:** Flask REST API, auth (Tailscale-native + optional session), jobs (scheduler), business logic, integrates fsrsx+mffkit.
 
-**Current status:** Phase 4 complete, plus the Phase 5 attachment API (app factory with boot-time migrations, config layer, auth, `/api/v1` resource blueprints, jobs/scheduler, OpenAPI 3.1 description, attachment upload/list/download; test harness: 204 passed / 2 skipped)
+**Current status:** Phase 4 complete, plus the Phase 5 attachment API (app factory with boot-time migrations, config layer, auth, `/api/v1` resource blueprints, jobs/scheduler, OpenAPI 3.1 description, attachment upload/list/download; test harness: 233 passed / 2 skipped)
 
 **Design docs:** See [../design/05-web-application.md](../design/05-web-application.md) for the API specification; network/secrets posture in [../design/06-infrastructure.md](../design/06-infrastructure.md) §6.2/§6.6 (Tailscale-only bind, no secrets in git).
 
@@ -38,14 +38,52 @@ Flask url_map so it never drifts from the running service.
 | `ACADEMIC_API_PIN` | (empty) | Optional login PIN — env only, never committed |
 | `ACADEMIC_API_TOTP_SECRET` | (empty) | TOTP shared secret for 2FA — env only, never committed |
 | `ACADEMIC_API_ENABLE_SCHEDULER` | `true` | Start the APScheduler background scheduler at boot (`0`/`false`/`no`/`off` disables) |
+| `ACADEMIC_API_SEED_STUDY` | `true` | Seed the personal default courses into an empty `grades.db` at boot (`0`/`false`/`no`/`off` disables; tests disable it and seed explicitly) |
 | `ACADEMIC_API_EXPORTS_DIR` | `<data_dir>/exports` | Directory for generated export archives |
 | `ACADEMIC_API_VAULT_ROOT` | `~/Vault/AcademicOS` | Vault subtree exported by the `vault:academic` scope |
 | `ACADEMIC_BACKUPS_DIR` | `<data_dir>/backups` | Directory for job-created backups (`BACKUPS_DIR` also honoured) |
 | `APKG2FSRS_BIN` | (auto-detected) | Explicit path to the `apkg2fsrs` binary used by `/api/v1/import/apkg` |
 | `RECODEX_ACCESS_TOKEN` | (empty) | ReCodEx API token (`RECODEX_TOKEN` also honoured) — env only |
+| `OWL_SESSION_COOKIE` | (empty) | OWL `session` cookie copied after a CAS login — env only |
+| `OWL_ACCESS_KEY` | (empty) | Personal OWL access key (admin-issued); takes precedence over the cookie |
+| `OWL_BASE_URL` | `https://owl.mff.cuni.cz` | OWL root (override for a test instance) |
+| `OWL_TIMEOUT` | `30` | Per-request OWL timeout in seconds |
+| `OWL_MIN_INTERVAL` | `0.5` | Minimum seconds between OWL requests |
 | `HEALTHCHECKS_URL` | (empty) | Healthchecks.io ping URL for the `health_ping` job (`HEALTHCHECK_URL` also honoured) |
 | `TAILSCALE_ONLY` | `true` | Tailscale-only posture flag |
 | `SIS_ENABLED` / `SIS_AUTOMATION` | `false` | SIS feature flags (passed through to mffkit) |
+
+## Postal Owl (OWL)
+
+OWL (`https://owl.mff.cuni.cz`) has **no student-facing API**: the official
+`/api/v2` is teacher-only and course-scoped. This integration therefore logs
+into the web UI with a personal credential and parses the same HTML pages a
+browser sees. It is strictly read-only (GET only, plus the login POST) and
+rate-spaced by `OWL_MIN_INTERVAL`.
+
+`POST /api/v1/mff/owl` syncs courses, topics, deadlines, points and comment
+threads into the dedicated `owl_*` tables in `grades.db`; `GET
+/api/v1/mff/owl` returns the stored snapshot plus whether a credential is
+configured. OWL data is deliberately **separate from the Study totals** —
+nothing here changes credits, grades or scholarship calculations.
+
+### Getting a credential
+
+Either one works; the access key wins when both are set.
+
+1. **Session cookie (works for every CAS account).** Log in at
+   <https://owl.mff.cuni.cz> through CAS, open DevTools → Application →
+   Cookies → `https://owl.mff.cuni.cz`, and copy the `session` cookie value
+   into `OWL_SESSION_COOKIE`. Cookies expire; refresh the value when a sync
+   reports 401.
+2. **Personal access key (admin-issued).** OWL only lets administrators create
+   or reveal these keys (`owl-create-user --token`); there is no self-service
+   UI. Ask an OWL administrator (or `keeper@owl.mff.cuni.cz`) for your personal
+   key and put it in `OWL_ACCESS_KEY`.
+
+Credentials are read from the environment only — never from a request body,
+never returned by the API. After editing `.env`, restart the API and trigger a
+sync from the MFF page.
 
 ## Development
 

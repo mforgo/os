@@ -89,7 +89,23 @@ def test_apkg_import_review_and_session_chain(tmp_path: Path):
     assert after == before + 1
     assert row["duration_ms"] == 4200
 
+    # The reviewed card's note just reached a three-correct streak, so the
+    # scheduler suspends that whole note (two fixture cards share it); only
+    # the sibling note's card is still offered.
+    assert "streak-correct-3" in review.get_json()["tags"].split()
+    with app.app_context():
+        db = get_db("cards")
+        reviewed_note = db.execute(
+            "SELECT note_id FROM cards WHERE id = ?", (card_id,)
+        ).fetchone()["note_id"]
+        expected_ids = [
+            row["id"]
+            for row in db.execute(
+                "SELECT id FROM cards WHERE note_id != ? ORDER BY id", (reviewed_note,)
+            )
+        ]
+
     session = client.post("/api/v1/scheduler/session", json={"max_cards": 5})
     assert session.status_code == 201
     queue = session.get_json()["queue"]
-    assert len(queue) == 3
+    assert [card["id"] for card in queue] == expected_ids

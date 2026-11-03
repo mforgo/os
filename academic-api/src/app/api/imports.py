@@ -560,6 +560,7 @@ def _upsert_recodex_submission(
     points_awarded: float | None,
     points_total: float | None,
     result_max_points: float | None,
+    bonus_points: float | None,
     tests_total: int | None,
     tests_passed: int | None,
     verdict: str | None,
@@ -584,6 +585,7 @@ def _upsert_recodex_submission(
             "submitted_at = COALESCE(?, submitted_at), solution_id = COALESCE(?, solution_id), "
             "points_awarded = COALESCE(?, points_awarded), points_total = COALESCE(?, points_total), "
             "result_max_points = COALESCE(?, result_max_points), "
+            "bonus_points = COALESCE(?, bonus_points), "
             "tests_total = COALESCE(?, tests_total), tests_passed = COALESCE(?, tests_passed), "
             "verdict = COALESCE(?, verdict), raw = ?, checksum = ?, source = 'recodex', "
             "imported_at = " + _SQL_NOW + " WHERE id = ?",
@@ -594,6 +596,7 @@ def _upsert_recodex_submission(
                 points_awarded,
                 points_total,
                 result_max_points,
+                bonus_points,
                 tests_total,
                 tests_passed,
                 verdict,
@@ -605,9 +608,9 @@ def _upsert_recodex_submission(
         return False
     db.execute(
         "INSERT INTO submissions_recodex (assignment_id, recodex_id, submitted_at, "
-        "solution_id, points_awarded, points_total, result_max_points, tests_total, "
-        "tests_passed, verdict, raw, source, checksum) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'recodex', ?)",
+        "solution_id, points_awarded, points_total, result_max_points, bonus_points, "
+        "tests_total, tests_passed, verdict, raw, source, checksum) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'recodex', ?)",
         (
             assignment_id,
             recodex_id,
@@ -616,6 +619,7 @@ def _upsert_recodex_submission(
             points_awarded,
             points_total,
             result_max_points,
+            bonus_points,
             tests_total,
             tests_passed,
             verdict,
@@ -678,12 +682,23 @@ def _sync_recodex(
                     counts["assignments"] += 1
                     max_points = assignment.effective_max_points
                     solutions = client.list_user_solutions(assignment.id, user_id)
-                    actual_points = [
-                        solution.actual_points
+                    best_solution = max(
+                        (
+                            solution
+                            for solution in solutions
+                            if solution.actual_points is not None
+                        ),
+                        key=lambda solution: solution.actual_points,
+                        default=None,
+                    )
+                    best_points = (
+                        best_solution.actual_points if best_solution else None
+                    )
+                    bonus_by_solution = {
+                        solution.id: solution.bonus_points
                         for solution in solutions
-                        if solution.actual_points is not None
-                    ]
-                    best_points = max(actual_points, default=None)
+                        if solution.id is not None
+                    }
                     single_solution_id = (
                         solutions[0].id if len(solutions) == 1 else None
                     )
@@ -697,8 +712,30 @@ def _sync_recodex(
                         awarded = result.evaluation_points
                         if awarded is None:
                             awarded = result.points
+                        solution_id = (
+                            result.assignment_solution_id
+                            or submission.assignment_solution_id
+                            or single_solution_id
+                        )
+                        # Bonus points live on the solution, not on the
+                        # individual submission evaluation; combine them so a
+                        # teacher's 10+1 totals 11. When the evaluation is
+                        # missing we fall back to the best solution's points,
+                        # so take that solution's bonus too instead of mixing
+                        # points and bonus from two different solutions.
                         if awarded is None:
                             awarded = best_points
+                            bonus_points = (
+                                best_solution.bonus_points
+                                if best_solution is not None
+                                else None
+                            )
+                        else:
+                            bonus_points = (
+                                bonus_by_solution.get(solution_id)
+                                if solution_id is not None
+                                else None
+                            )
                         tests_total, tests_passed = result.test_counts
                         if tests_total is None and result.tests_total is not None:
                             tests_total = result.tests_total
@@ -715,13 +752,11 @@ def _sync_recodex(
                             db,
                             submission,
                             assignment_id,
-                            solution_id=(
-                                result.assignment_solution_id
-                                or submission.assignment_solution_id
-                            ),
+                            solution_id=solution_id,
                             points_awarded=awarded,
                             points_total=max_points,
                             result_max_points=result_max_points,
+                            bonus_points=bonus_points,
                             tests_total=tests_total,
                             tests_passed=tests_passed,
                             verdict=result.verdict,
@@ -792,6 +827,94 @@ def sync_recodex():
         raise UnavailableError(f"ReCodEx unreachable: {e}")
 
     job_id = _record_job("recodex", counts)
+    return {"status": "ok", "job_id": job_id, "synced": counts}, 200
+
+
+# ---------------------------------------------------------------------------
+# OWL sync (read-only web client, design/03 §3.3.1 analogue)
+# ---------------------------------------------------------------------------
+
+
+def _record_owl_failure(db: sqlite3.Connection, started_at: str, error: Exception) -> None:
+    """Best-effort failed-run record; never masks the original error."""
+    try:
+        from app import owl as owl_store
+
+        owl_store.record_failed_run(db, started_at, str(error))
+    except Exception:
+        pass
+
+
+@imports_bp.route("/mff/owl", methods=["POST"])
+def sync_owl():
+    """Read-only Postal Owl sync into the dedicated ``owl_*`` tables.
+
+    OWL has no student API, so this logs into the web UI with
+    ``OWL_ACCESS_KEY`` or ``OWL_SESSION_COOKIE`` (environment only — never a
+    request body) and parses the course/topic pages. Upstream failures are
+    real 401/502/503 errors, never a fake success.
+    """
+    if get_db is None:
+        raise ApiError("Database unavailable", code="unavailable", status_code=503)
+
+    try:
+        from mffkit.owl import (
+            OwlApiError,
+            OwlAuthError,
+            OwlClient,
+            OwlConfig,
+            OwlConfigError,
+        )
+    except Exception as e:
+        raise UnavailableError(f"mffkit.owl unavailable: {e}")
+
+    try:
+        config = OwlConfig.from_env()
+    except OwlConfigError as e:
+        raise UnavailableError(f"OWL configuration invalid: {e}")
+
+    if not config.has_credentials:
+        raise ApiError(
+            "OWL credentials not configured (set OWL_ACCESS_KEY or OWL_SESSION_COOKIE)",
+            code="unauthorized",
+            status_code=401,
+        )
+
+    from app import owl as owl_store
+
+    db = get_db("grades")
+    started_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        with OwlClient(config) as client:
+            snapshot = client.fetch_snapshot()
+        counts = owl_store.upsert_snapshot(db, snapshot, started_at=started_at)
+    except OwlAuthError as e:
+        _record_owl_failure(db, started_at, e)
+        raise ApiError(
+            f"OWL rejected the configured credentials: {e}",
+            code="unauthorized",
+            status_code=401,
+        )
+    except OwlConfigError as e:
+        raise UnavailableError(f"OWL configuration invalid: {e}")
+    except OwlApiError as e:
+        _record_owl_failure(db, started_at, e)
+        raise ApiError(
+            f"OWL returned an error: {e}",
+            code="upstream_error",
+            status_code=502,
+        )
+    except httpx.HTTPError as e:
+        _record_owl_failure(db, started_at, e)
+        raise UnavailableError(f"OWL unreachable: {e}")
+    except sqlite3.Error as e:
+        raise ApiError(
+            f"Failed to store the OWL snapshot: {e}",
+            code="internal_error",
+            status_code=500,
+        )
+
+    job_id = _record_job("owl", counts)
     return {"status": "ok", "job_id": job_id, "synced": counts}, 200
 
 

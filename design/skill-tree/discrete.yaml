@@ -1,0 +1,154 @@
+# Tier 1 — Discrete mathematics (NMIN105, Fiala).
+# Mirrors the published cvičení weeks 1–4 and DÚ sets 1–4 of ZS 26/27.
+# Graph nodes (dm-g100/dm-g200, reserved in design/09 §6) are deferred until
+# Fiala publishes the graph-theory cvičení; adding them later needs no code
+# change, only a new node block with the reserved ids.
+version: 1
+branch: discrete
+title: "Tier 1 — Diskrétní matematika (NMIN105)"
+description: >
+  Logic and sets → divisibility/congruences → invariants and induction →
+  counting/binomials/inclusion–exclusion → arrangements/multinomials →
+  intro probability → zápočet checkpoint. Item ids follow Fiala's weekly
+  zadaní (`NN:item`) and homework sets (`duN:item`).
+
+nodes:
+  dm-l000:
+    name: "Výroková logika, množiny a základní důkazové triky"
+    tags: [diskretni, logika, mnoziny]
+    kind: concept
+    prereq: [t000-logic, t000-proof-techniques]
+    sources:
+      - { ref: fiala-dm1, lecture: 1, items: ["1", "2", "3", "13"] }
+    problems:
+      - { id: "fiala-dm1@01:1", stars: 0 }
+      - { id: "fiala-dm1@01:2", stars: 0 }
+      - { id: "fiala-dm1@01:3", stars: 0 }
+      - { id: "fiala-dm1@01:13", stars: 1 }
+    gate: { min-solved: 3, min-stars: 1 }
+    unlock: [dm-n000, dm-i000, dm-c005]
+    evidence: []
+
+  dm-n000:
+    name: "Dělitelnost, kongruence a diofantické úlohy"
+    tags: [diskretni, delitelnost, kongruence]
+    kind: skill
+    prereq: [dm-l000, t000-induction]
+    sources:
+      - { ref: fiala-dm1, lecture: 1, items: ["4", "6", "11", "14"] }
+      - { ref: fiala-dm1, lecture: 2, items: ["1", "2", "3"] }
+      - { ref: fiala-dm1, set: "du1", items: ["1"] }
+    problems:
+      - { id: "fiala-dm1@01:4", stars: 0 }
+      - { id: "fiala-dm1@01:6", stars: 0 }
+      - { id: "fiala-dm1@01:11", stars: 1 }
+      - { id: "fiala-dm1@01:14", stars: 1 }
+      - { id: "fiala-dm1@02:1", stars: 0 }
+      - { id: "fiala-dm1@02:2", stars: 0 }
+      - { id: "fiala-dm1@02:3", stars: 0 }
+      - { id: "fiala-dm1@du1:1", stars: 2 }
+    gate: { min-solved: 4, min-stars: 2 }
+    unlock: [dm-e000, dm-x000]
+    evidence: []
+
+  dm-i000:
+    name: "Invarianty, indukce a rekurentní úlohy"
+    tags: [diskretni, indukce, invarianty]
+    kind: skill
+    prereq: [dm-l000, t000-induction]
+    sources:
+      - { ref: fiala-dm1, lecture: 1, items: ["5", "7", "8", "12"] }
+      - { ref: fiala-dm1, lecture: 2, items: ["4", "6", "7"] }
+      - { ref: fiala-dm1, lecture: 3, items: ["1"] }
+    problems:
+      - { id: "fiala-dm1@01:5", stars: 0 }
+      - { id: "fiala-dm1@01:7", stars: 0 }
+      - { id: "fiala-dm1@01:8", stars: 0 }
+      - { id: "fiala-dm1@01:12", stars: 1 }
+      - { id: "fiala-dm1@02:4", stars: 0 }
+      - { id: "fiala-dm1@02:6", stars: 0 }
+      - { id: "fiala-dm1@02:7", stars: 1 }
+      - { id: "fiala-dm1@03:1", stars: 0 }
+    gate: { min-solved: 4, min-stars: 2 }
+    unlock: [dm-c005, dm-x000]
+    evidence: []
+
+  dm-c005:
+    name: "Počítání, binomická čísla a inkluze–exkluze"
+    tags: [diskretni, kombinatorika, binomicka]
+    kind: skill
+    prereq: [dm-l000, dm-i000]
+    sources:
+      - { ref: fiala-dm1, lecture: 2, items: ["5", "8", "9", "10", "11", "12"] }
+      - { ref: fiala-dm1, lecture: 3, items: ["2", "3", "4", "5", "6"] }
+      - { ref: fiala-dm1, set: "du2", items: ["1", "2"] }
+      - { ref: fiala-dm1, set: "du3", items: ["1"] }
+    problems:
+      - { id: "fiala-dm1@02:5", stars: 0 }
+      - { id: "fiala-dm1@02:8", stars: 0 }
+      - { id: "fiala-dm1@02:9", stars: 0 }
+      - { id: "fiala-dm1@02:10", stars: 1 }
+      - { id: "fiala-dm1@02:11", stars: 0 }
+      - { id: "fiala-dm1@02:12", stars: 0 }
+      - { id: "fiala-dm1@03:2", stars: 0 }
+      - { id: "fiala-dm1@03:3", stars: 0 }
+      - { id: "fiala-dm1@03:4", stars: 1 }
+      - { id: "fiala-dm1@03:5", stars: 0 }
+      - { id: "fiala-dm1@03:6", stars: 1 }
+      - { id: "fiala-dm1@du2:1", stars: 2 }
+      - { id: "fiala-dm1@du2:2", stars: 2 }
+      - { id: "fiala-dm1@du3:1", stars: 2 }
+    gate: { min-solved: 5, min-stars: 2 }
+    unlock: [dm-p000, dm-e000, dm-x000, comp-C]
+    evidence: []
+
+  dm-p000:
+    name: "Uspořádání, permutace a multimomické koeficienty"
+    tags: [diskretni, kombinatorika, permutace]
+    kind: skill
+    prereq: [dm-c005]
+    sources:
+      - { ref: fiala-dm1, lecture: 3, items: ["7"] }
+      - { ref: fiala-dm1, lecture: 4, items: ["1", "2", "3"] }
+      - { ref: fiala-dm1, set: "du4", items: ["1"] }
+    problems:
+      - { id: "fiala-dm1@03:7", stars: 0 }
+      - { id: "fiala-dm1@04:2", stars: 0 }
+      - { id: "fiala-dm1@04:3", stars: 1 }
+      - { id: "fiala-dm1@04:1", stars: 1 }
+      - { id: "fiala-dm1@du4:1", stars: 2 }
+    gate: { min-solved: 3, min-stars: 2 }
+    unlock: [dm-x000]
+    evidence: []
+
+  dm-e000:
+    name: "Úvod do pravděpodobnosti"
+    tags: [diskretni, pravdepodobnost]
+    kind: skill
+    prereq: [dm-c005, dm-n000]
+    sources:
+      - { ref: fiala-dm1, lecture: 4, items: ["5", "6"] }
+      - { ref: fiala-dm1, set: "du3", items: ["2"] }
+      - { ref: fiala-dm1, set: "du4", items: ["2"] }
+    problems:
+      - { id: "fiala-dm1@04:5", stars: 0 }
+      - { id: "fiala-dm1@04:6", stars: 1 }
+      - { id: "fiala-dm1@du3:2", stars: 2 }
+      - { id: "fiala-dm1@du4:2", stars: 2 }
+    gate: { min-solved: 2, min-stars: 2 }
+    unlock: [dm-x000]
+    evidence: []
+
+  dm-x000:
+    name: "Zápočet NMIN105"
+    tags: [diskretni, checkpoint, zapocet]
+    kind: checkpoint
+    prereq: [dm-n000, dm-i000, dm-c005, dm-p000, dm-e000]
+    sources:
+      - { ref: fiala-dm1, set: "vysledky", note: "points sheet: 10 písemek × 10 b + 2 opravné, DÚ, aktivita" }
+      - { ref: fiala-dm1, set: "du1-4", note: "four homework sets, two problems each" }
+    problems: []
+    gate:
+      checkpoint: "Zápočet NMIN105: průběžné písemky (plán 10×10 b + 2 opravné), 4 DÚ sady a aktivita; cíl ≈ 2/3 plánu. Aktuální body viz vysledky.pdf (mforgo). Zapiš výsledek mezi checkpoints."
+    unlock: []
+    evidence: []

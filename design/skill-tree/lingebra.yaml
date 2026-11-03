@@ -1,0 +1,385 @@
+# Tier 1 — Linear algebra branch (LA 1, Stovíček NMAG111/113).
+# Node order follows the weekly exercise sheets w01–w13 plus the two midterms
+# and the exam/zápočet gate. Problem ids are `stovicek@<set>:<item>`, where
+# sheets use the item numbers printed in the PDF (e.g. stovicek@w03:3.9) and
+# homeworks use their (N.M) labels (e.g. stovicek@du2:2.1).
+version: 1
+branch: lingebra
+title: "Tier 1 — Lineární algebra 1"
+description: >
+  Analytical geometry → maps → linear systems → fields/matrices → matrices of maps →
+  regular matrices/inverses → vector spaces → independence → basis → coordinates and
+  transition matrices → linear maps → kernel/image → permutations/determinants, with
+  both midterms and the exam paper as checkpoints. Harder items ("Obtížnější"/
+  "Rozšiřující příklady") are 1★, homework problems 2★.
+
+nodes:
+  la-g000:
+    name: "Analytická geometrie: přímky, roviny a soustavy"
+    tags: [lingebra, geometrie]
+    kind: skill
+    prereq: [t000-school-algebra]
+    sources:
+      - { ref: stovicek, set: "w01", items: ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11", "1.12"] }
+    problems:
+      - { id: "stovicek@w01:1.1", stars: 0 }
+      - { id: "stovicek@w01:1.2", stars: 0 }
+      - { id: "stovicek@w01:1.3", stars: 0 }
+      - { id: "stovicek@w01:1.4", stars: 0 }
+      - { id: "stovicek@w01:1.5", stars: 0 }
+      - { id: "stovicek@w01:1.6", stars: 0 }
+      - { id: "stovicek@w01:1.7", stars: 0 }
+      - { id: "stovicek@w01:1.8", stars: 0 }
+      - { id: "stovicek@w01:1.9", stars: 1 }
+      - { id: "stovicek@w01:1.10", stars: 1 }
+      - { id: "stovicek@w01:1.11", stars: 1 }
+      - { id: "stovicek@w01:1.12", stars: 1 }
+    gate: { min-solved: 5, min-stars: 1 }
+    unlock: [la-z000, comp-A]
+    evidence: []
+
+  la-z000:
+    name: "Zobrazení: vlastnosti a skládání"
+    tags: [lingebra, zobrazeni]
+    kind: skill
+    prereq: [la-g000]
+    sources:
+      - { ref: stovicek, set: "w02", items: ["2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "2.8", "2.9", "2.10", "2.11", "2.12", "2.13", "2.14", "2.15", "2.16"] }
+      - { ref: stovicek, set: "du1", items: ["1.1", "1.2"] }
+    problems:
+      - { id: "stovicek@w02:2.1", stars: 0 }
+      - { id: "stovicek@w02:2.2", stars: 0 }
+      - { id: "stovicek@w02:2.3", stars: 0 }
+      - { id: "stovicek@w02:2.4", stars: 0 }
+      - { id: "stovicek@w02:2.5", stars: 0 }
+      - { id: "stovicek@w02:2.6", stars: 0 }
+      - { id: "stovicek@w02:2.7", stars: 1 }
+      - { id: "stovicek@w02:2.8", stars: 1 }
+      - { id: "stovicek@w02:2.9", stars: 1 }
+      - { id: "stovicek@w02:2.10", stars: 1 }
+      - { id: "stovicek@w02:2.11", stars: 1 }
+      - { id: "stovicek@w02:2.12", stars: 1 }
+      - { id: "stovicek@w02:2.13", stars: 1 }
+      - { id: "stovicek@w02:2.14", stars: 1 }
+      - { id: "stovicek@w02:2.15", stars: 1 }
+      - { id: "stovicek@w02:2.16", stars: 1 }
+      - { id: "stovicek@du1:1.1", stars: 2 }
+      - { id: "stovicek@du1:1.2", stars: 2 }
+    gate: { min-solved: 5, min-stars: 2 }
+    unlock: [la-s005, comp-A]
+    evidence: []
+
+  la-s005:
+    name: "Soustavy lineárních rovnic a Gaussova eliminace"
+    tags: [lingebra, soustavy]
+    kind: skill
+    prereq: [la-z000]
+    sources:
+      - { ref: stovicek, set: "w03", items: ["3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8", "3.9", "3.10", "3.11"] }
+      - { ref: stovicek, set: "du2", items: ["1.1", "1.2"] }
+    problems:
+      - { id: "stovicek@w03:3.1", stars: 0 }
+      - { id: "stovicek@w03:3.2", stars: 0 }
+      - { id: "stovicek@w03:3.3", stars: 0 }
+      - { id: "stovicek@w03:3.4", stars: 0 }
+      - { id: "stovicek@w03:3.5", stars: 0 }
+      - { id: "stovicek@w03:3.6", stars: 0 }
+      - { id: "stovicek@w03:3.7", stars: 0 }
+      - { id: "stovicek@w03:3.8", stars: 1 }
+      - { id: "stovicek@w03:3.9", stars: 1 }
+      - { id: "stovicek@w03:3.10", stars: 1 }
+      - { id: "stovicek@w03:3.11", stars: 1 }
+      - { id: "stovicek@du2:1.1", stars: 2 }
+      - { id: "stovicek@du2:1.2", stars: 2 }
+    gate: { min-solved: 4, min-stars: 2 }
+    unlock: [la-f000, la-x001]
+    evidence: []
+
+  la-f000:
+    name: "Tělesa a matice"
+    tags: [lingebra, telesa, matice]
+    kind: skill
+    prereq: [la-s005]
+    sources:
+      - { ref: stovicek, set: "w04", items: ["4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "4.7", "4.8"] }
+      - { ref: stovicek, set: "du3", items: ["1.1", "1.2"] }
+    problems:
+      - { id: "stovicek@w04:4.1", stars: 0 }
+      - { id: "stovicek@w04:4.2", stars: 0 }
+      - { id: "stovicek@w04:4.3", stars: 0 }
+      - { id: "stovicek@w04:4.4", stars: 0 }
+      - { id: "stovicek@w04:4.5", stars: 0 }
+      - { id: "stovicek@w04:4.6", stars: 0 }
+      - { id: "stovicek@w04:4.7", stars: 1 }
+      - { id: "stovicek@w04:4.8", stars: 1 }
+      - { id: "stovicek@du3:1.1", stars: 2 }
+      - { id: "stovicek@du3:1.2", stars: 2 }
+    gate: { min-solved: 4, min-stars: 2 }
+    unlock: [la-m005, la-x001]
+    evidence: []
+
+  la-m005:
+    name: "Matice soustavy a zobrazení daná maticí"
+    tags: [lingebra, matice]
+    kind: skill
+    prereq: [la-f000]
+    sources:
+      - { ref: stovicek, set: "w05", items: ["5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "5.10", "5.11", "5.12"] }
+      - { ref: stovicek, set: "du4", items: ["1.1", "1.2"] }
+    problems:
+      - { id: "stovicek@w05:5.1", stars: 0 }
+      - { id: "stovicek@w05:5.2", stars: 0 }
+      - { id: "stovicek@w05:5.3", stars: 0 }
+      - { id: "stovicek@w05:5.4", stars: 0 }
+      - { id: "stovicek@w05:5.5", stars: 0 }
+      - { id: "stovicek@w05:5.6", stars: 0 }
+      - { id: "stovicek@w05:5.7", stars: 0 }
+      - { id: "stovicek@w05:5.8", stars: 0 }
+      - { id: "stovicek@w05:5.9", stars: 1 }
+      - { id: "stovicek@w05:5.10", stars: 1 }
+      - { id: "stovicek@w05:5.11", stars: 1 }
+      - { id: "stovicek@w05:5.12", stars: 1 }
+      - { id: "stovicek@du4:1.1", stars: 2 }
+      - { id: "stovicek@du4:1.2", stars: 2 }
+    gate: { min-solved: 5, min-stars: 2 }
+    unlock: [la-r005, la-x001]
+    evidence: []
+
+  la-r005:
+    name: "Regulární matice a jednostranné inverze"
+    tags: [lingebra, matice, inverze]
+    kind: skill
+    prereq: [la-m005]
+    sources:
+      - { ref: stovicek, set: "w06", items: ["6.1", "6.2", "6.3", "6.4", "6.5", "6.6", "6.7", "6.8", "6.9", "6.10", "6.11", "6.12", "6.13", "6.14", "6.15"] }
+      - { ref: stovicek, set: "du5", items: ["1.1", "1.2"] }
+    problems:
+      - { id: "stovicek@w06:6.1", stars: 0 }
+      - { id: "stovicek@w06:6.2", stars: 0 }
+      - { id: "stovicek@w06:6.3", stars: 0 }
+      - { id: "stovicek@w06:6.4", stars: 0 }
+      - { id: "stovicek@w06:6.5", stars: 0 }
+      - { id: "stovicek@w06:6.6", stars: 0 }
+      - { id: "stovicek@w06:6.7", stars: 0 }
+      - { id: "stovicek@w06:6.8", stars: 0 }
+      - { id: "stovicek@w06:6.9", stars: 0 }
+      - { id: "stovicek@w06:6.10", stars: 1 }
+      - { id: "stovicek@w06:6.11", stars: 1 }
+      - { id: "stovicek@w06:6.12", stars: 1 }
+      - { id: "stovicek@w06:6.13", stars: 1 }
+      - { id: "stovicek@w06:6.14", stars: 1 }
+      - { id: "stovicek@w06:6.15", stars: 1 }
+      - { id: "stovicek@du5:1.1", stars: 2 }
+      - { id: "stovicek@du5:1.2", stars: 2 }
+    gate: { min-solved: 5, min-stars: 2 }
+    unlock: [la-v005, la-x001]
+    evidence: []
+
+  la-v005:
+    name: "Vektorové prostory, podprostory a lineární obal"
+    tags: [lingebra, vektorove-prostory]
+    kind: skill
+    prereq: [la-r005]
+    sources:
+      - { ref: stovicek, set: "w07", items: ["7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9", "7.10", "7.11", "7.12"] }
+    problems:
+      - { id: "stovicek@w07:7.1", stars: 0 }
+      - { id: "stovicek@w07:7.2", stars: 0 }
+      - { id: "stovicek@w07:7.3", stars: 0 }
+      - { id: "stovicek@w07:7.4", stars: 0 }
+      - { id: "stovicek@w07:7.5", stars: 0 }
+      - { id: "stovicek@w07:7.6", stars: 0 }
+      - { id: "stovicek@w07:7.7", stars: 0 }
+      - { id: "stovicek@w07:7.8", stars: 0 }
+      - { id: "stovicek@w07:7.9", stars: 1 }
+      - { id: "stovicek@w07:7.10", stars: 1 }
+      - { id: "stovicek@w07:7.11", stars: 1 }
+      - { id: "stovicek@w07:7.12", stars: 1 }
+    gate: { min-solved: 5, min-stars: 2 }
+    unlock: [la-v007, la-x002]
+    evidence: []
+
+  la-v007:
+    name: "Lineární (ne)závislost"
+    tags: [lingebra, nezavislost]
+    kind: skill
+    prereq: [la-v005]
+    sources:
+      - { ref: stovicek, set: "w08", items: ["8.1", "8.2", "8.3", "8.4", "8.5", "8.6", "8.7", "8.8", "8.9", "8.10", "8.11", "8.12", "8.13"] }
+    problems:
+      - { id: "stovicek@w08:8.1", stars: 0 }
+      - { id: "stovicek@w08:8.2", stars: 0 }
+      - { id: "stovicek@w08:8.3", stars: 0 }
+      - { id: "stovicek@w08:8.4", stars: 0 }
+      - { id: "stovicek@w08:8.5", stars: 0 }
+      - { id: "stovicek@w08:8.6", stars: 0 }
+      - { id: "stovicek@w08:8.7", stars: 0 }
+      - { id: "stovicek@w08:8.8", stars: 1 }
+      - { id: "stovicek@w08:8.9", stars: 1 }
+      - { id: "stovicek@w08:8.10", stars: 1 }
+      - { id: "stovicek@w08:8.11", stars: 1 }
+      - { id: "stovicek@w08:8.12", stars: 1 }
+      - { id: "stovicek@w08:8.13", stars: 1 }
+    gate: { min-solved: 4, min-stars: 2 }
+    unlock: [la-v010, la-x002]
+    evidence: []
+
+  la-v010:
+    name: "Báze a dimenze"
+    tags: [lingebra, baze]
+    kind: skill
+    prereq: [la-v007]
+    sources:
+      - { ref: stovicek, set: "w09", items: ["9.1", "9.2", "9.3", "9.4", "9.5", "9.6", "9.7", "9.8", "9.9", "9.10", "9.11", "9.12", "9.13", "9.14"] }
+    problems:
+      - { id: "stovicek@w09:9.1", stars: 0 }
+      - { id: "stovicek@w09:9.2", stars: 0 }
+      - { id: "stovicek@w09:9.3", stars: 0 }
+      - { id: "stovicek@w09:9.4", stars: 0 }
+      - { id: "stovicek@w09:9.5", stars: 0 }
+      - { id: "stovicek@w09:9.6", stars: 0 }
+      - { id: "stovicek@w09:9.7", stars: 0 }
+      - { id: "stovicek@w09:9.8", stars: 0 }
+      - { id: "stovicek@w09:9.9", stars: 0 }
+      - { id: "stovicek@w09:9.10", stars: 0 }
+      - { id: "stovicek@w09:9.11", stars: 1 }
+      - { id: "stovicek@w09:9.12", stars: 1 }
+      - { id: "stovicek@w09:9.13", stars: 1 }
+      - { id: "stovicek@w09:9.14", stars: 1 }
+    gate: { min-solved: 5, min-stars: 2 }
+    unlock: [la-v015, la-x002]
+    evidence: []
+
+  la-v015:
+    name: "Souřadnice vzhledem k bázi a matice přechodu"
+    tags: [lingebra, baze, matice-prechodu]
+    kind: skill
+    prereq: [la-v010]
+    sources:
+      - { ref: stovicek, set: "w10", items: ["10.1", "10.2", "10.3", "10.4", "10.5", "10.6", "10.7", "10.8", "10.9", "10.10", "10.11", "10.12", "10.13", "10.14"] }
+    problems:
+      - { id: "stovicek@w10:10.1", stars: 0 }
+      - { id: "stovicek@w10:10.2", stars: 0 }
+      - { id: "stovicek@w10:10.3", stars: 0 }
+      - { id: "stovicek@w10:10.4", stars: 0 }
+      - { id: "stovicek@w10:10.5", stars: 0 }
+      - { id: "stovicek@w10:10.6", stars: 0 }
+      - { id: "stovicek@w10:10.7", stars: 0 }
+      - { id: "stovicek@w10:10.8", stars: 0 }
+      - { id: "stovicek@w10:10.9", stars: 0 }
+      - { id: "stovicek@w10:10.10", stars: 0 }
+      - { id: "stovicek@w10:10.11", stars: 0 }
+      - { id: "stovicek@w10:10.12", stars: 0 }
+      - { id: "stovicek@w10:10.13", stars: 1 }
+      - { id: "stovicek@w10:10.14", stars: 1 }
+    gate: { min-solved: 5, min-stars: 2 }
+    unlock: [la-l000, la-x002]
+    evidence: []
+
+  la-l000:
+    name: "Lineární zobrazení a jejich matice"
+    tags: [lingebra, linearni-zobrazeni]
+    kind: skill
+    prereq: [la-v015]
+    sources:
+      - { ref: stovicek, set: "w11", items: ["11.1", "11.2", "11.3", "11.4", "11.5", "11.6", "11.7", "11.8", "11.9", "11.10"] }
+    problems:
+      - { id: "stovicek@w11:11.1", stars: 0 }
+      - { id: "stovicek@w11:11.2", stars: 0 }
+      - { id: "stovicek@w11:11.3", stars: 0 }
+      - { id: "stovicek@w11:11.4", stars: 0 }
+      - { id: "stovicek@w11:11.5", stars: 0 }
+      - { id: "stovicek@w11:11.6", stars: 0 }
+      - { id: "stovicek@w11:11.7", stars: 1 }
+      - { id: "stovicek@w11:11.8", stars: 1 }
+      - { id: "stovicek@w11:11.9", stars: 1 }
+      - { id: "stovicek@w11:11.10", stars: 1 }
+    gate: { min-solved: 4, min-stars: 2 }
+    unlock: [la-l005]
+    evidence: []
+
+  la-l005:
+    name: "Typy lineárních zobrazení, jádro a obraz"
+    tags: [lingebra, jadro, obraz]
+    kind: skill
+    prereq: [la-l000]
+    sources:
+      - { ref: stovicek, set: "w12", items: ["12.1", "12.2", "12.3", "12.4", "12.5", "12.6", "12.7", "12.8", "12.9", "12.10", "12.11"] }
+    problems:
+      - { id: "stovicek@w12:12.1", stars: 0 }
+      - { id: "stovicek@w12:12.2", stars: 0 }
+      - { id: "stovicek@w12:12.3", stars: 0 }
+      - { id: "stovicek@w12:12.4", stars: 0 }
+      - { id: "stovicek@w12:12.5", stars: 0 }
+      - { id: "stovicek@w12:12.6", stars: 0 }
+      - { id: "stovicek@w12:12.7", stars: 0 }
+      - { id: "stovicek@w12:12.8", stars: 0 }
+      - { id: "stovicek@w12:12.9", stars: 1 }
+      - { id: "stovicek@w12:12.10", stars: 1 }
+      - { id: "stovicek@w12:12.11", stars: 1 }
+    gate: { min-solved: 4, min-stars: 2 }
+    unlock: [la-d000]
+    evidence: []
+
+  la-d000:
+    name: "Permutace a determinanty"
+    tags: [lingebra, determinanty]
+    kind: skill
+    prereq: [la-l005]
+    sources:
+      - { ref: stovicek, set: "w13", items: ["13.1", "13.2", "13.3", "13.4", "13.5", "13.6", "13.7", "13.8", "13.9", "13.10"] }
+    problems:
+      - { id: "stovicek@w13:13.1", stars: 0 }
+      - { id: "stovicek@w13:13.2", stars: 0 }
+      - { id: "stovicek@w13:13.3", stars: 0 }
+      - { id: "stovicek@w13:13.4", stars: 0 }
+      - { id: "stovicek@w13:13.5", stars: 0 }
+      - { id: "stovicek@w13:13.6", stars: 0 }
+      - { id: "stovicek@w13:13.7", stars: 0 }
+      - { id: "stovicek@w13:13.8", stars: 0 }
+      - { id: "stovicek@w13:13.9", stars: 1 }
+      - { id: "stovicek@w13:13.10", stars: 1 }
+    gate: { min-solved: 4, min-stars: 2 }
+    unlock: [la-x003]
+    evidence: []
+
+  la-x001:
+    name: "1. midterm (kapitoly 2–4)"
+    tags: [lingebra, checkpoint, midterm]
+    kind: checkpoint
+    prereq: [la-s005, la-f000, la-m005, la-r005]
+    sources:
+      - { ref: stovicek, set: "midterm-1", url: "https://www.karlin.mff.cuni.cz/~stovicek/dl/20-21-zs/Midterm_vzor.pdf", chapters: "2-4" }
+      - { ref: stovicek, set: "midterm-2-2021", url: "https://www.karlin.mff.cuni.cz/~stovicek/dl/23-24-zs/Midterm_2_LA_2021_vzor.pdf", chapters: "2-5" }
+    problems: []
+    gate:
+      checkpoint: "Simulate the 1st midterm (Wed 18. 11., 90 min, chapters 2–4) from the archived samples; target ≥ 50 % (NMAG111: 35/70). Sections: Ano/Ne, definitions, quick compute, formulate theorems, standard computation, short proofs, non-routine problem. Record the score under checkpoints in progress.yaml."
+    unlock: [la-x003]
+    evidence: []
+
+  la-x002:
+    name: "2. midterm (kapitoly 2–5)"
+    tags: [lingebra, checkpoint, midterm]
+    kind: checkpoint
+    prereq: [la-v005, la-v007, la-v010, la-v015]
+    sources:
+      - { ref: stovicek, set: "midterm-2", note: "chapters 2-5, same 7-section format as midterm 1" }
+    problems: []
+    gate:
+      checkpoint: "Simulate the 2nd midterm (Wed 16. 12., 90 min, chapters 2–5) from an archived sample; target ≥ 50 % (NMAG111: 35/70). Record the score under checkpoints in progress.yaml."
+    unlock: [la-x003]
+    evidence: []
+
+  la-x003:
+    name: "Zápočtový test / zkoušková písemka"
+    tags: [lingebra, checkpoint, zkouska]
+    kind: checkpoint
+    prereq: [la-d000, la-x001, la-x002]
+    sources:
+      - { ref: stovicek, set: "zapocet", url: "https://www.karlin.mff.cuni.cz/~stovicek/dl/23-24-zs/zapocet_vzor.pdf", note: "8 items, 90 min, >= 60 %" }
+      - { ref: stovicek, set: "exam-blueprint", url: "https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111#exam", note: "NMAG111: 3 h, 100 pts, grade 3 at 55" }
+    problems: []
+    gate:
+      checkpoint: "Sit a full exam paper (NMAG111: 3 h, 100 pts, ≥ 55 for grade 3) or the zápočtový test (90 min, 8 items, ≥ 60 %). Blueprint: 4× Ano/Ne, 4× definitions, 5× quick compute, 4× formulate theorems, 3× computation with procedure, 4× short proofs, 3× hard problems. Record under checkpoints."
+    unlock: []
+    evidence: []

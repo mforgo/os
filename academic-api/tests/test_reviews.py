@@ -133,6 +133,96 @@ def test_duplicate_review_time_is_idempotent(review_app: Flask, review_client: F
     assert count["n"] == 1
 
 
+def test_three_correct_reviews_adds_correct_streak_tag(
+    review_app: Flask, review_client: FlaskClient
+) -> None:
+    _seed_deck_note_card(review_app)
+    base = 1_700_000_000_000
+    for i in range(3):
+        r = review_client.post(
+            "/api/v1/cards/1/review",
+            json={"rating": 3, "duration_ms": 100, "reviewed_at": base + i * 1000},
+        )
+        assert r.status_code == 201
+    note = _fetch_one(review_app, "SELECT tags FROM notes WHERE id = 1")
+    assert note is not None
+    assert "streak-correct-3" in note["tags"].split()
+    assert "streak-wrong-3" not in note["tags"].split()
+
+
+def test_three_wrong_reviews_adds_wrong_streak_tag(
+    review_app: Flask, review_client: FlaskClient
+) -> None:
+    _seed_deck_note_card(review_app)
+    base = 1_700_000_000_000
+    for i in range(3):
+        r = review_client.post(
+            "/api/v1/cards/1/review",
+            json={"rating": 1, "duration_ms": 100, "reviewed_at": base + i * 1000},
+        )
+        assert r.status_code == 201
+    note = _fetch_one(review_app, "SELECT tags FROM notes WHERE id = 1")
+    assert note is not None
+    assert "streak-wrong-3" in note["tags"].split()
+    assert "streak-correct-3" not in note["tags"].split()
+
+
+def test_streak_tag_switches_when_last_three_reviews_flip(
+    review_app: Flask, review_client: FlaskClient
+) -> None:
+    _seed_deck_note_card(review_app)
+    base = 1_700_000_000_000
+    for i in range(3):
+        r = review_client.post(
+            "/api/v1/cards/1/review",
+            json={"rating": 3, "duration_ms": 100, "reviewed_at": base + i * 1000},
+        )
+        assert r.status_code == 201
+    for i in range(3):
+        r = review_client.post(
+            "/api/v1/cards/1/review",
+            json={"rating": 1, "duration_ms": 100, "reviewed_at": base + 10_000 + i * 1000},
+        )
+        assert r.status_code == 201
+    note = _fetch_one(review_app, "SELECT tags FROM notes WHERE id = 1")
+    assert note is not None
+    tags = note["tags"].split()
+    assert "streak-wrong-3" in tags
+    assert "streak-correct-3" not in tags
+
+
+def test_one_wrong_review_clears_the_correct_streak_tag(
+    review_app: Flask, review_client: FlaskClient
+) -> None:
+    """A single wrong answer breaks a correct streak immediately.
+
+    The tag is a warning about the last three reviews; leaving it in place
+    until three more reviews arrive would claim a streak that no longer holds.
+    """
+    _seed_deck_note_card(review_app)
+    base = 1_700_000_000_000
+    for i in range(3):
+        r = review_client.post(
+            "/api/v1/cards/1/review",
+            json={"rating": 3, "duration_ms": 100, "reviewed_at": base + i * 1000},
+        )
+        assert r.status_code == 201
+    note = _fetch_one(review_app, "SELECT tags FROM notes WHERE id = 1")
+    assert note is not None
+    assert "streak-correct-3" in note["tags"].split()
+
+    r = review_client.post(
+        "/api/v1/cards/1/review",
+        json={"rating": 1, "duration_ms": 100, "reviewed_at": base + 4_000},
+    )
+    assert r.status_code == 201
+    note = _fetch_one(review_app, "SELECT tags FROM notes WHERE id = 1")
+    assert note is not None
+    tags = note["tags"].split()
+    assert "streak-correct-3" not in tags
+    assert "streak-wrong-3" not in tags
+
+
 def test_list_reviews_returns_rows_and_honors_filters(
     review_app: Flask, review_client: FlaskClient
 ) -> None:
