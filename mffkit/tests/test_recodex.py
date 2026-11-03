@@ -15,6 +15,7 @@ from pytest_httpx import HTTPXMock
 import mffkit.recodex.client as client_module
 from mffkit.recodex import (
     Assignment,
+    AssignmentSolution,
     CourseInstance,
     Group,
     ReCodexApiError,
@@ -34,12 +35,14 @@ BASE_URL = "https://recodex.fit.cuni.cz/api"
 
 def _config(
     access_token: str = "test-token",
+    base_url: str = BASE_URL,
     min_interval: float = 0.0,
     backoff_base: float = 0.0,
     max_retries: int = 3,
 ) -> ReCodexConfig:
     return ReCodexConfig(
         access_token=access_token,
+        base_url=base_url,
         min_interval=min_interval,
         backoff_base=backoff_base,
         max_retries=max_retries,
@@ -347,6 +350,33 @@ def test_list_assignments_parses_models_dedupes_and_ignores_extras(httpx_mock: H
     assert assignments[0].max_points == 10
     assert not hasattr(assignments[0], "unexpectedField")
     assert assignments[1].is_bonus is True
+
+
+def test_one_point_bonus_assignment_is_not_a_demo():
+    assignment = Assignment.model_validate(
+        {
+            "id": "as-bonus",
+            "name": "Bonus task",
+            "isBonus": True,
+            "maxPointsBeforeFirstDeadline": 1,
+        }
+    )
+    assert assignment.is_bonus is True
+    assert assignment.is_demo is False
+
+
+def test_assignment_solution_parses_bonus_points():
+    solution = AssignmentSolution.model_validate(
+        {
+            "id": "sol-1",
+            "actualPoints": 10,
+            "bonusPoints": 1,
+            "overriddenPoints": None,
+        }
+    )
+    assert solution.actual_points == 10
+    assert solution.bonus_points == 1
+    assert solution.total_points == 11
 
 
 def test_list_assignments_falls_back_to_root_group(httpx_mock: HTTPXMock):

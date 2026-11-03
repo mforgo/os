@@ -1,4 +1,10 @@
 .env
+# Local compose override pins this host's Tailscale IP; never commit it.
+compose.override.yaml
+
+# Downloaded source PDFs/HTML used by design/skill-tree builders.
+.cache/
+
 *.key
 *.pem
 rclone.conf

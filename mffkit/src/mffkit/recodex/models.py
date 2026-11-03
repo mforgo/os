@@ -272,10 +272,17 @@ class Assignment(ReCodexModel):
 
     @property
     def is_demo(self) -> bool:
-        """Demo/example task: title says so, or the cap is at most one point."""
+        """Demo/example task: title says so, or the cap is at most one point.
+
+        Genuine bonus assignments are often worth only one point, so the
+        low-cap heuristic must not swallow them; an explicit ``isBonus`` flag
+        wins over the cap check.
+        """
         title = (self.display_name or "").lower()
         if "ukázková" in title or "ukazkova" in title or "demo" in title:
             return True
+        if self.is_bonus:
+            return False
         max_points = self.effective_max_points
         return max_points is not None and max_points <= 1
 
@@ -292,8 +299,20 @@ class AssignmentSolution(ReCodexModel):
     author_id: str | None = Field(None, alias="authorId")
     assignment_id: str | None = Field(None, alias="assignmentId")
     actual_points: float | None = Field(None, alias="actualPoints")
+    #: Teacher-awarded bonus points are stored separately from ``actualPoints``
+    #: by ReCodEx. ``total_points`` combines them; the raw fields are kept so a
+    #: caller can still tell base points from bonus.
+    bonus_points: float | None = Field(None, alias="bonusPoints")
+    overridden_points: float | None = Field(None, alias="overriddenPoints")
     submitted_at: Timestamp = Field(None, alias="submittedAt")
     is_completed: bool | None = Field(None, alias="isCompleted")
+
+    @property
+    def total_points(self) -> float | None:
+        """Awarded points including teacher-assigned bonus points."""
+        if self.actual_points is None and self.bonus_points is None:
+            return None
+        return (self.actual_points or 0.0) + (self.bonus_points or 0.0)
 
 
 class Submission(ReCodexModel):

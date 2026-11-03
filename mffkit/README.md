@@ -23,6 +23,18 @@
   - Error mapping: 401/403 → `ReCodexAuthError`, 404 →
     `ReCodexNotFoundError`, 429 → `ReCodexRateLimitError`, other → `ReCodexApiError`.
   - No CAS/credential automation.
+- **`mffkit.owl`** — read-only Postal Owl (`owl.mff.cuni.cz`) web client.
+  - OWL exposes no student API (its `/api/v2` is teacher-only), so the client
+    logs into the web UI with `OWL_ACCESS_KEY` or an `OWL_SESSION_COOKIE`
+    copied from a CAS browser session, then parses the HTML pages.
+  - GET-only and rate-spaced (`OWL_MIN_INTERVAL`, optional `OWL_BASE_URL`,
+    `OWL_TIMEOUT`); 429 responses are retried with backoff.
+  - Parses the home page (courses by semester), the course index (topics,
+    deadlines, points/max, binary and auto-evaluated rows) and topic threads
+    (posts, authors, comments, awarded points). Dates are normalised to
+    `YYYY-MM-DDTHH:MM` local time, with the raw text preserved.
+  - Error mapping mirrors ReCodEx: `OwlAuthError`, `OwlNotFoundError`,
+    `OwlRateLimitError`, `OwlApiError`, plus `OwlConfigError`/`OwlParseError`.
 - **`mffkit.sis`** — experimental automation gated off by default; manual
   import is the first-class path.
   - Feature flags (`SIS_ENABLED`, `SIS_AUTOMATION`,
@@ -72,18 +84,25 @@ assert SisConfig.from_env().automation_allowed is False  # default-off
 ```
 
 ```python
+from mffkit.owl import OwlClient, OwlConfig
+
+with OwlClient(OwlConfig.from_env()) as client:
+    snapshot = client.fetch_snapshot()  # courses → topics → posts
+```
+
+```python
 from mffkit.calc import calculate, ScholarshipRequest  # see tests for schema
 ```
 
 ## Development
 
-- Test: `python -m pytest -q` (from this directory). Currently **57 tests**
-  green (24 calc + 10 sis + 23 recodex).
+- Test: `python -m pytest -q` (from this directory). Currently **107 tests**
+  green (24 calc + 10 sis + 12 course sources + 25 recodex + 36 owl).
 - Dev extra: `pip install -e ".[dev]"` (pytest, pytest-httpx).
 - XLSX import extra: `pip install -e ".[xlsx]"` (openpyxl).
 - No real network calls in tests — ReCodEx HTTP is mocked with
-  `pytest-httpx`; SIS parsers run on in-memory fixtures.
-
+  `pytest-httpx`; SIS parsers run on in-memory fixtures and OWL parser/client
+  tests use captured HTML fixtures with `httpx.MockTransport`.
 
 ## Ethics & Terms of Service (SIS)
 
@@ -92,4 +111,3 @@ from mffkit.calc import calculate, ScholarshipRequest  # see tests for schema
 - Manual import (CSV/JSON/XLSX) is the supported and recommended path.
 - If you enable automation, verify compliance with your institution's Terms of Service and applicable policies.
 - Use read-only/sanctioned APIs where available (e.g., ReCodEx).
-git -C /home/mf/mffuk/os add mffkit/README.md && git commit -m "mffkit: expand README with quickstart" 2>&1 | tail -2

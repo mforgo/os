@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head><title>Login – The Postal Owl</title></head>
+<body class=narrow>
+<header class="flavor-pub">
+	<h1>The Postal Owl</h1>
+	<nav id=headmenu>
+		<span id=headuser>
+			Nobody logged in.
+		</span>
+	</nav>
+</header>
+	<h2>Login</h2>
+
+	<form method="POST" action="/acct/login/cas">
+		<input id="csrf_token" name="csrf_token" type="hidden" value="cas-csrf-token">
+		<input id="next" name="next" type="hidden" value="/">
+		<p><input type=submit value='Login by CAS'>
+	</form>
+
+	<form method="POST" action="/acct/login/?next=/">
+		<input id="csrf_token" name="csrf_token" type="hidden" value="key-csrf-token">
+		<input id="next" name="next" type="hidden" value="/">
+		Login by access key: <input id="key" name="key" required size="64" type="password" value="">
+		<input type=submit value='Go!'>
+	</form>
+</body>
+</html>
