@@ -33,7 +33,7 @@ os/
 
 ## Status
 
-Status: all roadmap phases complete. Original academic phases 0–6 and Life OS Phases A–H (foundation + Plan/Today, Time + Obsidian Journal, Money, Body, Mind, Life, Integrations, Hardening) implemented per [design/10-life-os.md](design/10-life-os.md); Phase 7 (OSS release readiness) audited against its exit criteria per [design/08-roadmap.md](design/08-roadmap.md). No git remote is configured — publishing the OSS candidates is a deliberate operator decision.
+Status: all roadmap phases complete. Original academic phases 0–6 and Life OS Phases A–H (foundation + Plan/Today, Time + Obsidian Journal, Money, Body, Mind, Life, Integrations, Hardening) implemented per [design/10-life-os.md](design/10-life-os.md); Phase 7 (OSS release readiness) audited against its exit criteria per [design/08-roadmap.md](design/08-roadmap.md). The `origin` remote (GitHub) is configured but nothing has been pushed — publishing the OSS candidates is a deliberate operator decision.
 
 ## Design before building
 

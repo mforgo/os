@@ -121,5 +121,5 @@ Phase0 ─ Phase1 ─┬─ Phase2 ─┬─ Phase4 ─ Phase5 ─ Phase6 ─ Ph
   and SIS ethics/ToS notes (`mffkit/README.md` §“Ethics & Terms of Service”)
   are in place. The one gap — no usage example in the top-level `fsrsx/README.md`
   — closed with a Python schedule→review quick start whose calls are verified
-  against the PyO3 signatures. "Public repo" remains a release decision: no
-  remote has been configured or pushed.
+  against the PyO3 signatures. "Public repo" remains a
+  release decision: the `origin` remote exists but nothing has been pushed.
