@@ -5,6 +5,7 @@ import type {
   Attachment,
   AttachmentList,
   AuthStatus,
+  BirthdayAlert,
   BodyFood,
   BodyMeasurement,
   BodyMeasurementBulkResult,
@@ -26,16 +27,26 @@ import type {
   Commitment,
   CommitmentLog,
   CommitmentPage,
+  Contact,
+  ContactInput,
   Deck,
   DeckPage,
+  Document,
+  DocumentInput,
+  DueMaintenanceRule,
   ExportCreated,
   ExportEntry,
   ExportList,
+  ExpiringDocument,
   FreeSlot,
   Goal,
   HabitAdherenceReport,
   Health,
   ImportJob,
+  Interaction,
+  InteractionInput,
+  InventoryItem,
+  InventoryItemInput,
   JobDetail,
   JobList,
   JobRunResult,
@@ -46,6 +57,8 @@ import type {
   LearningStatus,
   LearningTrack,
   LearningTrackInput,
+  MaintenanceRule,
+  MaintenanceRuleInput,
   ModuleToggle,
   MoneyAccount,
   MoneyAccountInput,
@@ -1224,6 +1237,96 @@ export class ApiClient {
 
   deleteLearning(id: number): Promise<void> {
     return this.delete(`/mind/learning/${id}`);
+  }
+
+  // -- Life OS: Life ---------------------------------------------------------
+
+  listContacts(query: { relation?: string; q?: string } = {}): Promise<{ contacts: Contact[] }> {
+    return this.get<{ contacts: Contact[] }>('/life/contacts', query);
+  }
+
+  createContact(input: ContactInput): Promise<Contact> {
+    return this.post<Contact>('/life/contacts', input);
+  }
+
+  updateContact(id: number, input: Partial<ContactInput>): Promise<Contact> {
+    return this.patch<Contact>(`/life/contacts/${id}`, input);
+  }
+
+  deleteContact(id: number): Promise<void> {
+    return this.delete(`/life/contacts/${id}`);
+  }
+
+  /** Creating an interaction also advances the contact's last_contact_on server-side. */
+  listContactInteractions(contactId: number): Promise<{ interactions: Interaction[] }> {
+    return this.get<{ interactions: Interaction[] }>(`/life/contacts/${contactId}/interactions`);
+  }
+
+  createContactInteraction(contactId: number, input: InteractionInput): Promise<Interaction> {
+    return this.post<Interaction>(`/life/contacts/${contactId}/interactions`, input);
+  }
+
+  listBirthdays(days = 14): Promise<{ birthdays: BirthdayAlert[] }> {
+    return this.get<{ birthdays: BirthdayAlert[] }>('/life/birthdays', { days });
+  }
+
+  listDocuments(query: { kind?: string } = {}): Promise<{ documents: Document[] }> {
+    return this.get<{ documents: Document[] }>('/life/documents', query);
+  }
+
+  createDocument(input: DocumentInput): Promise<Document> {
+    return this.post<Document>('/life/documents', input);
+  }
+
+  updateDocument(id: number, input: Partial<DocumentInput>): Promise<Document> {
+    return this.patch<Document>(`/life/documents/${id}`, input);
+  }
+
+  deleteDocument(id: number): Promise<void> {
+    return this.delete(`/life/documents/${id}`);
+  }
+
+  listExpiringDocuments(days = 14): Promise<{ documents: ExpiringDocument[] }> {
+    return this.get<{ documents: ExpiringDocument[] }>('/life/documents/expiring', { days });
+  }
+
+  listInventory(query: { category?: string; q?: string } = {}): Promise<{ items: InventoryItem[] }> {
+    return this.get<{ items: InventoryItem[] }>('/life/inventory', query);
+  }
+
+  createInventoryItem(input: InventoryItemInput): Promise<InventoryItem> {
+    return this.post<InventoryItem>('/life/inventory', input);
+  }
+
+  updateInventoryItem(id: number, input: Partial<InventoryItemInput>): Promise<InventoryItem> {
+    return this.patch<InventoryItem>(`/life/inventory/${id}`, input);
+  }
+
+  deleteInventoryItem(id: number): Promise<void> {
+    return this.delete(`/life/inventory/${id}`);
+  }
+
+  listMaintenance(
+    query: { target_type?: string; status?: string } = {},
+  ): Promise<{ rules: MaintenanceRule[] }> {
+    return this.get<{ rules: MaintenanceRule[] }>('/life/maintenance', query);
+  }
+
+  createMaintenanceRule(input: MaintenanceRuleInput): Promise<MaintenanceRule> {
+    return this.post<MaintenanceRule>('/life/maintenance', input);
+  }
+
+  /** Marking done sends last_done_on=today; the server recomputes next_due_on. */
+  updateMaintenanceRule(id: number, input: Partial<MaintenanceRuleInput>): Promise<MaintenanceRule> {
+    return this.patch<MaintenanceRule>(`/life/maintenance/${id}`, input);
+  }
+
+  deleteMaintenanceRule(id: number): Promise<void> {
+    return this.delete(`/life/maintenance/${id}`);
+  }
+
+  listDueMaintenance(days = 14): Promise<{ rules: DueMaintenanceRule[] }> {
+    return this.get<{ rules: DueMaintenanceRule[] }>('/life/maintenance/due', { days });
   }
 
   // -- Life OS: System ------------------------------------------------------

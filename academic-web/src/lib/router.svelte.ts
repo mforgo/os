@@ -17,6 +17,10 @@ export type RouteName =
   | 'mind-reading'
   | 'mind-learning'
   | 'life'
+  | 'life-contacts'
+  | 'life-documents'
+  | 'life-inventory'
+  | 'life-maintenance'
   | 'dashboard'
   | 'review'
   | 'decks'
@@ -58,6 +62,10 @@ const ROUTES: Record<string, RouteName> = {
   '/mind/reading': 'mind-reading',
   '/mind/learning': 'mind-learning',
   '/life': 'life',
+  '/life/contacts': 'life-contacts',
+  '/life/documents': 'life-documents',
+  '/life/inventory': 'life-inventory',
+  '/life/maintenance': 'life-maintenance',
   '/dashboard': 'dashboard',
   '/review': 'review',
   '/decks': 'decks',
@@ -125,9 +133,8 @@ export interface NavGroup {
 /**
  * Life OS navigation (design/10 §10.17): Today · Plan · Time · Money · Body ·
  * Mind · Life · Study · System. Study and System keep the existing academic
- * views; Time and Money ship in Phases B/C, Body in Phase D and Mind in Phase E.
- * The remaining domains are entry points whose deeper views arrive in later
- * phases. Czech labels are used where they read naturally.
+ * views; Time and Money ship in Phases B/C, Body in Phase D, Mind in Phase E
+ * and Life in Phase F. Czech labels are used where they read naturally.
  */
 export const navGroups: NavGroup[] = [
   { label: 'Today', items: [{ path: '/today', label: 'Today · Dnes', route: 'today', icon: 'spark' }] },
@@ -158,7 +165,16 @@ export const navGroups: NavGroup[] = [
       { path: '/mind/learning', label: 'Učení · Learning', route: 'mind-learning', icon: 'graduation' },
     ],
   },
-  { label: 'Life', items: [{ path: '/life', label: 'Život', route: 'life', icon: 'layers' }] },
+  {
+    label: 'Life',
+    items: [
+      { path: '/life', label: 'Život · Life', route: 'life', icon: 'layers' },
+      { path: '/life/contacts', label: 'Kontakty · Contacts', route: 'life-contacts', icon: 'history' },
+      { path: '/life/documents', label: 'Doklady · Documents', route: 'life-documents', icon: 'file' },
+      { path: '/life/inventory', label: 'Majetek · Inventory', route: 'life-inventory', icon: 'archive' },
+      { path: '/life/maintenance', label: 'Údržba · Maintenance', route: 'life-maintenance', icon: 'clock' },
+    ],
+  },
   {
     label: 'Study',
     items: [

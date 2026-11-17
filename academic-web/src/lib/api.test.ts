@@ -568,3 +568,189 @@ describe('Life OS mind API', () => {
     expect(fetchMock.mock.calls[3][1]?.method).toBe('DELETE');
   });
 });
+
+describe('Life OS life API', () => {
+  function clientFor(fetchMock: ReturnType<typeof vi.fn>): ApiClient {
+    return new ApiClient({
+      baseUrl: '/api/v1',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+  }
+
+  it('filters contacts, logs interactions and reads the birthday window', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ contacts: [] }))
+      .mockResolvedValueOnce(json({ id: 4, name: 'Marta' }))
+      .mockResolvedValueOnce(json({ interactions: [] }))
+      .mockResolvedValueOnce(json({ id: 9, contact_id: 4, kind: 'call' }))
+      .mockResolvedValueOnce(json({ birthdays: [] }));
+    const client = clientFor(fetchMock);
+
+    expect(await client.listContacts({ relation: 'family', q: 'Marta' })).toEqual({ contacts: [] });
+    await client.createContact({ name: 'Marta', relation: 'family', contact_cadence_days: 30 });
+    expect(await client.listContactInteractions(4)).toEqual({ interactions: [] });
+    await client.createContactInteraction(4, {
+      occurred_on: '2026-11-17',
+      kind: 'call',
+      note: 'Called about the gift',
+    });
+    expect(await client.listBirthdays(14)).toEqual({ birthdays: [] });
+
+    const listUrl = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(listUrl.pathname).toBe('/api/v1/life/contacts');
+    expect(Object.fromEntries(listUrl.searchParams)).toEqual({ relation: 'family', q: 'Marta' });
+    expect(fetchMock.mock.calls[1][1]?.method).toBe('POST');
+    expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toEqual({
+      name: 'Marta',
+      relation: 'family',
+      contact_cadence_days: 30,
+    });
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/v1/life/contacts/4/interactions');
+    expect(fetchMock.mock.calls[3][0]).toBe('/api/v1/life/contacts/4/interactions');
+    expect(fetchMock.mock.calls[3][1]?.method).toBe('POST');
+    expect(JSON.parse(fetchMock.mock.calls[3][1]?.body as string)).toEqual({
+      occurred_on: '2026-11-17',
+      kind: 'call',
+      note: 'Called about the gift',
+    });
+    expect(fetchMock.mock.calls[4][0]).toBe('/api/v1/life/birthdays?days=14');
+  });
+
+  it('patches and deletes contacts', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ id: 4, last_contact_on: '2026-11-17' }))
+      .mockResolvedValueOnce(json({ ok: true }));
+    const client = clientFor(fetchMock);
+
+    await client.updateContact(4, { last_contact_on: '2026-11-17' });
+    await client.deleteContact(4);
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/life/contacts/4');
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('PATCH');
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
+      last_contact_on: '2026-11-17',
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/life/contacts/4');
+    expect(fetchMock.mock.calls[1][1]?.method).toBe('DELETE');
+  });
+
+  it('filters documents, reads expiring ones and creates, patches and deletes them', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ documents: [] }))
+      .mockResolvedValueOnce(json({ documents: [{ id: 3, days_away: 9 }] }))
+      .mockResolvedValueOnce(json({ id: 3, title: 'Passport' }))
+      .mockResolvedValueOnce(json({ id: 3, notes: 'Renewed' }))
+      .mockResolvedValueOnce(json({ ok: true }));
+    const client = clientFor(fetchMock);
+
+    expect(await client.listDocuments({ kind: 'passport' })).toEqual({ documents: [] });
+    expect((await client.listExpiringDocuments(14)).documents[0].days_away).toBe(9);
+    await client.createDocument({
+      kind: 'passport',
+      title: 'Passport',
+      expires_on: '2026-11-26',
+      file_path: 'Docs/passport.pdf',
+    });
+    await client.updateDocument(3, { notes: 'Renewed' });
+    await client.deleteDocument(3);
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/life/documents?kind=passport');
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/life/documents/expiring?days=14');
+    expect(fetchMock.mock.calls[2][1]?.method).toBe('POST');
+    expect(JSON.parse(fetchMock.mock.calls[2][1]?.body as string)).toEqual({
+      kind: 'passport',
+      title: 'Passport',
+      expires_on: '2026-11-26',
+      file_path: 'Docs/passport.pdf',
+    });
+    expect(fetchMock.mock.calls[3][0]).toBe('/api/v1/life/documents/3');
+    expect(fetchMock.mock.calls[3][1]?.method).toBe('PATCH');
+    expect(fetchMock.mock.calls[4][0]).toBe('/api/v1/life/documents/3');
+    expect(fetchMock.mock.calls[4][1]?.method).toBe('DELETE');
+  });
+
+  it('filters inventory and posts prices as integer minor units', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ items: [] }))
+      .mockResolvedValueOnce(json({ id: 7, name: 'Laptop' }))
+      .mockResolvedValueOnce(json({ id: 7, location: 'Shelf' }))
+      .mockResolvedValueOnce(json({ ok: true }));
+    const client = clientFor(fetchMock);
+
+    expect(await client.listInventory({ category: 'electronics', q: 'laptop' })).toEqual({ items: [] });
+    await client.createInventoryItem({
+      name: 'Laptop',
+      category: 'electronics',
+      price_minor: 24_999_00,
+      currency: 'CZK',
+      warranty_until: '2028-01-01',
+    });
+    await client.updateInventoryItem(7, { location: 'Shelf' });
+    await client.deleteInventoryItem(7);
+
+    const listUrl = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(listUrl.pathname).toBe('/api/v1/life/inventory');
+    expect(Object.fromEntries(listUrl.searchParams)).toEqual({ category: 'electronics', q: 'laptop' });
+    expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toEqual({
+      name: 'Laptop',
+      category: 'electronics',
+      price_minor: 2_499_900,
+      currency: 'CZK',
+      warranty_until: '2028-01-01',
+    });
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/v1/life/inventory/7');
+    expect(fetchMock.mock.calls[2][1]?.method).toBe('PATCH');
+    expect(fetchMock.mock.calls[3][0]).toBe('/api/v1/life/inventory/7');
+    expect(fetchMock.mock.calls[3][1]?.method).toBe('DELETE');
+  });
+
+  it('filters maintenance, reads due rules, marks done and deletes', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ rules: [] }))
+      .mockResolvedValueOnce(json({ rules: [{ id: 2, days_away: 5 }] }))
+      .mockResolvedValueOnce(json({ id: 2, title: 'Oil change' }))
+      .mockResolvedValueOnce(json({ id: 2, last_done_on: '2026-11-17', next_due_on: '2027-05-17' }))
+      .mockResolvedValueOnce(json({ ok: true }));
+    const client = clientFor(fetchMock);
+
+    expect(await client.listMaintenance({ target_type: 'vehicle', status: 'active' })).toEqual({
+      rules: [],
+    });
+    expect((await client.listDueMaintenance(14)).rules[0].days_away).toBe(5);
+    await client.createMaintenanceRule({
+      target_type: 'vehicle',
+      target_id: 7,
+      title: 'Oil change',
+      interval_days: 180,
+      enabled: true,
+    });
+    const done = await client.updateMaintenanceRule(2, { last_done_on: '2026-11-17' });
+    await client.deleteMaintenanceRule(2);
+
+    const listUrl = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(listUrl.pathname).toBe('/api/v1/life/maintenance');
+    expect(Object.fromEntries(listUrl.searchParams)).toEqual({
+      target_type: 'vehicle',
+      status: 'active',
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/life/maintenance/due?days=14');
+    expect(fetchMock.mock.calls[2][1]?.method).toBe('POST');
+    expect(JSON.parse(fetchMock.mock.calls[2][1]?.body as string)).toEqual({
+      target_type: 'vehicle',
+      target_id: 7,
+      title: 'Oil change',
+      interval_days: 180,
+      enabled: true,
+    });
+    expect(fetchMock.mock.calls[3][0]).toBe('/api/v1/life/maintenance/2');
+    expect(fetchMock.mock.calls[3][1]?.method).toBe('PATCH');
+    expect(done.next_due_on).toBe('2027-05-17');
+    expect(fetchMock.mock.calls[4][0]).toBe('/api/v1/life/maintenance/2');
+    expect(fetchMock.mock.calls[4][1]?.method).toBe('DELETE');
+  });
+});

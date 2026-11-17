@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- life-os Phase F: Life domain — contacts with interaction log/cadence/gifts, documents with expiries, inventory, maintenance rules with derived next_due_on; Today and weekly review show 14-day birthday/expiry/due alerts
 - life-os Phase E: Mind domain — journal vault views (path-guarded content + reindex), reading lifecycle with progress/rating, learning tracks with soft deck reference (no `cards.db` schema change); weekly review now includes reading progress
 - life-os Phase D: Body domain — vocabulary-driven measurements (device/form/journal sources), workouts with derived duration + checksum, nutrition entries, offline food search and a derived day/week/month summary
 - life-os Phase D: Today and weekly review now show weight, sleep, mood/energy, workouts and macros; medical records gated behind `OS_MEDICAL_ENABLED` (D8)

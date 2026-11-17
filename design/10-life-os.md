@@ -1,6 +1,6 @@
 # 10. Life OS — Whole-Life Expansion
 
-**Status:** Proposed v2 (2026-11-17) — requirements folded in; 4 defaults await confirmation.
+**Status:** v4 (2026-11-17) — contract frozen, O1–O7 resolved; Phases A–F shipped.
 **Extends:** `01-architecture.md` from one academic domain to a multi-domain personal system.
 **Related:** 01, 04, 05, 06, 07, 08, 09.
 **Worksheet:** `design/10-module-questions.md` (raw answers preserved in §10.29).
@@ -857,11 +857,17 @@ beyond what it captures automatically.
 - 2026-11-17: Phase E shipped — Mind (journal vault views with path guard and
   reindex, reading lifecycle with progress/rating, learning tracks with soft
   `deck_id` into `cards.db`). Weekly review now includes reading progress.
+- 2026-11-17: Phase F shipped — Life (contacts with interaction log, cadence and
+  gifts, documents with expiries, inventory, maintenance rules with derived
+  `next_due_on`). Birthdays, document expiries and maintenance due appear in
+  Today and the weekly review through a 14-day derived window.
 
 - 2026-11-17: v2.1 — `why` dropped from commitments (O2); Fitbit Air replaces Aria Air
   in Body and integrations (O7).
 - 2026-11-17: v3 — **contract frozen.** O1, O3, O4, O5 confirmed; O6 awaits SMTP
   credentials at Phase A exit. Phase A implementation started.
+- 2026-11-17: v4 — O6 resolved (Gmail App Password on `forgomichal@gmail.com`);
+  Phases A–F shipped; Integrations and Hardening remain.
 
 ## 10.29 Worksheet answers (raw)
 

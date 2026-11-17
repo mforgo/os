@@ -1535,3 +1535,180 @@ export interface LearningTrackInput {
   target_date?: string | null;
   meta?: Record<string, unknown>;
 }
+
+// ---------------------------------------------------------------------------
+// Life OS (design/10) — Life: people, documents, inventory and maintenance.
+// Vocabulary values are pass-through strings: the seeded values are listed in
+// src/lib/life.ts, but free text (e.g. a custom relation) is allowed by the API.
+// Prices are INTEGER minor units, same rule as Money.
+// ---------------------------------------------------------------------------
+
+export type ContactRelation = 'family' | 'friend' | 'colleague' | (string & {});
+export type DocumentKind =
+  | 'id'
+  | 'passport'
+  | 'insurance'
+  | 'contract'
+  | 'warranty'
+  | 'other'
+  | (string & {});
+export type InteractionKind = 'call' | 'meet' | 'message' | 'other' | (string & {});
+export type MaintenanceTargetType =
+  | 'inventory'
+  | 'vehicle'
+  | 'home'
+  | 'account'
+  | 'other'
+  | (string & {});
+
+export interface Contact {
+  id: number;
+  name: string;
+  relation: ContactRelation;
+  birthday: string | null;
+  phone: string | null;
+  email: string | null;
+  notes: string | null;
+  gift_ideas: string | null;
+  last_contact_on: string | null;
+  contact_cadence_days: number | null;
+  source: string;
+  external_id: string | null;
+  meta: Record<string, unknown>;
+  /** Server-derived from cadence and last_contact_on. */
+  overdue_contact: boolean;
+}
+
+export interface ContactInput {
+  name: string;
+  relation?: ContactRelation | null;
+  birthday?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  notes?: string | null;
+  gift_ideas?: string | null;
+  last_contact_on?: string | null;
+  contact_cadence_days?: number | null;
+}
+
+export interface Interaction {
+  id: number;
+  contact_id: number;
+  occurred_on: string;
+  kind: InteractionKind;
+  note: string | null;
+  created_at: string;
+}
+
+export interface InteractionInput {
+  occurred_on?: string;
+  kind?: InteractionKind;
+  note?: string | null;
+}
+
+/** One row from GET /life/birthdays?days=14. */
+export interface BirthdayAlert {
+  contact_id: number;
+  name: string;
+  birthday: string | null;
+  date: string;
+  days_away: number;
+  age: number | null;
+}
+
+export interface Document {
+  id: number;
+  kind: DocumentKind;
+  title: string;
+  issuer: string | null;
+  issued_on: string | null;
+  expires_on: string | null;
+  reference: string | null;
+  file_path: string | null;
+  notes: string | null;
+  meta: Record<string, unknown>;
+}
+
+export interface DocumentInput {
+  kind?: DocumentKind;
+  title: string;
+  issuer?: string | null;
+  issued_on?: string | null;
+  expires_on?: string | null;
+  reference?: string | null;
+  file_path?: string | null;
+  notes?: string | null;
+  meta?: Record<string, unknown>;
+}
+
+/** One row from GET /life/documents/expiring?days=14. */
+export interface ExpiringDocument {
+  id: number;
+  title: string;
+  kind: DocumentKind;
+  expires_on: string;
+  days_away: number;
+}
+
+export interface InventoryItem {
+  id: number;
+  name: string;
+  category: string | null;
+  location: string | null;
+  serial: string | null;
+  purchased_on: string | null;
+  price_minor: number | null;
+  currency: string;
+  warranty_until: string | null;
+  document_id: number | null;
+  notes: string | null;
+  meta: Record<string, unknown>;
+}
+
+export interface InventoryItemInput {
+  name: string;
+  category?: string | null;
+  location?: string | null;
+  serial?: string | null;
+  purchased_on?: string | null;
+  price_minor?: number | null;
+  currency?: string;
+  warranty_until?: string | null;
+  document_id?: number | null;
+  notes?: string | null;
+  meta?: Record<string, unknown>;
+}
+
+export interface MaintenanceRule {
+  id: number;
+  target_type: MaintenanceTargetType;
+  target_id: number | null;
+  title: string;
+  interval_days: number;
+  last_done_on: string | null;
+  next_due_on: string | null;
+  notes: string | null;
+  enabled: boolean;
+  meta: Record<string, unknown>;
+}
+
+export interface MaintenanceRuleInput {
+  target_type?: MaintenanceTargetType;
+  target_id?: number | null;
+  title: string;
+  interval_days: number;
+  last_done_on?: string | null;
+  notes?: string | null;
+  enabled?: boolean;
+  meta?: Record<string, unknown>;
+}
+
+/** One row from GET /life/maintenance/due?days=14. */
+export interface DueMaintenanceRule {
+  id: number;
+  title: string;
+  target_type: MaintenanceTargetType;
+  target_id: number | null;
+  next_due_on: string;
+  days_away: number;
+}

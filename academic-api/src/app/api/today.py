@@ -174,6 +174,19 @@ def get_today():
         }
 
     payload["body"] = _isolated(_body_today)
+
+    def _life_alerts() -> dict[str, Any]:
+        from app.life import service as life_service
+
+        current = date.fromisoformat(day)
+        connection = _db("life")
+        return {
+            "birthdays": life_service.birthdays(connection, days=14, today=current),
+            "documents": life_service.expiring_documents(connection, days=14, today=current),
+            "maintenance": life_service.maintenance_due(connection, days=14, today=current),
+        }
+
+    payload["life"] = _isolated(_life_alerts)
     return payload
 
 
@@ -264,6 +277,17 @@ def weekly_review():
         }
 
     payload["reading"] = _isolated(_reading_week)
+
+    def _life_week() -> dict[str, Any]:
+        from app.life import service as life_service
+
+        return {
+            "birthdays": life_service.birthdays(conn, days=14, today=start),
+            "documents": life_service.expiring_documents(conn, days=14, today=start),
+            "maintenance": life_service.maintenance_due(conn, days=14, today=start),
+        }
+
+    payload["life_alerts"] = _isolated(_life_week)
 
     def _sleep_mood() -> dict[str, Any]:
         rows = conn.execute(

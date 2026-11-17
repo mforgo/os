@@ -17,6 +17,11 @@
   import Decks from './views/Decks.svelte';
   import Export from './views/Export.svelte';
   import Import from './views/Import.svelte';
+  import Life from './views/Life.svelte';
+  import LifeContacts from './views/LifeContacts.svelte';
+  import LifeDocuments from './views/LifeDocuments.svelte';
+  import LifeInventory from './views/LifeInventory.svelte';
+  import LifeMaintenance from './views/LifeMaintenance.svelte';
   import Login from './views/Login.svelte';
   import Mind from './views/Mind.svelte';
   import MindJournal from './views/MindJournal.svelte';
@@ -29,7 +34,6 @@
   import MoneyTransactions from './views/MoneyTransactions.svelte';
   import Mff from './views/Mff.svelte';
   import NotFound from './views/NotFound.svelte';
-  import PhasePlaceholder from './views/PhasePlaceholder.svelte';
   import Plan from './views/Plan.svelte';
   import Review from './views/Review.svelte';
   import Skills from './views/Skills.svelte';
@@ -99,18 +103,15 @@
     {:else if route.name === 'mind-learning'}
       <MindLearning />
     {:else if route.name === 'life'}
-      <PhasePlaceholder
-        eyebrow="Život · Life"
-        title="Život."
-        phase="Phase F"
-        icon="layers"
-        description="Home, people, maintenance and the long tail of life admin — all in the same Plan language."
-        highlights={[
-          'Areas for home, family and maintenance',
-          'Renewals and chores as recurring commitments',
-          'One inbox across every domain',
-        ]}
-      />
+      <Life />
+    {:else if route.name === 'life-contacts'}
+      <LifeContacts />
+    {:else if route.name === 'life-documents'}
+      <LifeDocuments />
+    {:else if route.name === 'life-inventory'}
+      <LifeInventory />
+    {:else if route.name === 'life-maintenance'}
+      <LifeMaintenance />
     {:else if route.name === 'dashboard'}
       <Dashboard />
     {:else if route.name === 'review'}
