@@ -16,12 +16,14 @@ const ALLOWED_TAGS = new Set([
   'H5',
   'H6',
   'HR',
+  'IFRAME',
   'I',
   'IMG',
   'LI',
   'OL',
   'P',
   'PRE',
+  'SOURCE',
   'S',
   'SMALL',
   'SPAN',
@@ -37,11 +39,12 @@ const ALLOWED_TAGS = new Set([
   'TR',
   'U',
   'UL',
+  'VIDEO',
+  'AUDIO',
 ]);
 const DROP_TAGS = new Set([
   'SCRIPT',
   'STYLE',
-  'IFRAME',
   'OBJECT',
   'EMBED',
   'FORM',
@@ -52,8 +55,6 @@ const DROP_TAGS = new Set([
   'SVG',
   'MATH',
   'TEMPLATE',
-  'VIDEO',
-  'AUDIO',
   'CANVAS',
 ]);
 
@@ -94,6 +95,37 @@ function safeLink(value: string | null): string | null {
   return null;
 }
 
+function safeEmbedUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value, window.location.origin);
+    if (url.protocol !== 'https:') return null;
+    const host = url.hostname.toLowerCase();
+    if (
+      (host === 'www.youtube.com' || host === 'youtube.com') &&
+      url.pathname.startsWith('/embed/')
+    ) {
+      return url.href;
+    }
+    if (
+      (host === 'www.youtube-nocookie.com' || host === 'youtube-nocookie.com') &&
+      url.pathname.startsWith('/embed/')
+    ) {
+      return url.href;
+    }
+    if (host === 'player.vimeo.com' && url.pathname.startsWith('/video/')) {
+      return url.href;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function isAllowedAttachmentSource(src: string | null): src is string {
+  return !!src && (src.startsWith('/api/v1/attachments/') || src.startsWith('/attachments/'));
+}
+
 function sanitizeElement(root: HTMLElement): void {
   const elements = Array.from(root.querySelectorAll('*')).reverse();
   for (const element of elements) {
@@ -120,14 +152,53 @@ function sanitizeElement(root: HTMLElement): void {
         element.setAttribute('rel', 'noopener noreferrer');
       }
     }
+    if (element.tagName === 'IFRAME') {
+      const url = safeEmbedUrl(src);
+      if (!url) {
+        element.remove();
+      } else {
+        element.setAttribute('src', url);
+        element.setAttribute('loading', 'lazy');
+        element.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        element.setAttribute(
+          'allow',
+          'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',
+        );
+        element.setAttribute('allowfullscreen', '');
+      }
+    }
     if (element.tagName === 'IMG') {
-      const allowedSource =
-        !!src && (src.startsWith('/api/v1/attachments/') || src.startsWith('/attachments/'));
-      if (!allowedSource || !src) {
+      if (!isAllowedAttachmentSource(src)) {
         element.remove();
       } else {
         element.setAttribute('src', src);
         element.setAttribute('loading', 'lazy');
+      }
+    }
+    if (element.tagName === 'SOURCE') {
+      const parentTag = element.parentElement?.tagName;
+      if ((parentTag !== 'VIDEO' && parentTag !== 'AUDIO') || !isAllowedAttachmentSource(src)) {
+        element.remove();
+      } else {
+        element.setAttribute('src', src);
+      }
+    }
+    if (element.tagName === 'VIDEO' || element.tagName === 'AUDIO') {
+      const hasInlineSrc = isAllowedAttachmentSource(src);
+      const hasSourceChild = Array.from(element.querySelectorAll('source')).some((sourceElement) =>
+        isAllowedAttachmentSource(sourceElement.getAttribute('src')),
+      );
+      if (!hasInlineSrc && !hasSourceChild) {
+        element.remove();
+      } else {
+        if (hasInlineSrc) {
+          element.setAttribute('src', src);
+        }
+        element.setAttribute('controls', '');
+        element.setAttribute('preload', 'metadata');
+        if (element.tagName === 'VIDEO') {
+          element.setAttribute('playsinline', '');
+        }
       }
     }
   }

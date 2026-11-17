@@ -78,3 +78,52 @@ class FakeRclone:
 @pytest.fixture
 def fake_rclone(tmp_path):
     return FakeRclone(tmp_path)
+
+
+_AGE_SHIM = """#!/usr/bin/env bash
+set -euo pipefail
+cmd="${1:-}"; shift || true
+if [ "$cmd" = "--encrypt" ]; then
+  recipient=""; output=""; input=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --recipient) recipient="$2"; shift 2;;
+      --output) output="$2"; shift 2;;
+      *) input="$1"; shift;;
+    esac
+  done
+  { printf 'AGE-ENCRYPTED:%s\\n' "$recipient"; base64 < "$input"; } > "$output"
+elif [ "$cmd" = "--decrypt" ]; then
+  identity=""; output=""; input=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --identity) identity="$2"; shift 2;;
+      --output) output="$2"; shift 2;;
+      *) input="$1"; shift;;
+    esac
+  done
+  grep -q '^AGE-ENCRYPTED:' "$input" || { echo "fake age: not encrypted data" >&2; exit 1; }
+  tail -n +2 "$input" | base64 -d > "$output"
+else
+  echo "fake age: unknown command $cmd" >&2
+  exit 1
+fi
+"""
+
+
+class FakeAge:
+    """A fake ``age`` on PATH: reversible marker + base64 (no real crypto)."""
+
+    def __init__(self, tmp_path: Path):
+        self.bin_dir = tmp_path / "fake-age-bin"
+        self.bin_dir.mkdir(exist_ok=True)
+        age = self.bin_dir / "age"
+        age.write_text(_AGE_SHIM, encoding="utf-8")
+        age.chmod(0o755)
+        self.identity = tmp_path / "age-identity.txt"
+        self.identity.write_text("AGE-SECRET-KEY-1FAKE\n", encoding="utf-8")
+
+    def env(self, base: dict[str, str] | None = None) -> dict[str, str]:
+        env = dict(base or os.environ)
+        env["PATH"] = f"{self.bin_dir}:{env.get('PATH', '')}"
+        return env

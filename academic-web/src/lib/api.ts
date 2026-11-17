@@ -1,20 +1,32 @@
 import type {
   ApkgImportResult,
+  Area,
   Attachment,
   AttachmentList,
   AuthStatus,
+  BoardView,
+  CalendarView,
   Card,
   CardPage,
+  Commitment,
+  CommitmentLog,
+  CommitmentPage,
   Deck,
   DeckPage,
   ExportCreated,
   ExportEntry,
   ExportList,
+  Goal,
+  HabitAdherenceReport,
   Health,
   ImportJob,
   JobDetail,
   JobList,
   JobRunResult,
+  ModuleToggle,
+  OwlOverview,
+  OwlSyncResult,
+  Project,
   Readiness,
   RecodexStatus,
   RecodexSyncResult,
@@ -28,6 +40,19 @@ import type {
   SisGrade,
   SisGradePage,
   SisImportResult,
+  SkillCheckpointInput,
+  SkillNode,
+  SkillTree,
+  StudyEntry,
+  StudyEntryInput,
+  StudyItem,
+  StudyOverview,
+  StudyRefreshResult,
+  StudyRequirementInput,
+  StudyRequirementsResult,
+  Tag,
+  TodayPayload,
+  WeeklyReview,
 } from './types';
 
 export const UNAUTHORIZED_EVENT = 'academic:unauthorized';
@@ -236,6 +261,10 @@ export class ApiClient {
 
   private delete(path: string): Promise<void> {
     return this.request<void>('DELETE', path);
+  }
+
+  private put<T>(path: string, body: unknown): Promise<T> {
+    return this.request<T>('PUT', path, { body });
   }
 
   // -- auth ---------------------------------------------------------------
@@ -471,6 +500,14 @@ export class ApiClient {
     );
   }
 
+  owlOverview(): Promise<OwlOverview> {
+    return this.get<OwlOverview>('/mff/owl');
+  }
+
+  syncOwl(): Promise<OwlSyncResult> {
+    return this.post<OwlSyncResult>('/mff/owl', {}, { timeoutMs: 180_000 });
+  }
+
   listSisGrades(options: {
     limit?: number;
     cursor?: string | null;
@@ -511,6 +548,68 @@ export class ApiClient {
     return this.post<ScholarshipResult>('/scholarship', input);
   }
 
+  // -- study --------------------------------------------------------------
+
+  getStudy(): Promise<StudyOverview> {
+    return this.get<StudyOverview>('/study');
+  }
+
+  refreshStudy(): Promise<StudyRefreshResult> {
+    return this.post<StudyRefreshResult>('/study/refresh', {}, { timeoutMs: 120_000 });
+  }
+
+  addStudyEntry(courseId: number, body: StudyEntryInput): Promise<StudyEntry> {
+    return this.post<StudyEntry>(`/study/courses/${courseId}/entries`, body);
+  }
+
+  deleteStudyEntry(id: number): Promise<void> {
+    return this.delete(`/study/entries/${id}`);
+  }
+
+  updateStudyRequirements(
+    courseId: number,
+    requirements: StudyRequirementInput[],
+  ): Promise<StudyRequirementsResult> {
+    return this.put<StudyRequirementsResult>(`/study/courses/${courseId}/requirements`, {
+      requirements,
+    });
+  }
+
+  // -- skills (design/09 §8) ---------------------------------------------
+
+  getSkillTree(): Promise<SkillTree> {
+    return this.get<SkillTree>('/skills');
+  }
+
+  getSkillNode(nodeId: string): Promise<SkillNode> {
+    return this.get<SkillNode>(`/skills/${encodeURIComponent(nodeId)}`);
+  }
+
+  markProblemSolved(
+    problemId: string,
+    options: { evidence?: string; solvedAt?: string | null } = {},
+  ): Promise<SkillNode> {
+    return this.post<SkillNode>('/skills/progress', {
+      problem_id: problemId,
+      evidence: options.evidence ?? '',
+      solved_at: options.solvedAt ?? null,
+    });
+  }
+
+  unmarkProblemSolved(problemId: string): Promise<void> {
+    return this.delete(`/skills/progress/${encodeURIComponent(problemId)}`);
+  }
+
+  recordSkillCheckpoint(
+    nodeId: string,
+    input: SkillCheckpointInput,
+  ): Promise<SkillNode> {
+    return this.post<SkillNode>(
+      `/skills/checkpoints/${encodeURIComponent(nodeId)}`,
+      input,
+    );
+  }
+
   // -- admin --------------------------------------------------------------
 
   health(): Promise<Health> {
@@ -537,6 +636,182 @@ export class ApiClient {
     return this.post<JobRunResult>(`/admin/jobs/${encodeURIComponent(name)}/run`, {}, {
       timeoutMs: 120_000,
     });
+  }
+
+  // -- Life OS: Today / weekly review ---------------------------------------
+
+  getToday(date?: string): Promise<TodayPayload> {
+    return this.get<TodayPayload>('/today', { date });
+  }
+
+  getWeeklyReview(week?: string): Promise<WeeklyReview> {
+    return this.get<WeeklyReview>('/review/weekly', { week });
+  }
+
+  // -- Life OS: Plan --------------------------------------------------------
+
+  listAreas(): Promise<{ areas: Area[] }> {
+    return this.get<{ areas: Area[] }>('/plan/areas');
+  }
+
+  createArea(input: { name: string; kind?: string; color?: string | null }): Promise<Area> {
+    return this.post<Area>('/plan/areas', input);
+  }
+
+  listGoals(areaId?: number): Promise<{ goals: Goal[] }> {
+    return this.get<{ goals: Goal[] }>('/plan/goals', { area_id: areaId });
+  }
+
+  createGoal(input: { title: string; area_id?: number; horizon?: string; target_date?: string }): Promise<Goal> {
+    return this.post<Goal>('/plan/goals', input);
+  }
+
+  listProjects(areaId?: number, goalId?: number): Promise<{ projects: Project[] }> {
+    return this.get<{ projects: Project[] }>('/plan/projects', { area_id: areaId, goal_id: goalId });
+  }
+
+  createProject(input: {
+    title: string;
+    area_id?: number;
+    goal_id?: number | null;
+    status?: string;
+    target_date?: string;
+  }): Promise<Project> {
+    return this.post<Project>('/plan/projects', input);
+  }
+
+  listCommitments(query: {
+    status?: string;
+    kind?: string;
+    area_id?: number;
+    project_id?: number;
+    goal_id?: number;
+    from?: string;
+    to?: string;
+    limit?: number;
+    cursor?: string | null;
+  } = {}): Promise<CommitmentPage> {
+    return this.get<CommitmentPage>('/plan/commitments', query);
+  }
+
+  /** Capture: title is the only required field (friction budget). */
+  createCommitment(input: {
+    title: string;
+    kind?: Commitment['kind'];
+    area_id?: number;
+    status?: Commitment['status'];
+    importance?: number;
+    urgency?: number;
+    due_date?: string;
+    due_at?: string;
+    scheduled_date?: string;
+    notes?: string;
+    recurrence_rrule?: string;
+    habit_target_count?: number;
+    habit_unit?: string;
+  }): Promise<Commitment> {
+    return this.post<Commitment>('/plan/commitments', input);
+  }
+
+  updateCommitment(id: number, input: Record<string, unknown>): Promise<Commitment> {
+    return this.patch<Commitment>(`/plan/commitments/${id}`, input);
+  }
+
+  completeCommitment(id: number, input: Record<string, unknown> = {}): Promise<Commitment> {
+    return this.post<Commitment>(`/plan/commitments/${id}/complete`, input);
+  }
+
+  reopenCommitment(id: number): Promise<Commitment> {
+    return this.post<Commitment>(`/plan/commitments/${id}/reopen`, {});
+  }
+
+  deleteCommitment(id: number): Promise<void> {
+    return this.delete(`/plan/commitments/${id}`);
+  }
+
+  logCommitment(id: number, input: {
+    occurrence_date?: string;
+    status?: 'done' | 'skipped' | 'partial';
+    quantity?: number;
+    note?: string;
+  }): Promise<CommitmentLog> {
+    return this.post<CommitmentLog>(`/plan/commitments/${id}/log`, input);
+  }
+
+  rescheduleCommitment(id: number, input: { due_date?: string; scheduled_date?: string; due_at?: string }): Promise<Commitment> {
+    return this.post<Commitment>(`/plan/commitments/${id}/reschedule`, input);
+  }
+
+  getInbox(limit = 50): Promise<CommitmentPage> {
+    return this.get<CommitmentPage>('/plan/inbox', { limit });
+  }
+
+  triageInbox(id: number, input: Record<string, unknown>): Promise<Commitment> {
+    return this.post<Commitment>(`/plan/inbox/${id}/triage`, input);
+  }
+
+  listTags(): Promise<{ tags: Tag[] }> {
+    return this.get<{ tags: Tag[] }>('/plan/tags');
+  }
+
+  createTag(input: { name: string; color?: string | null }): Promise<Tag> {
+    return this.post<Tag>('/plan/tags', input);
+  }
+
+  setCommitmentTags(id: number, tagIds: number[]): Promise<{ tags: Tag[] }> {
+    return this.put<{ tags: Tag[] }>(`/plan/commitments/${id}/tags`, { tag_ids: tagIds });
+  }
+
+  getDependencies(id: number): Promise<{
+    depends_on: { id: number; other_id: number; other_title: string; kind: string }[];
+    blocks: { id: number; other_id: number; other_title: string; kind: string }[];
+  }> {
+    return this.get(`/plan/commitments/${id}/dependencies`);
+  }
+
+  addDependency(id: number, dependsOnId: number): Promise<unknown> {
+    return this.post(`/plan/commitments/${id}/dependencies`, { depends_on_id: dependsOnId });
+  }
+
+  removeDependency(id: number, dependencyId: number): Promise<void> {
+    return this.delete(`/plan/commitments/${id}/dependencies/${dependencyId}`);
+  }
+
+  getHabitAdherence(from?: string, to?: string): Promise<HabitAdherenceReport> {
+    return this.get<HabitAdherenceReport>('/plan/habits/adherence', { from, to });
+  }
+
+  getPlanView(
+    view: 'today' | 'board' | 'calendar',
+    query: Record<string, string | undefined> = {},
+  ): Promise<unknown> {
+    return this.get(`/plan/views/${view}`, query);
+  }
+
+  getBoard(): Promise<BoardView> {
+    return this.getPlanView('board') as Promise<BoardView>;
+  }
+
+  getCalendar(from?: string, to?: string): Promise<CalendarView> {
+    return this.getPlanView('calendar', { from, to }) as Promise<CalendarView>;
+  }
+
+  listStudyItems(from?: string, to?: string): Promise<{ items: StudyItem[] }> {
+    return this.get<{ items: StudyItem[] }>('/plan/study-items', { from, to });
+  }
+
+  completeStudyItem(ref: string, note?: string): Promise<StudyItem> {
+    return this.post<StudyItem>(`/plan/study-items/${encodeURIComponent(ref)}/complete`, { note });
+  }
+
+  // -- Life OS: System ------------------------------------------------------
+
+  listModules(): Promise<{ modules: ModuleToggle[] }> {
+    return this.get<{ modules: ModuleToggle[] }>('/system/modules');
+  }
+
+  setModule(name: string, enabled: boolean): Promise<ModuleToggle> {
+    return this.patch<ModuleToggle>(`/system/modules/${encodeURIComponent(name)}`, { enabled });
   }
 }
 

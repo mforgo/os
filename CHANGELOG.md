@@ -1,8 +1,32 @@
 # Changelog
 
 ## [Unreleased]
+- life-os Phase A: whole-life Personal OS foundation — `life.db`/`finance.db`, module/vocabulary/source registries, notifications, diacritic FTS search, six-DB backup registry
+- life-os: Plan domain (areas, goals, projects, commitments, habits, dependencies, inbox triage, derived Eisenhower quadrants) and Today/weekly-review aggregations
+- life-os: study deadlines unioned read-time from `grades.db`; completing one from Plan delegates back to the study domain (no copies)
+- life-os: module toggles 404 disabled domains; nav hides disabled modules; new Today/Plán UI plus placeholders for Time/Money/Body/Mind/Life
+- ops: `age`-encrypted SQLite backups and identity-gated, SHA-verified restore; cloud copy refuses unencrypted archives; real `age` drill passed
+- ops: LiveSync credentials moved to `secrets/obsidian-sync.env` (600); idle Immich/Home Assistant/Homarr containers stopped to free RAM
 - api: attachments + jobs worker, OpenAPI metadata
-- web: Svelte SPA (dashboard/review/decks/import/MFF/scholarship/analytics/export/admin)
+- api: study overview (`/api/v1/study*`) — per-course progress from ReCodEx, gsheet/pdf snapshots and manual entries, with versioned thresholds and a SIS grade summary
+- api/mffkit: ReCodEx teacher bonus points (`bonusPoints`, e.g. 10+1) now count toward earned study points without inflating the assignment maximum; one-point bonus assignments are no longer mistaken for demos
+- api/mffkit: read-only Postal Owl sync (`/api/v1/mff/owl`) — courses, topics, deadlines, points and comment threads parsed from the OWL web UI with an access key or CAS session cookie; stored in dedicated `owl_*` tables, separate from Study totals
+- web: OWL section on the MFF page — credential status, manual sync, per-course topics with deadlines/points and expandable comment threads
+- api: default study courses seeded idempotently at boot (`ACADEMIC_API_SEED_STUDY`), moved out of the schema migration so tests and fresh databases start clean
+- api: streak tags now clear on the first review that breaks the streak, instead of lingering until three more reviews arrive
+- api: `health_ping` performs the configured healthchecks.io GET; the remaining scheduled hooks state explicitly that they are stubs
+- web: Svelte SPA (dashboard/review/decks/import/MFF/scholarship/analytics/export/admin/study/skills)
 - ops: compose + Dockerfiles for api/web
 - docs: MIT licenses for OSS candidates, migration/benchmarks guides, ethics notes
+- design: math skill-tree plan (09) — problem-based solve-to-unlock progression from school → MFF 1st year → competitions
+- design: skill-tree v0 data + tooling — foundations, Analysis 1, Linear algebra 1, discrete maths and competition branches (55 nodes) with validator/renderer
+- api: math skill tree in `meta.db` + `/api/v1/skills*` (sync from YAML, derived statuses, progress/checkpoint ledger)
+- web: Skills page — branch tabs, scrollable prerequisite DAG, gate progress, problem checklist, checkpoint form
+- web: Skills solving window — focused per-problem editor with live KaTeX preview, drafts autosaved on the device and attached as evidence when a problem is marked solved
+- design: reproducible `build_statements.py` imports 424 of 431 cited problem statements from the public Hencl/Fiala/Řešitel/Stovíček PDFs into `design/skill-tree/statements.yaml`
+- api: skill-tree sync loads `statements.yaml` into `skill_problems.statement` (migration v3); missing text falls back to the source reference, never invented content
+- web: the Skills solving window shows the imported problem statement and keeps the fallback for ids without one
+- design: reproducible `build_solutions.py` imports published answers/solutions (Hencl hints, Stovíček results, Řešitel contest solutions) into `design/skill-tree/solutions.yaml`; Fiala NMIN105 has no public key, so 43 cited Czech worked solutions (47 entries incl. extras) are authored in `authored-solutions.yaml` and marked `provenance: authored`, never official
+- api: skill-tree sync loads `solutions.yaml` into `skill_problems.solution`/`solution_provenance`/`solution_source` (migration v4), with generated text winning over inline `solution:` and missing material falling back to "not published"
+- web: the Skills solving window has a collapsible solution panel with provenance badges (official / official-hint / official-answer / authored) and a "not published" fallback
 - Phase 0-6 complete; Phase 7 in progress

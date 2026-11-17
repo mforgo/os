@@ -1,11 +1,20 @@
 export type RouteName =
+  | 'today'
+  | 'plan'
+  | 'time'
+  | 'money'
+  | 'body'
+  | 'mind'
+  | 'life'
   | 'dashboard'
   | 'review'
   | 'decks'
   | 'cards'
+  | 'analytics'
+  | 'study'
+  | 'skills'
   | 'import'
   | 'mff'
-  | 'analytics'
   | 'export'
   | 'admin'
   | 'not-found';
@@ -17,14 +26,23 @@ export interface Route {
 }
 
 const ROUTES: Record<string, RouteName> = {
-  '/': 'dashboard',
+  '/': 'today',
+  '/today': 'today',
+  '/plan': 'plan',
+  '/time': 'time',
+  '/money': 'money',
+  '/body': 'body',
+  '/mind': 'mind',
+  '/life': 'life',
   '/dashboard': 'dashboard',
   '/review': 'review',
   '/decks': 'decks',
   '/cards': 'cards',
+  '/analytics': 'analytics',
+  '/study': 'study',
+  '/skills': 'skills',
   '/import': 'import',
   '/mff': 'mff',
-  '/analytics': 'analytics',
   '/export': 'export',
   '/admin': 'admin',
 };
@@ -68,14 +86,53 @@ export const router = {
   },
 };
 
-export const navItems: { path: string; label: string; route: RouteName; icon: string }[] = [
-  { path: '/', label: 'Overview', route: 'dashboard', icon: 'home' },
-  { path: '/review', label: 'Review', route: 'review', icon: 'layers' },
-  { path: '/decks', label: 'Decks', route: 'decks', icon: 'stack' },
-  { path: '/cards', label: 'Cards', route: 'cards', icon: 'cards' },
-  { path: '/analytics', label: 'Analytics', route: 'analytics', icon: 'chart' },
-  { path: '/import', label: 'Import', route: 'import', icon: 'upload' },
-  { path: '/mff', label: 'MFF', route: 'mff', icon: 'school' },
-  { path: '/export', label: 'Export', route: 'export', icon: 'archive' },
-  { path: '/admin', label: 'Admin', route: 'admin', icon: 'settings' },
+export interface NavItem {
+  path: string;
+  label: string;
+  route: RouteName;
+  icon: string;
+}
+
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+/**
+ * Life OS navigation (design/10 §10.17): Today · Plan · Time · Money · Body ·
+ * Mind · Life · Study · System. Study and System keep the existing academic
+ * views; the other domains are Phase A entry points whose deeper views ship in
+ * later phases. Czech labels are used where they read naturally.
+ */
+export const navGroups: NavGroup[] = [
+  { label: 'Today', items: [{ path: '/today', label: 'Today · Dnes', route: 'today', icon: 'spark' }] },
+  { label: 'Plan', items: [{ path: '/plan', label: 'Plán', route: 'plan', icon: 'check' }] },
+  { label: 'Time', items: [{ path: '/time', label: 'Čas', route: 'time', icon: 'clock' }] },
+  { label: 'Money', items: [{ path: '/money', label: 'Peníze', route: 'money', icon: 'calculator' }] },
+  { label: 'Body', items: [{ path: '/body', label: 'Tělo', route: 'body', icon: 'flame' }] },
+  { label: 'Mind', items: [{ path: '/mind', label: 'Mysl', route: 'mind', icon: 'book' }] },
+  { label: 'Life', items: [{ path: '/life', label: 'Život', route: 'life', icon: 'layers' }] },
+  {
+    label: 'Study',
+    items: [
+      { path: '/study', label: 'Studium', route: 'study', icon: 'graduation' },
+      { path: '/review', label: 'Review', route: 'review', icon: 'layers' },
+      { path: '/decks', label: 'Decks', route: 'decks', icon: 'stack' },
+      { path: '/cards', label: 'Cards', route: 'cards', icon: 'cards' },
+      { path: '/skills', label: 'Skills', route: 'skills', icon: 'tree' },
+      { path: '/analytics', label: 'Analytics', route: 'analytics', icon: 'chart' },
+      { path: '/mff', label: 'MFF', route: 'mff', icon: 'school' },
+    ],
+  },
+  {
+    label: 'System',
+    items: [
+      { path: '/import', label: 'Import', route: 'import', icon: 'upload' },
+      { path: '/export', label: 'Export', route: 'export', icon: 'archive' },
+      { path: '/admin', label: 'Admin', route: 'admin', icon: 'settings' },
+    ],
+  },
 ];
+
+/** Top-level destinations used by the mobile nav strip (one per group). */
+export const navItems: NavItem[] = navGroups.map((group) => group.items[0]);

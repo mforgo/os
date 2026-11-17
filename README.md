@@ -1,6 +1,6 @@
 # Unified Academic OS
 
-Unified Academic OS is a self-hosted, multi-subproject academic OS that integrates MFF UK data (ReCodEx + experimental SIS automation), a research-grade FSRS engine, rclone-based sync for CESNET ownCloud, and production-grade operations (backups, monitoring, data export).
+Unified Academic OS is a self-hosted Personal OS that grew out of an academic workspace. It covers Plan, Time, Money, Body, Mind, Life and Study in one system, while keeping the existing MFF UK integrations (ReCodEx + Postal Owl + experimental SIS), research-grade FSRS engine, rclone-based sync for CESNET ownCloud, and production-grade operations (backups, monitoring, data export). The journal stays in Obsidian; the OS only connects to it.
 
 **Design before building.** The authoritative design index is [design/README.md](design/README.md).
 
@@ -10,7 +10,7 @@ Unified Academic OS is a self-hosted, multi-subproject academic OS that integrat
 |---|---|---|---|
 | `fsrsx` | Library (Rust + Python/TS bindings) | Improved FSRS engine: core scheduling, reaction-time model, interleaving, session planner, optimizer. | **Yes** — core algorithm + bindings |
 | `apkg2fsrs` | CLI+Lib | Import Anki .apkg (all 3 formats, fsrsState shortcut), normalize to FSRS review logs, validate migration. | **Yes** |
-| `mffkit` | Library | MFF UK integration: ReCodEx API client (sanctioned), SIS automation (experimental, feature-flagged), grade/credit extraction, scholarship calculator. | **Yes** (sanctioned parts; SIS automation behind opt-in + documented caveats) |
+| `mffkit` | Library | MFF UK integration: ReCodEx API client (sanctioned), Postal Owl read-only web client, SIS automation (experimental, feature-flagged), grade/credit extraction, scholarship calculator. | **Yes** (sanctioned parts; SIS automation behind opt-in + documented caveats) |
 | `academic-api` | Backend service | Flask REST API, auth (Tailscale-native + optional session), jobs (scheduler), business logic, integrates fsrsx+mffkit. | No (app-specific) |
 | `academic-web` | Frontend | Svelte SPA, KaTeX, drag-drop, session analytics/dashboard, export UI. | No |
 | `sync-ops` | Ops package | rclone configs, bisync wrapper, health checks, backup/export scripts, systemd units, Docker images per service. | Partially (hardened rclone recipes) |
@@ -33,7 +33,7 @@ os/
 
 ## Status
 
-Status: Phase 6 (operations hardening) — 2026-10-25. Phase 7 (OSS release) pending.
+Status: original academic phases 4–5 implemented, phase 6 hardening in progress; Life OS Phase A (foundation + Plan/Today) implemented per [design/10-life-os.md](design/10-life-os.md). Later Life OS domains ship in phases B–F. Phase 7 (OSS release) pending.
 
 ## Design before building
 

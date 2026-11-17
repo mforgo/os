@@ -27,6 +27,9 @@
 set -euo pipefail
 
 RCLONE_REMOTE="${RCLONE_REMOTE:-cesnet}"
+# Newer rclone is installed under ~/.local/bin, which systemd user units do not
+# put on PATH. Set RCLONE_BIN there (or leave as "rclone" for PATH lookup).
+RCLONE_BIN="${RCLONE_BIN:-rclone}"
 VAULT_DIR="${VAULT_DIR:-${LOCAL_VAULT:-$HOME/Vault}}"
 REMOTE_VAULT_PATH="${REMOTE_VAULT_PATH:-${RCLONE_REMOTE_PATH:-Vault}}"
 FILTERS_FILE="${BISYNC_FILTERS_FILE:-$HOME/.config/rclone/obsidian-filters.txt}"
@@ -60,6 +63,7 @@ Options:
   -h, --help  Show this help.
 
 Environment:
+  RCLONE_BIN           rclone binary/path              (default: rclone on PATH)
   RCLONE_REMOTE        rclone remote name              (default: cesnet)
   VAULT_DIR            local vault directory           (default: $LOCAL_VAULT or ~/Vault)
   REMOTE_VAULT_PATH    path inside the remote          (default: $RCLONE_REMOTE_PATH or Vault)
@@ -107,7 +111,7 @@ while (($#)); do
     shift
 done
 
-command -v rclone >/dev/null 2>&1 || die "rclone not found on PATH"
+command -v "$RCLONE_BIN" >/dev/null 2>&1 || die "rclone binary not found: $RCLONE_BIN"
 command -v flock >/dev/null 2>&1 || die "flock not found on PATH (util-linux required)"
 
 [[ -d "$VAULT_DIR" ]] || die "vault directory does not exist: $VAULT_DIR"
@@ -156,7 +160,9 @@ args=(
 )
 
 if is_true "$CHECK_ACCESS"; then
-    args+=(--check-access)
+    # Our sentinel is .rclone-check (design/04 §4.5), not rclone's default
+    # RCLONE_TEST — without this flag rclone looks for the wrong file.
+    args+=(--check-access --check-filename .rclone-check)
 fi
 
 args+=(
@@ -190,7 +196,7 @@ if [[ "$DRY_RUN" == true ]]; then
 fi
 
 rc=0
-rclone "${args[@]}" || rc=$?
+"$RCLONE_BIN" "${args[@]}" || rc=$?
 
 case "$rc" in
     0)

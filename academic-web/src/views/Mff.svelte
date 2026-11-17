@@ -8,6 +8,7 @@
   import { formatDate, formatDateTime, formatNumber, formatRelative, plural, titleCase } from '../lib/format';
   import { toasts } from '../lib/stores/toasts.svelte';
   import type {
+    OwlOverview,
     RecodexStatus,
     ScholarshipCourse,
     ScholarshipResult,
@@ -20,6 +21,9 @@
   let loading = $state(true);
   let pageError = $state('');
   let syncing = $state(false);
+  let owl = $state<OwlOverview | null>(null);
+  let owlSyncing = $state(false);
+  let owlError = $state('');
   let sisFile = $state<File | null>(null);
   let sisInput = $state<HTMLInputElement>();
   let importing = $state(false);
@@ -98,12 +102,14 @@
     loading = true;
     pageError = '';
     try {
-      const [status, allGrades] = await Promise.all([
+      const [status, allGrades, owlData] = await Promise.all([
         api.recodexStatus(),
         api.listAllSisGrades(),
+        api.owlOverview().catch(() => null),
       ]);
       recodex = status;
       grades = allGrades;
+      owl = owlData;
     } catch (error) {
       pageError = errorMessage(error);
     } finally {
@@ -121,6 +127,24 @@
       toasts.error(errorMessage(error));
     } finally {
       syncing = false;
+    }
+  }
+
+  async function syncOwl(): Promise<void> {
+    owlSyncing = true;
+    owlError = '';
+    try {
+      const result = await api.syncOwl();
+      const synced = result.synced;
+      toasts.success(
+        `OWL sync finished — ${synced.courses ?? 0} courses, ${synced.topics ?? 0} topics, ${synced.posts ?? 0} posts.`,
+      );
+      owl = await api.owlOverview();
+    } catch (error) {
+      owlError = errorMessage(error);
+      owl = await api.owlOverview().catch(() => owl);
+    } finally {
+      owlSyncing = false;
     }
   }
 
@@ -349,6 +373,188 @@
     </button>
   </section>
 </div>
+
+<section class="panel owl-panel">
+  <div class="panel-head">
+    <div>
+      <span class="eyebrow">Read-only</span>
+      <h2>Postal Owl.</h2>
+      <p class="panel-sub">
+        Homework topics, points and comment threads from the OWL web UI. OWL has no student API, so
+        the sync parses the same pages a browser sees — nothing is written upstream.
+      </p>
+    </div>
+    <div class="owl-actions">
+      <span class="status-pill" class:online={owl?.configured}>
+        <span></span>
+        {owl?.configured
+          ? owl.auth_mode === 'session_cookie'
+            ? 'session cookie'
+            : 'access key'
+          : 'not configured'}
+      </span>
+      <button
+        class="btn btn-primary btn-sm"
+        type="button"
+        onclick={syncOwl}
+        disabled={owlSyncing || !owl?.configured}
+      >
+        {#if owlSyncing}<Spinner size={14} />{:else}<Icon name="refresh" size={14} />{/if}
+        {owlSyncing ? 'Syncing…' : 'Sync OWL'}
+      </button>
+    </div>
+  </div>
+
+  {#if owl && !owl.configured}
+    <div class="owl-notice">
+      <span class="owl-notice-icon"><Icon name="link" size={17} /></span>
+      <div>
+        <strong>No OWL credential configured.</strong>
+        <p>
+          Set <code>OWL_SESSION_COOKIE</code> in the API <code>.env</code> — log in at
+          <a href="https://owl.mff.cuni.cz" target="_blank" rel="noreferrer">owl.mff.cuni.cz</a>
+          through CAS, then copy the <code>session</code> cookie from DevTools → Application →
+          Cookies. Alternatively ask an OWL administrator for a personal access key and set
+          <code>OWL_ACCESS_KEY</code>. Restart the API after editing <code>.env</code>.
+        </p>
+      </div>
+    </div>
+  {/if}
+
+  {#if owlError}
+    <div class="alert alert-error" role="alert" style="margin-bottom:.8rem">
+      <Icon name="alert" size={16} />
+      <span>{owlError}</span>
+    </div>
+  {:else if owl?.last_run?.status === 'failed' && owl?.last_run?.error}
+    <div class="alert alert-error" role="alert" style="margin-bottom:.8rem">
+      <Icon name="alert" size={16} />
+      <span>Last sync failed: {owl.last_run.error}</span>
+    </div>
+  {/if}
+
+  <div class="owl-meta">
+    <div>
+      <span>Last synced</span>
+      <strong>{owl?.last_synced ? formatDateTime(owl.last_synced) : 'Never'}</strong>
+    </div>
+    <div>
+      <span>Courses</span>
+      <strong>{owl?.counts.courses ?? 0}</strong>
+    </div>
+    <div>
+      <span>Topics</span>
+      <strong>{owl?.counts.topics ?? 0}</strong>
+    </div>
+    <div>
+      <span>Posts</span>
+      <strong>{owl?.counts.posts ?? 0}</strong>
+    </div>
+  </div>
+
+  {#if !owl || owl.courses.length === 0}
+    <div class="empty-pad">
+      <EmptyState
+        title="No OWL data yet."
+        description={owl?.configured
+          ? 'Run a sync to pull courses, deadlines, points and comment threads.'
+          : 'Configure a credential in the API environment, then run a sync.'}
+        icon="link"
+      />
+    </div>
+  {:else}
+    <div class="owl-courses">
+      {#each owl.courses as course (course.id)}
+        <article class="owl-course">
+          <header class="owl-course-head">
+            <div>
+              <h3>{course.name}</h3>
+              <span class="owl-idents">
+                {course.sident}/{course.cident}
+                {#if course.semester}· {course.semester}{/if}
+                {#if course.is_teacher}· <span class="badge badge-accent">Teacher</span>{/if}
+              </span>
+            </div>
+            <div class="owl-score">
+              <strong>{course.total_points !== null ? formatNumber(course.total_points, 1) : '—'}</strong>
+              <span>/ {course.total_max !== null ? formatNumber(course.total_max, 1) : '—'}</span>
+            </div>
+          </header>
+
+          {#if course.topics.length === 0}
+            <p class="hint" style="margin-top:.5rem">No topics visible.</p>
+          {:else}
+            <div class="table-wrap">
+              <table class="table owl-table">
+                <thead>
+                  <tr>
+                    <th>Topic</th>
+                    <th>Deadline</th>
+                    <th class="num">Points</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each course.topics as topic (topic.id)}
+                    <tr>
+                      <td>
+                        {#if topic.posts.length > 0}
+                          <details class="owl-thread">
+                            <summary>
+                              <span>{topic.title}</span>
+                              <span class="owl-count">{topic.posts.length}</span>
+                            </summary>
+                            <div class="owl-posts">
+                              {#each topic.posts as post (post.id)}
+                                <div
+                                  class="owl-post"
+                                  class:teacher={post.kind === 'teacher' || post.kind === 'global'}
+                                >
+                                  <div class="owl-post-head">
+                                    <strong>{post.author ?? 'Unknown'}</strong>
+                                    <span>
+                                      {post.posted_at
+                                        ? formatDateTime(post.posted_at)
+                                        : (post.posted_at_raw ?? '')}
+                                    </span>
+                                    {#if post.points !== null}
+                                      <em>{formatNumber(post.points, 1)} pts</em>
+                                    {:else if post.points_raw}
+                                      <em>{post.points_raw}</em>
+                                    {/if}
+                                  </div>
+                                  {#if post.comment}<pre>{post.comment}</pre>{/if}
+                                </div>
+                              {/each}
+                            </div>
+                          </details>
+                        {:else}
+                          {topic.title}
+                        {/if}
+                      </td>
+                      <td class="mono owl-deadline">
+                        {topic.deadline
+                          ? formatDateTime(topic.deadline)
+                          : (topic.deadline_raw ?? '—')}
+                      </td>
+                      <td class="num mono">
+                        {topic.points !== null
+                          ? formatNumber(topic.points, 1)
+                          : (topic.points_raw ?? '—')}
+                        {#if topic.max_points !== null}
+                          <span class="owl-max">/ {formatNumber(topic.max_points, 1)}</span>
+                        {/if}
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          {/if}
+        </article>
+      {/each}
+    </div>
+  {/if}
+</section>
 
 <section class="panel grades-panel">
   <div class="panel-head">
@@ -646,6 +852,7 @@
 
   .mff-grid > .panel,
   .grades-panel,
+  .owl-panel,
   .scholarship-panel {
     padding: 1.3rem;
   }
@@ -800,6 +1007,242 @@
 
   .grades-panel {
     margin-bottom: 1rem;
+  }
+
+  .owl-panel {
+    margin-bottom: 1rem;
+  }
+
+  .owl-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+  }
+
+  .owl-notice {
+    display: flex;
+    gap: 0.6rem;
+    margin-bottom: 0.9rem;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid rgb(var(--amber) / 0.3);
+    border-radius: 0.55rem;
+    background: rgb(var(--amber) / 0.06);
+    font-size: 0.66rem;
+  }
+
+  .owl-notice-icon {
+    color: rgb(var(--amber));
+    flex: 0 0 auto;
+  }
+
+  .owl-notice strong {
+    display: block;
+    margin-bottom: 0.2rem;
+  }
+
+  .owl-notice p {
+    color: rgb(var(--muted));
+    line-height: 1.5;
+  }
+
+  .owl-notice code {
+    padding: 0.05rem 0.25rem;
+    border-radius: 0.25rem;
+    background: rgb(var(--line) / 0.4);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.95em;
+  }
+
+  .owl-notice a {
+    color: rgb(var(--accent));
+    text-decoration: underline;
+  }
+
+  .owl-meta {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    margin-bottom: 0.9rem;
+    overflow: hidden;
+    border-radius: 0.55rem;
+    background: rgb(var(--line) / 0.55);
+  }
+
+  .owl-meta > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    padding: 0.55rem 0.65rem;
+    background: rgb(var(--paper) / 0.7);
+  }
+
+  .owl-meta span {
+    color: rgb(var(--muted));
+    font-size: 0.54rem;
+  }
+
+  .owl-meta strong {
+    font-family: 'Newsreader Variable', Georgia, serif;
+    font-size: 1rem;
+    font-weight: 540;
+  }
+
+  .owl-courses {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .owl-course {
+    border-top: 1px solid rgb(var(--line) / 0.6);
+    padding-top: 0.8rem;
+  }
+
+  .owl-course:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .owl-course-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .owl-course-head h3 {
+    font-size: 1rem;
+    font-weight: 560;
+  }
+
+  .owl-idents {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    color: rgb(var(--muted));
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.56rem;
+  }
+
+  .owl-score {
+    display: flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    white-space: nowrap;
+  }
+
+  .owl-score strong {
+    font-family: 'Newsreader Variable', Georgia, serif;
+    font-size: 1.2rem;
+    font-weight: 540;
+  }
+
+  .owl-score span {
+    color: rgb(var(--muted));
+    font-size: 0.62rem;
+  }
+
+  .owl-table th,
+  .owl-table td {
+    padding: 0.45rem 0.55rem;
+    vertical-align: top;
+    font-size: 0.66rem;
+  }
+
+  .owl-deadline {
+    white-space: nowrap;
+  }
+
+  .owl-max {
+    color: rgb(var(--muted));
+  }
+
+  .owl-thread summary {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .owl-thread summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .owl-thread summary::before {
+    content: '▸';
+    color: rgb(var(--muted));
+    font-size: 0.6rem;
+    transition: transform 140ms ease;
+  }
+
+  .owl-thread[open] summary::before {
+    transform: rotate(90deg);
+  }
+
+  .owl-count {
+    padding: 0.05rem 0.3rem;
+    border-radius: 99px;
+    color: rgb(var(--muted));
+    background: rgb(var(--line) / 0.4);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.5rem;
+  }
+
+  .owl-posts {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin: 0.5rem 0 0.2rem;
+    padding-left: 0.6rem;
+    border-left: 2px solid rgb(var(--line) / 0.7);
+  }
+
+  .owl-post {
+    padding: 0.4rem 0.5rem;
+    border-radius: 0.4rem;
+    background: rgb(var(--paper) / 0.6);
+  }
+
+  .owl-post.teacher {
+    background: rgb(var(--accent-soft) / 0.5);
+  }
+
+  .owl-post-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem;
+    font-size: 0.58rem;
+  }
+
+  .owl-post-head strong {
+    font-size: 0.62rem;
+  }
+
+  .owl-post-head span {
+    color: rgb(var(--muted));
+  }
+
+  .owl-post-head em {
+    margin-left: auto;
+    color: rgb(var(--sage));
+    font-size: 0.58rem;
+    font-style: normal;
+    font-weight: 600;
+  }
+
+  .owl-post pre {
+    margin-top: 0.25rem;
+    color: rgb(var(--ink));
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.6rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
   }
 
   .grade-filters {
@@ -1184,6 +1627,10 @@
 
   @media (max-width: 660px) {
     .mff-summary {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .owl-meta {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 

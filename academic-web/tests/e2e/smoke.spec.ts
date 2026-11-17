@@ -29,6 +29,7 @@ test('opens the workspace and navigates the primary views', async ({ page }) => 
     ['Decks', 'Decks.'],
     ['Cards', 'Cards.'],
     ['Analytics', 'Analytics.'],
+    ['Skills', 'Skills.'],
     ['Import', 'Import.'],
     ['MFF', 'MFF.'],
     ['Export', 'Export.'],

@@ -1376,6 +1376,9 @@ TAGS: list[dict[str, str]] = [
     {"name": "exports", "description": "Data export archives (design/07 §7.3)."},
     {"name": "attachments", "description": "Attachment upload, listing and download (design/05 §5.5)."},
     {"name": "openapi", "description": "The OpenAPI description of this API."},
+    {"name": "today", "description": "Daily dashboard and weekly review (design/10 §10.15)."},
+    {"name": "plan", "description": "Areas, goals, projects and commitments (design/10 §10.14)."},
+    {"name": "system", "description": "Modules, vocabularies, sources, notifications and search (design/10 §10.14)."},
 ]
 
 
@@ -2185,4 +2188,531 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
             "503": _error_response("The datasets or the database are unavailable."),
         },
     ),
+    # -- Life OS (design/10) ---------------------------------------------
+    ("/api/v1/today", "GET"): RouteDoc(
+        summary="Today dashboard",
+        description=(
+            "Aggregates overdue and today's plan items, habits, deadlines, study items and notifications. Each module block is loaded independently so one failure becomes an error block instead of a 500."
+        ),
+        tags=("today",),
+        responses={
+            "200": _json_response("Today dashboard.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/review/weekly", "GET"): RouteDoc(
+        summary="Weekly review",
+        description=(
+            "Goals, projects, completed work, habit adherence and study items for a week, plus prompts for the domains that ship later."
+        ),
+        tags=("today",),
+        responses={
+            "200": _json_response("Weekly review.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/plan/areas", "GET"): RouteDoc(
+        summary="List areas",
+        description=(
+            "Areas are the 'why' behind commitments (O2); there is no separate why field. Archived areas are omitted."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("List areas.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/plan/areas", "POST"): RouteDoc(
+        summary="Create an area",
+        description=(
+            "Creates an area; the slug is generated from the name unless supplied explicitly."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Create an area.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "409": _error_response("Conflict with the current state."),
+        },
+    ),
+    ("/api/v1/plan/areas/<int:area_id>", "PATCH"): RouteDoc(
+        summary="Update an area",
+        description=(
+            "Updates the mutable fields of an area (name, kind, color, position, meta)."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Update an area.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/areas/<int:area_id>", "DELETE"): RouteDoc(
+        summary="Archive an area",
+        description=(
+            "Archives an area instead of deleting it; existing commitments are left intact."
+        ),
+        tags=("plan",),
+        responses={
+            "204": {"description": "The operation succeeded."},
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/goals", "GET"): RouteDoc(
+        summary="List goals",
+        description=(
+            "Lists non-archived goals, optionally filtered by area."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("List goals.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/plan/goals", "POST"): RouteDoc(
+        summary="Create a goal",
+        description=(
+            "Creates a goal with a horizon, optional target date and manual or derived progress."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Create a goal.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/goals/<int:goal_id>", "PATCH"): RouteDoc(
+        summary="Update a goal",
+        description=(
+            "Updates a goal's title, description, status, progress or area."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Update a goal.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/goals/<int:goal_id>", "DELETE"): RouteDoc(
+        summary="Archive a goal",
+        description=(
+            "Archives a goal without touching its projects or commitments."
+        ),
+        tags=("plan",),
+        responses={
+            "204": {"description": "The operation succeeded."},
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/projects", "GET"): RouteDoc(
+        summary="List projects",
+        description=(
+            "Lists non-archived projects, optionally filtered by area or goal."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("List projects.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/plan/projects", "POST"): RouteDoc(
+        summary="Create a project",
+        description=(
+            "Creates a project in an area, optionally attached to a goal."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Create a project.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/projects/<int:project_id>", "PATCH"): RouteDoc(
+        summary="Update a project",
+        description=(
+            "Updates a project's title, description, status, dates or parent area/goal."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Update a project.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/projects/<int:project_id>", "DELETE"): RouteDoc(
+        summary="Archive a project",
+        description=(
+            "Archives a project without deleting its commitments."
+        ),
+        tags=("plan",),
+        responses={
+            "204": {"description": "The operation succeeded."},
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments", "GET"): RouteDoc(
+        summary="List commitments",
+        description=(
+            "Filtered, keyset-paginated commitment list. The Eisenhower quadrant is derived from importance × urgency, never stored."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("List commitments.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+        },
+    ),
+    ("/api/v1/plan/commitments", "POST"): RouteDoc(
+        summary="Capture a commitment",
+        description=(
+            "Title is the only required field: the item lands in the Inbox area. Due items also create pending in-app and email notices."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Capture a commitment.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>", "PATCH"): RouteDoc(
+        summary="Update a commitment",
+        description=(
+            "Updates any mutable field of a commitment and refreshes the search index."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Update a commitment.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>", "DELETE"): RouteDoc(
+        summary="Delete a commitment",
+        description=(
+            "Soft-deletes a commitment and removes it from the search index."
+        ),
+        tags=("plan",),
+        responses={
+            "204": {"description": "The operation succeeded."},
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/complete", "POST"): RouteDoc(
+        summary="Complete a commitment",
+        description=(
+            "Marks a one-off commitment done, or logs one occurrence of a recurring one."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Complete a commitment.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/reopen", "POST"): RouteDoc(
+        summary="Reopen a commitment",
+        description=(
+            "Returns a completed commitment to the todo state."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("Reopen a commitment.", {"type": "object"}),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/log", "POST"): RouteDoc(
+        summary="Log an occurrence",
+        description=(
+            "Records a habit/recurring occurrence as done, partial or skipped. A skipped log requires a reason."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Log an occurrence.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/reschedule", "POST"): RouteDoc(
+        summary="Reschedule a commitment",
+        description=(
+            "Changes the due date/time or scheduled date of a commitment."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Reschedule a commitment.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/dependencies", "GET"): RouteDoc(
+        summary="List dependencies",
+        description=(
+            "Returns outgoing dependencies and incoming blockers for a commitment."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("List dependencies.", {"type": "object"}),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/dependencies", "POST"): RouteDoc(
+        summary="Add a dependency",
+        description=(
+            "Adds a dependency after rejecting self-references and cycles."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Add a dependency.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+            "409": _error_response("Conflict with the current state."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/dependencies/<int:dep_id>", "DELETE"): RouteDoc(
+        summary="Remove a dependency",
+        description=(
+            "Removes one outgoing dependency by its id."
+        ),
+        tags=("plan",),
+        responses={
+            "204": {"description": "The operation succeeded."},
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/tags", "PUT"): RouteDoc(
+        summary="Set commitment tags",
+        description=(
+            "Replaces the tag set of a commitment with the supplied tag ids."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Set commitment tags.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/inbox", "GET"): RouteDoc(
+        summary="List the inbox",
+        description=(
+            "Captured items awaiting triage (status = inbox)."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("List the inbox.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+        },
+    ),
+    ("/api/v1/plan/inbox/<int:commitment_id>/triage", "POST"): RouteDoc(
+        summary="Triage an inbox item",
+        description=(
+            "Assigns meaning to a captured item (kind, area, goal, project, importance, urgency, due date) and moves it to todo."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Triage an inbox item.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/tags", "GET"): RouteDoc(
+        summary="List tags",
+        description=(
+            "All tags ordered by name."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("List tags.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/plan/tags", "POST"): RouteDoc(
+        summary="Create a tag",
+        description=(
+            "Creates a tag; names are unique."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Create a tag.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "409": _error_response("Conflict with the current state."),
+        },
+    ),
+    ("/api/v1/plan/habits/adherence", "GET"): RouteDoc(
+        summary="Habit adherence",
+        description=(
+            "Per-habit adherence, streak and skip reasons for a date window (defaults to the last seven days)."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("Habit adherence.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+        },
+    ),
+    ("/api/v1/plan/views/<view>", "GET"): RouteDoc(
+        summary="Plan view",
+        description=(
+            "Derived views: today, board (columns by status) or calendar (items in a date range)."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("Plan view.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/study-items", "GET"): RouteDoc(
+        summary="Study union items",
+        description=(
+            "Study deadlines and exams unioned from grades.db at read time; they are never copied into life.db (D12)."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("Study union items.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+        },
+    ),
+    ("/api/v1/plan/study-items/<path:ref>/complete", "POST"): RouteDoc(
+        summary="Complete a study item",
+        description=(
+            "Delegates completion back to the study domain, writing evidence into grades.db; idempotent (O5)."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Complete a study item.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/system/modules", "GET"): RouteDoc(
+        summary="List modules",
+        description=(
+            "Module enablement state; disabling a module 404s its endpoints while keeping its data intact (D14)."
+        ),
+        tags=("system",),
+        responses={
+            "200": _json_response("List modules.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/system/modules/<name>", "PATCH"): RouteDoc(
+        summary="Toggle a module",
+        description=(
+            "Enables or disables a module, or changes its position."
+        ),
+        tags=("system",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Toggle a module.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/system/vocabularies", "GET"): RouteDoc(
+        summary="List vocabularies",
+        description=(
+            "Fixed-schema vocabularies (D11), optionally filtered by namespace."
+        ),
+        tags=("system",),
+        responses={
+            "200": _json_response("List vocabularies.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/system/vocabularies/<int:vocab_id>", "PATCH"): RouteDoc(
+        summary="Update a vocabulary entry",
+        description=(
+            "Changes the label, value, active flag or position of a vocabulary entry."
+        ),
+        tags=("system",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Update a vocabulary entry.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/system/sources", "GET"): RouteDoc(
+        summary="List sources",
+        description=(
+            "Integration sources and their sync health; adapters land in later phases."
+        ),
+        tags=("system",),
+        responses={
+            "200": _json_response("List sources.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/system/sources/<int:source_id>/sync", "POST"): RouteDoc(
+        summary="Record a manual source sync",
+        description=(
+            "Records a manual sync attempt and refreshes the source's last_sync_at."
+        ),
+        tags=("system",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Record a manual source sync.", {"type": "object"}),
+            "404": _error_response("The requested resource was not found."),
+            "409": _error_response("Conflict with the current state."),
+        },
+    ),
+    ("/api/v1/system/notifications", "GET"): RouteDoc(
+        summary="List notifications",
+        description=(
+            "In-app and email notices, optionally excluding already-read ones."
+        ),
+        tags=("system",),
+        responses={
+            "200": _json_response("List notifications.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/system/notifications/<int:notification_id>/read", "POST"): RouteDoc(
+        summary="Mark a notification read",
+        description=(
+            "Marks one notification as read (idempotent)."
+        ),
+        tags=("system",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Mark a notification read.", {"type": "object"}),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/system/notifications/dispatch", "POST"): RouteDoc(
+        summary="Dispatch pending notices",
+        description=(
+            "Delivers pending email notices when SMTP is configured; reports sent/failed/skipped counts."
+        ),
+        tags=("system",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Dispatch pending notices.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/system/search", "GET"): RouteDoc(
+        summary="Search",
+        description=(
+            "Full-text search with diacritic folding (`zkouska` matches `Zkouška`)."
+        ),
+        tags=("system",),
+        responses={
+            "200": _json_response("Search.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+        },
+    ),
+    ("/api/v1/system/vault/status", "GET"): RouteDoc(
+        summary="Vault status",
+        description=(
+            "Reports journal paths and counts only; never returns journal content (design/10 §10.16)."
+        ),
+        tags=("system",),
+        responses={
+            "200": _json_response("Vault status.", {"type": "object"}),
+        },
+    ),
+
 }

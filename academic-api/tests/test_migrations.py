@@ -443,7 +443,9 @@ def test_meta_v2_database_upgrades_to_v4(
     assert "solution" not in column_names(conn, "skill_problems")
 
     monkeypatch.setitem(MIGRATIONS, "meta", meta_schema.MIGRATIONS)
-    assert apply_migrations(conn, "meta") == [3, 4]
+    # Life OS adds meta v5 (modules/vocabularies/sources/search) on top of the
+    # academic v4 skill schema (design/10 §10.6).
+    assert apply_migrations(conn, "meta") == [3, 4, 5]
     assert "statement" in column_names(conn, "skill_problems")
     assert {"solution", "solution_provenance", "solution_source"} <= set(
         column_names(conn, "skill_problems")
@@ -463,7 +465,7 @@ def test_meta_v3_database_upgrades_to_v4(
     assert "solution" not in column_names(conn, "skill_problems")
 
     monkeypatch.setitem(MIGRATIONS, "meta", meta_schema.MIGRATIONS)
-    assert apply_migrations(conn, "meta") == [4]
+    assert apply_migrations(conn, "meta") == [4, 5]
     assert {"solution", "solution_provenance", "solution_source"} <= set(
         column_names(conn, "skill_problems")
     )

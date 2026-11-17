@@ -15,7 +15,12 @@
   import Login from './views/Login.svelte';
   import Mff from './views/Mff.svelte';
   import NotFound from './views/NotFound.svelte';
+  import PhasePlaceholder from './views/PhasePlaceholder.svelte';
+  import Plan from './views/Plan.svelte';
   import Review from './views/Review.svelte';
+  import Skills from './views/Skills.svelte';
+  import Study from './views/Study.svelte';
+  import Today from './views/Today.svelte';
 
   const route = $derived(router.current);
 
@@ -44,7 +49,76 @@
   <Login />
 {:else}
   <AppShell currentPath={route.path}>
-    {#if route.name === 'dashboard'}
+    {#if route.name === 'today'}
+      <Today />
+    {:else if route.name === 'plan'}
+      <Plan />
+    {:else if route.name === 'time'}
+      <PhasePlaceholder
+        eyebrow="Čas · Time"
+        title="Čas."
+        phase="Phase B"
+        icon="clock"
+        description="Track where the hours go, without turning timekeeping into a second job."
+        highlights={[
+          'Calendar — local events and read-only remote calendars',
+          'Derived time totals plus a manual start/stop timer',
+          'One active timer, one view of the day',
+        ]}
+      />
+    {:else if route.name === 'money'}
+      <PhasePlaceholder
+        eyebrow="Peníze · Money"
+        title="Peníze."
+        phase="Phase C"
+        icon="calculator"
+        description="Accounts, budgets and recurring flows in integer minor units — no floating-point surprises."
+        highlights={[
+          'Accounts and transactions with ISO-4217 currencies',
+          'Budgets and recurring items',
+          'Encrypted backups before any sensitive data is stored',
+        ]}
+      />
+    {:else if route.name === 'body'}
+      <PhasePlaceholder
+        eyebrow="Tělo · Body"
+        title="Tělo."
+        phase="Phase D"
+        icon="flame"
+        description="Steps, heart rate, sleep and body metrics from Fitbit Air, with manual weight and blood pressure."
+        highlights={[
+          'Steps, heart rate, resting HR, HRV and sleep',
+          'Manual weight and blood-pressure entries',
+          'Trends, not daily judgement',
+        ]}
+      />
+    {:else if route.name === 'mind'}
+      <PhasePlaceholder
+        eyebrow="Mysl · Mind"
+        title="Mysl."
+        phase="Phase E"
+        icon="book"
+        description="Journaling stays in Obsidian; the OS only connects to it and keeps a system mirror."
+        highlights={[
+          'Daily system journal written under Journal/_system/',
+          'Obsidian wikilink from your daily note',
+          'Mood and reflection signals, opt-in',
+        ]}
+      />
+    {:else if route.name === 'life'}
+      <PhasePlaceholder
+        eyebrow="Život · Life"
+        title="Život."
+        phase="Phase F"
+        icon="layers"
+        description="Home, people, maintenance and the long tail of life admin — all in the same Plan language."
+        highlights={[
+          'Areas for home, family and maintenance',
+          'Renewals and chores as recurring commitments',
+          'One inbox across every domain',
+        ]}
+      />
+    {:else if route.name === 'dashboard'}
       <Dashboard />
     {:else if route.name === 'review'}
       <Review />
@@ -58,6 +132,10 @@
       <Mff />
     {:else if route.name === 'analytics'}
       <Analytics />
+    {:else if route.name === 'skills'}
+      <Skills />
+    {:else if route.name === 'study'}
+      <Study />
     {:else if route.name === 'export'}
       <Export />
     {:else if route.name === 'admin'}

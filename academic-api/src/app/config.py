@@ -19,6 +19,12 @@ gates the APScheduler background thread the app factory starts
 (design/08 Phase 4 task 3). It is ON for the served app and OFF in
 :meth:`AppConfig.test_config`, so a test app never leaves a scheduler thread
 behind.
+
+Life OS settings (design/10) are sourced from ``OS_*`` variables, keeping the
+legacy ``ACADEMIC_API_*`` names untouched (D6): ``OS_JOURNAL_DIR``,
+``OS_JOURNAL_WRITE_DIR``, ``OS_AGE_RECIPIENT``, ``OS_AGE_IDENTITY``,
+``OS_SMTP_HOST``/``PORT``/``USER``/``PASSWORD`` and ``OS_NOTIFY_EMAIL``.
+Secrets (SMTP password, age identity) are env-sourced only, never committed.
 """
 
 from __future__ import annotations
@@ -105,6 +111,22 @@ class AppConfig:
     # ``courses`` table starts empty there (see app.study.seed).
     seed_study_courses: bool = True
 
+    # --- Life OS (design/10, D6: new config uses OS_* names) -------------
+    # Filesystem vault is canonical for the Journal (D1). Reads come from
+    # OS_JOURNAL_DIR; the app may only WRITE under OS_JOURNAL_WRITE_DIR (D3).
+    journal_dir: Path | None = None
+    journal_write_dir: Path | None = None
+    # age encryption: a public recipient for backups, a private identity for
+    # restore. Backups fail loudly when a recipient is required but missing.
+    age_recipient: str = ""
+    age_identity: str = ""
+    # Email notification delivery (O6). All secret values are env-sourced.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    notify_email: str = ""
+
     @classmethod
     def from_env(cls) -> AppConfig:
         """Build config from `ACADEMIC_API_*` / feature-flag env vars."""
@@ -133,6 +155,23 @@ class AppConfig:
                 else None
             ),
             seed_study_courses=_env_bool("ACADEMIC_API_SEED_STUDY", True),
+            journal_dir=(
+                Path(os.environ["OS_JOURNAL_DIR"])
+                if os.environ.get("OS_JOURNAL_DIR")
+                else None
+            ),
+            journal_write_dir=(
+                Path(os.environ["OS_JOURNAL_WRITE_DIR"])
+                if os.environ.get("OS_JOURNAL_WRITE_DIR")
+                else None
+            ),
+            age_recipient=os.environ.get("OS_AGE_RECIPIENT", "").strip(),
+            age_identity=os.environ.get("OS_AGE_IDENTITY", "").strip(),
+            smtp_host=os.environ.get("OS_SMTP_HOST", "").strip(),
+            smtp_port=int(os.environ.get("OS_SMTP_PORT") or "587"),
+            smtp_user=os.environ.get("OS_SMTP_USER", "").strip(),
+            smtp_password=os.environ.get("OS_SMTP_PASSWORD", ""),
+            notify_email=os.environ.get("OS_NOTIFY_EMAIL", "").strip(),
         )
 
     @classmethod

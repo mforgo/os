@@ -14,10 +14,11 @@ from pathlib import Path
 
 import pytest
 
-from conftest import BACKUP, run
+from conftest import BACKUP, FakeAge, run
 
 ARTIFACT_RE = re.compile(
-    r"^academic-os-(?P<name>.+)__(?P<stamp>\d{8}T\d{6}Z(?:-\d+)?)\.db(?P<zst>\.zst)?$"
+    r"^academic-os-(?P<name>.+)__(?P<stamp>\d{8}T\d{6}Z(?:-\d+)?)\.db"
+    r"(?P<zst>\.zst)?(?P<age>\.age)?$"
 )
 
 
@@ -28,6 +29,8 @@ def _base_env(fake=None):
         "BACKUP_LOCAL_DIR",
         "BACKUP_RETENTION_DAYS",
         "ACADEMIC_API_DATA_DIR",
+        "OS_AGE_RECIPIENT",
+        "OS_AGE_IDENTITY",
     ):
         env.pop(name, None)
     return env
@@ -148,11 +151,15 @@ def test_backup_copies_to_cloud_prefix_when_set(tmp_path, fake_rclone):
     backup_dir = tmp_path / "backups"
     data_dir.mkdir()
     _make_db(data_dir / "cards.db")
-    env = _base_env(fake_rclone)
+    # design/10 §10.20: cloud copy requires age encryption.
+    fake_age = FakeAge(tmp_path)
+    env = fake_age.env(_base_env(fake_rclone))
     result = _run_backup(
         data_dir,
         backup_dir,
         "--no-compress",
+        "--age-recipient",
+        "age1EXAMPLE",
         "--cloud-prefix",
         "cesnet:._backups/sqlite",
         env=env,

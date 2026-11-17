@@ -331,6 +331,10 @@ button {
   display: none;
 }
 
+.mobile-nav {
+  display: none;
+}
+
 .page {
   width: min(1180px, 100%);
   margin: 0 auto;
@@ -936,6 +940,22 @@ button {
   max-width: 100%;
   height: auto;
   border-radius: 0.35rem;
+}
+
+.rich-text iframe {
+  width: min(100%, 720px);
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  margin: 0.45rem 0;
+  border: 0;
+  border-radius: 0.35rem;
+}
+
+.rich-text video,
+.rich-text audio {
+  display: block;
+  max-width: 100%;
+  margin: 0.45rem 0;
 }
 
 .rich-text code {

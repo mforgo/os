@@ -75,6 +75,11 @@ OPTIONAL_RESOURCE_MODULES: tuple[str, ...] = (
     "app.api.exports",     # /export
     "app.api.attachments", # /attachments
     "app.api.jobs",        # /admin/jobs
+    # Life OS (design/10 Phase A) — Plan, platform System and the aggregated
+    # Today/review surfaces. Each is registered at import time like the rest.
+    "app.api.plan",        # /plan
+    "app.api.system",      # /system
+    "app.api.today",       # /today, /review
 )
 
 #: Health/readiness paths whose JSON payload carries the scheduler state

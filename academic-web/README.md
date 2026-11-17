@@ -30,9 +30,11 @@ No credentials are compiled into the bundle.
 | `#/decks` | Create, rename, delete decks; unfiled cards |
 | `#/cards` | Search/filter, paginate, create/edit/delete cards |
 | `#/import` | `.apkg` upload, merge results, attachments |
-| `#/mff` | ReCodEx sync, SIS grade import, scholarship calculator |
+| `#/mff` | ReCodEx sync, Postal Owl sync + topics, SIS grade import, scholarship calculator |
 | `#/analytics` | Date-range retention, ratings, FSRS state mix, deck metrics |
 | `#/export` | Create/download archives and inspect manifest file hashes |
+| `#/study` | Per-course study overview: component status, assignments, manual entries, thresholds |
+| `#/skills` | Math skill tree: branch DAG, gate progress, problem checklist, focused per-problem solving window with imported statement text, published solution panel and checkpoints |
 | `#/admin` | Health/readiness, runtime flags, job runs and logs |
 
 ## Local development

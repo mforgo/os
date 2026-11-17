@@ -38,7 +38,8 @@ def db_app(data_dir: Path) -> Flask:
 
 
 def test_db_names_matches_design() -> None:
-    assert DB_NAMES == ("cards", "grades", "jobs", "meta")
+    # design/10 §10.6 extends the registry with life.db and finance.db.
+    assert DB_NAMES == ("cards", "grades", "jobs", "meta", "life", "finance")
 
 
 def test_db_path_resolution(data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:

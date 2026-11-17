@@ -30,8 +30,10 @@ __all__ = [
     "ENTRY_KINDS",
     "add_entry",
     "build_overview",
+    "complete_item",
     "delete_entry",
     "refresh_courses",
+    "study_items",
     "update_requirements",
     "utc_now",
 ]
@@ -1125,3 +1127,160 @@ def refresh_courses(conn: sqlite3.Connection) -> dict[str, Any]:
     else:
         overall = "partial"
     return {"status": overall, "courses": courses, "errors": errors}
+
+
+# ---------------------------------------------------------------------------
+# Life OS study union (design/10 §10.7, D12/O5)
+# ---------------------------------------------------------------------------
+# Plan never copies courses/assignments: these helpers read grades.db at
+# request time and present assignments + exam entries as task-like items.
+# Completing one delegates back here so grades.db stays the single authority.
+
+#: Prefix used on the manual study entry that records a Plan completion.
+PLAN_COMPLETION_PREFIX = "[plan]"
+
+
+def study_items(
+    conn: sqlite3.Connection,
+    from_date: str | None = None,
+    to_date: str | None = None,
+) -> list[dict[str, Any]]:
+    """Return assignment + exam-deadline items as task-like dicts.
+
+    ``id`` is ``assignment:<id>`` or ``study:<id>`` so the Plan API can route
+    completion back to :func:`complete_item`. Rows are never copied into
+    life.db. An assignment counts as completed when a manual study entry
+    carrying the ``[plan]`` marker exists for it.
+    """
+    items: list[dict[str, Any]] = []
+
+    assignment_rows = conn.execute(
+        "SELECT a.id, a.title, a.due_at, a.course_id, c.code AS course_code, "
+        "c.name AS course_name "
+        "FROM assignments a LEFT JOIN courses c ON c.id = a.course_id "
+        "ORDER BY a.due_at IS NULL, a.due_at, a.id"
+    ).fetchall()
+    marked = {
+        str(row[0]).removeprefix(PLAN_COMPLETION_PREFIX)
+        for row in conn.execute(
+            "SELECT note FROM study_entries WHERE note LIKE ?",
+            (PLAN_COMPLETION_PREFIX + "assignment:%",),
+        ).fetchall()
+    }
+    for row in assignment_rows:
+        due = row["due_at"]
+        day = str(due)[:10] if due else None
+        if from_date and (day is None or day < from_date):
+            continue
+        if to_date and (day is not None and day > to_date):
+            continue
+        ref_id = int(row["id"])
+        items.append(
+            {
+                "id": f"assignment:{ref_id}",
+                "ref_type": "assignment",
+                "ref_id": ref_id,
+                "title": str(row["title"]),
+                "course_code": row["course_code"],
+                "course_name": row["course_name"],
+                "due_at": due,
+                "due_date": day,
+                "completed": f"assignment:{ref_id}" in marked,
+                "status": "done" if f"assignment:{ref_id}" in marked else "todo",
+                "source": "study",
+            }
+        )
+
+    exam_rows = conn.execute(
+        "SELECT s.id, s.name, s.occurred_at, s.passed, s.course_id, "
+        "c.code AS course_code, c.name AS course_name "
+        "FROM study_entries s LEFT JOIN courses c ON c.id = s.course_id "
+        "WHERE s.kind = 'exam' ORDER BY s.occurred_at IS NULL, s.occurred_at, s.id"
+    ).fetchall()
+    for row in exam_rows:
+        occurred = row["occurred_at"]
+        day = str(occurred)[:10] if occurred else None
+        if from_date and (day is None or day < from_date):
+            continue
+        if to_date and (day is not None and day > to_date):
+            continue
+        ref_id = int(row["id"])
+        passed = bool(row["passed"])
+        items.append(
+            {
+                "id": f"study:{ref_id}",
+                "ref_type": "study_entry",
+                "ref_id": ref_id,
+                "title": str(row["name"] or "Exam"),
+                "course_code": row["course_code"],
+                "course_name": row["course_name"],
+                "due_at": occurred,
+                "due_date": day,
+                "completed": passed,
+                "status": "done" if passed else "todo",
+                "source": "study",
+            }
+        )
+
+    items.sort(key=lambda item: (item["due_date"] is None, item["due_date"] or "", item["id"]))
+    return items
+
+
+def complete_item(
+    conn: sqlite3.Connection, ref: str, note: str | None = None
+) -> dict[str, Any]:
+    """Mark a study-union item complete by writing evidence into grades.db.
+
+    Delegated from Plan (O5): Plan owns no copy, it only calls this function.
+    Idempotent — completing the same item twice returns the same row.
+    """
+    if not isinstance(ref, str) or ":" not in ref:
+        raise ValidationProblem("item ref must be 'assignment:<id>' or 'study:<id>'")
+    ref_type, _, raw_id = ref.partition(":")
+    if not raw_id.isdigit():
+        raise ValidationProblem("item ref id must be an integer")
+    ref_id = int(raw_id)
+
+    if ref_type == "study":
+        row = conn.execute(
+            "SELECT s.id, s.name, s.passed FROM study_entries s WHERE s.id = ? AND s.kind = 'exam'",
+            (ref_id,),
+        ).fetchone()
+        if row is None:
+            raise NotFoundError(f"study item {ref} not found")
+        if not row["passed"]:
+            with conn:
+                conn.execute(
+                    "UPDATE study_entries SET passed = 1, note = COALESCE(note, ?) WHERE id = ?",
+                    (note or "completed from Plan", ref_id),
+                )
+        return {
+            "id": ref,
+            "completed": True,
+            "status": "done",
+            "title": row["name"],
+        }
+
+    if ref_type == "assignment":
+        row = conn.execute(
+            "SELECT a.id, a.title, a.course_id FROM assignments a WHERE a.id = ?",
+            (ref_id,),
+        ).fetchone()
+        if row is None:
+            raise NotFoundError(f"study item {ref} not found")
+        marker = f"{PLAN_COMPLETION_PREFIX}assignment:{ref_id}"
+        existing = conn.execute(
+            "SELECT id FROM study_entries WHERE course_id = ? AND note = ? LIMIT 1",
+            (row["course_id"], marker),
+        ).fetchone()
+        if existing is None:
+            with conn:
+                conn.execute(
+                    "INSERT INTO study_entries "
+                    "(course_id, kind, name, passed, occurred_at, note) "
+                    "VALUES (?, 'assessment', ?, 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), ?)",
+                    (row["course_id"], f"Done: {row['title']}", marker),
+                )
+        return {"id": ref, "completed": True, "status": "done", "title": row["title"]}
+
+    raise ValidationProblem("item ref type must be 'assignment' or 'study'")
