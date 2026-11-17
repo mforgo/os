@@ -1,6 +1,9 @@
 # Changelog
 
 ## [Unreleased]
+- life-os Phase B: Time domain — calendars (local writeable, remote read-only), events with ICS sync window, agenda/day/week views, free slots, one-active manual timer, exactly-once one-way push outbox, derived time summaries (events + commitments + study reviews)
+- life-os Phase B: Obsidian journal indexer (frontmatter, measurements mirror, tombstones, `_system` path guard) with `journal_index`/`journal_summary` jobs; Today events + weekly-review journal blocks now real
+- web: Kalendář (agenda/week/day) + Time (timer + summary) views, Time API client and types
 - life-os Phase A: whole-life Personal OS foundation — `life.db`/`finance.db`, module/vocabulary/source registries, notifications, diacritic FTS search, six-DB backup registry
 - life-os: Plan domain (areas, goals, projects, commitments, habits, dependencies, inbox triage, derived Eisenhower quadrants) and Today/weekly-review aggregations
 - life-os: study deadlines unioned read-time from `grades.db`; completing one from Plan delegates back to the study domain (no copies)

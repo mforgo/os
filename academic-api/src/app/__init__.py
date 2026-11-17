@@ -78,6 +78,7 @@ OPTIONAL_RESOURCE_MODULES: tuple[str, ...] = (
     # Life OS (design/10 Phase A) — Plan, platform System and the aggregated
     # Today/review surfaces. Each is registered at import time like the rest.
     "app.api.plan",        # /plan
+    "app.api.time",        # /time — calendars, events, timer (design/10 Phase B)
     "app.api.system",      # /system
     "app.api.today",       # /today, /review
 )

@@ -110,13 +110,38 @@ def get_today():
 
     payload["notifications"] = _isolated(lambda: list_notifications(_db("meta"), limit=10))
 
-    # Phases B–F: blocks are present but explicitly pending, so the UI can
-    # render a stable Today layout without faking data.
+    from app.time import service as time_service
+
+    payload["events"] = _isolated(lambda: time_service.agenda(_db("life"), day, 1)["days"][0]["events"])
+
+    def _journal_today() -> dict[str, Any]:
+        row = _db("life").execute(
+            "SELECT entry_date, frontmatter_json, word_count FROM journal_index "
+            "WHERE entry_date = ? AND deleted_at IS NULL",
+            (day,),
+        ).fetchone()
+        if row is None:
+            return {"written": False, "date": day}
+        import json
+
+        front = json.loads(row["frontmatter_json"] or "{}")
+        return {
+            "written": True,
+            "date": row["entry_date"],
+            "word_count": row["word_count"],
+            "mood": front.get("mood"),
+            "energy": front.get("energy"),
+            "wins": front.get("wins") or [],
+            "gratitude": front.get("gratitude") or [],
+        }
+
+    payload["journal"] = _isolated(_journal_today)
+
+    # Phases C–F: blocks stay explicitly pending, so the UI can render a
+    # stable Today layout without faking data.
     pending = {"status": "pending", "note": "ships in a later phase"}
-    payload["events"] = dict(pending)
     payload["body"] = dict(pending)
     payload["money"] = dict(pending)
-    payload["journal"] = dict(pending)
     return payload
 
 
@@ -165,11 +190,47 @@ def weekly_review():
         ]
     )
     payload["study"] = _isolated(lambda: {"items": study_service.study_items(_db("grades"))})
-    # "what was done + satisfaction" — the two things explicitly requested;
-    # satisfaction is currently a prompt for the journal, not stored here.
-    payload["satisfaction"] = {"status": "prompt", "prompt": "How satisfied are you with this week?"}
+
+    def _journal_week() -> dict[str, Any]:
+        import json
+
+        rows = conn.execute(
+            "SELECT entry_date, frontmatter_json FROM journal_index "
+            "WHERE entry_date BETWEEN ? AND ? AND deleted_at IS NULL ORDER BY entry_date",
+            (start.isoformat(), end.isoformat()),
+        ).fetchall()
+        wins, gratitude, highlight = [], [], []
+        for row in rows:
+            front = json.loads(row["frontmatter_json"] or "{}")
+            for key, target in (("wins", wins), ("gratitude", gratitude), ("highlight", highlight)):
+                value = front.get(key)
+                if isinstance(value, list):
+                    target.extend({"date": row["entry_date"], "text": str(item)} for item in value)
+                elif value:
+                    target.append({"date": row["entry_date"], "text": str(value)})
+        return {"days_written": len(rows), "wins": wins, "gratitude": gratitude, "highlight": highlight}
+
+    payload["journal_days"] = _isolated(_journal_week)
+
+    def _sleep_mood() -> dict[str, Any]:
+        rows = conn.execute(
+            "SELECT kind, AVG(value_num) AS avg_value, COUNT(*) AS n FROM measurements "
+            "WHERE recorded_date BETWEEN ? AND ? AND source = 'journal' "
+            "AND kind IN ('mood', 'energy', 'sleep_hours', 'weight_kg') GROUP BY kind",
+            (start.isoformat(), end.isoformat()),
+        ).fetchall()
+        return {row["kind"]: {"avg": row["avg_value"], "days": row["n"]} for row in rows}
+
+    payload["sleep_mood"] = _isolated(_sleep_mood)
+    # "what was done + satisfaction" — the two things explicitly requested.
+    payload["satisfaction"] = {
+        "status": "prompt",
+        "prompt": "How satisfied are you with this week?",
+        "journal_days": payload["journal_days"].get("days_written", 0)
+        if isinstance(payload["journal_days"], dict) else 0,
+    }
 
     pending = {"status": "pending", "note": "ships in a later phase"}
-    for key in ("spend_vs_budget", "net_worth_delta", "sleep_mood", "workouts", "journal_days"):
+    for key in ("spend_vs_budget", "net_worth_delta", "workouts"):
         payload[key] = dict(pending)
     return payload

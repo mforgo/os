@@ -238,4 +238,11 @@ def vault_status():
     }
     if journal_dir and journal_dir.is_dir():
         result["entry_count"] = sum(1 for _ in journal_dir.rglob("*.md"))
+    # Phase B: index metadata (counts, last run, pending changes) — never content.
+    try:
+        from app.journal.indexer import journal_status
+
+        result["index"] = journal_status(_db("life"), journal_dir, write_dir)
+    except Exception as exc:  # noqa: BLE001 - vault metadata is best-effort
+        result["index"] = {"error": str(exc)}
     return result

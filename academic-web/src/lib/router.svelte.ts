@@ -1,6 +1,7 @@
 export type RouteName =
   | 'today'
   | 'plan'
+  | 'calendar'
   | 'time'
   | 'money'
   | 'body'
@@ -29,6 +30,9 @@ const ROUTES: Record<string, RouteName> = {
   '/': 'today',
   '/today': 'today',
   '/plan': 'plan',
+  '/calendar': 'calendar',
+  '/calendar/week': 'calendar',
+  '/calendar/day': 'calendar',
   '/time': 'time',
   '/money': 'money',
   '/body': 'body',
@@ -101,13 +105,20 @@ export interface NavGroup {
 /**
  * Life OS navigation (design/10 §10.17): Today · Plan · Time · Money · Body ·
  * Mind · Life · Study · System. Study and System keep the existing academic
- * views; the other domains are Phase A entry points whose deeper views ship in
- * later phases. Czech labels are used where they read naturally.
+ * views; Calendar and Time ship in Phase B, the other domains are entry points
+ * whose deeper views arrive in later phases. Czech labels are used where they
+ * read naturally.
  */
 export const navGroups: NavGroup[] = [
   { label: 'Today', items: [{ path: '/today', label: 'Today · Dnes', route: 'today', icon: 'spark' }] },
   { label: 'Plan', items: [{ path: '/plan', label: 'Plán', route: 'plan', icon: 'check' }] },
-  { label: 'Time', items: [{ path: '/time', label: 'Čas', route: 'time', icon: 'clock' }] },
+  {
+    label: 'Time',
+    items: [
+      { path: '/time', label: 'Čas', route: 'time', icon: 'clock' },
+      { path: '/calendar', label: 'Kalendář', route: 'calendar', icon: 'calendar' },
+    ],
+  },
   { label: 'Money', items: [{ path: '/money', label: 'Peníze', route: 'money', icon: 'calculator' }] },
   { label: 'Body', items: [{ path: '/body', label: 'Tělo', route: 'body', icon: 'flame' }] },
   { label: 'Mind', items: [{ path: '/mind', label: 'Mysl', route: 'mind', icon: 'book' }] },

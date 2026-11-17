@@ -346,7 +346,8 @@ def test_today_isolates_module_failures(app: Flask, monkeypatch: pytest.MonkeyPa
     assert "error" in payload["plan"]
     assert "study" in payload  # other blocks still present
     assert "deadlines" in payload
-    assert payload["events"]["status"] == "pending"
+    # Phase B: Today events are real agenda rows; failure isolation still holds.
+    assert isinstance(payload["events"], list)
 
 
 def test_weekly_review_shape(app: Flask) -> None:

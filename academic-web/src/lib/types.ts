@@ -831,3 +831,119 @@ export interface ModuleToggle {
   name: string;
   enabled: boolean;
 }
+
+// ---------------------------------------------------------------------------
+// Life OS (design/10) — Time: calendars, events and time entries.
+// ---------------------------------------------------------------------------
+
+export interface TimeCalendar {
+  id: number;
+  name: string;
+  kind: string;
+  source: string;
+  external_id: string | null;
+  color: string | null;
+  writeable: boolean;
+  enabled: boolean;
+  sync_cursor: string | null;
+  last_sync_at: string | null;
+  push_target: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CalendarEvent {
+  id: number;
+  calendar_id: number;
+  uid: string;
+  title: string;
+  description: string | null;
+  location: string | null;
+  start_at: string | null;
+  end_at: string | null;
+  all_day: boolean;
+  start_date: string | null;
+  end_date: string | null;
+  tz: string | null;
+  status: string;
+  source: string;
+  meta: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CalendarEventInput {
+  calendar_id: number;
+  title: string;
+  description?: string | null;
+  location?: string | null;
+  start_at?: string | null;
+  end_at?: string | null;
+  all_day?: boolean;
+  start_date?: string | null;
+  end_date?: string | null;
+}
+
+export interface CalendarSyncResult {
+  status: string;
+  added: number;
+  updated: number;
+  removed: number;
+}
+
+export interface AgendaDay {
+  date: string;
+  events: CalendarEvent[];
+}
+
+export interface AgendaPayload {
+  date: string;
+  days: AgendaDay[];
+}
+
+export interface FreeSlot {
+  start_at: string;
+  end_at: string;
+  minutes: number;
+}
+
+export interface TimeEntry {
+  id: number;
+  commitment_id: number | null;
+  project_id: number | null;
+  title: string;
+  started_at: string;
+  ended_at: string | null;
+  duration_min: number | null;
+  note: string | null;
+  source: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TimeEntryInput {
+  title: string;
+  commitment_id?: number | null;
+  project_id?: number | null;
+  started_at?: string;
+  ended_at?: string | null;
+  duration_min?: number | null;
+  note?: string | null;
+}
+
+export type SummaryGroup = 'day' | 'project' | 'area';
+
+export interface TimeSummaryRow {
+  key: string;
+  minutes: number;
+  manual_minutes: number;
+  derived_minutes: number;
+}
+
+export interface TimeSummary {
+  from: string;
+  to: string;
+  group_by: SummaryGroup;
+  rows: TimeSummaryRow[];
+  total_minutes: number;
+}

@@ -7,6 +7,7 @@
   import { auth } from './lib/stores/auth.svelte';
   import Admin from './views/Admin.svelte';
   import Analytics from './views/Analytics.svelte';
+  import Calendar from './views/Calendar.svelte';
   import Cards from './views/Cards.svelte';
   import Dashboard from './views/Dashboard.svelte';
   import Decks from './views/Decks.svelte';
@@ -20,6 +21,7 @@
   import Review from './views/Review.svelte';
   import Skills from './views/Skills.svelte';
   import Study from './views/Study.svelte';
+  import Time from './views/Time.svelte';
   import Today from './views/Today.svelte';
 
   const route = $derived(router.current);
@@ -53,19 +55,10 @@
       <Today />
     {:else if route.name === 'plan'}
       <Plan />
+    {:else if route.name === 'calendar'}
+      <Calendar />
     {:else if route.name === 'time'}
-      <PhasePlaceholder
-        eyebrow="Čas · Time"
-        title="Čas."
-        phase="Phase B"
-        icon="clock"
-        description="Track where the hours go, without turning timekeeping into a second job."
-        highlights={[
-          'Calendar — local events and read-only remote calendars',
-          'Derived time totals plus a manual start/stop timer',
-          'One active timer, one view of the day',
-        ]}
-      />
+      <Time />
     {:else if route.name === 'money'}
       <PhasePlaceholder
         eyebrow="Peníze · Money"

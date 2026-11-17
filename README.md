@@ -33,7 +33,7 @@ os/
 
 ## Status
 
-Status: original academic phases 4–5 implemented, phase 6 hardening in progress; Life OS Phase A (foundation + Plan/Today) implemented per [design/10-life-os.md](design/10-life-os.md). Later Life OS domains ship in phases B–F. Phase 7 (OSS release) pending.
+Status: original academic phases 4–5 implemented, phase 6 hardening in progress; Life OS Phase A (foundation + Plan/Today) and Phase B (Time + Obsidian Journal) implemented per [design/10-life-os.md](design/10-life-os.md). Remaining Life OS domains ship in phases C–F. Phase 7 (OSS release) pending.
 
 ## Design before building
 

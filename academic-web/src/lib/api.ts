@@ -1,10 +1,14 @@
 import type {
+  AgendaPayload,
   ApkgImportResult,
   Area,
   Attachment,
   AttachmentList,
   AuthStatus,
   BoardView,
+  CalendarEvent,
+  CalendarEventInput,
+  CalendarSyncResult,
   CalendarView,
   Card,
   CardPage,
@@ -16,6 +20,7 @@ import type {
   ExportCreated,
   ExportEntry,
   ExportList,
+  FreeSlot,
   Goal,
   HabitAdherenceReport,
   Health,
@@ -50,7 +55,12 @@ import type {
   StudyRefreshResult,
   StudyRequirementInput,
   StudyRequirementsResult,
+  SummaryGroup,
   Tag,
+  TimeCalendar,
+  TimeEntry,
+  TimeEntryInput,
+  TimeSummary,
   TodayPayload,
   WeeklyReview,
 } from './types';
@@ -802,6 +812,98 @@ export class ApiClient {
 
   completeStudyItem(ref: string, note?: string): Promise<StudyItem> {
     return this.post<StudyItem>(`/plan/study-items/${encodeURIComponent(ref)}/complete`, { note });
+  }
+
+  // -- Life OS: Time --------------------------------------------------------
+
+  listCalendars(): Promise<{ calendars: TimeCalendar[] }> {
+    return this.get<{ calendars: TimeCalendar[] }>('/time/calendars');
+  }
+
+  createCalendar(input: {
+    name: string;
+    kind?: string;
+    source?: string;
+    color?: string | null;
+  }): Promise<TimeCalendar> {
+    return this.post<TimeCalendar>('/time/calendars', input);
+  }
+
+  updateCalendar(id: number, input: Record<string, unknown>): Promise<TimeCalendar> {
+    return this.patch<TimeCalendar>(`/time/calendars/${id}`, input);
+  }
+
+  deleteCalendar(id: number): Promise<void> {
+    return this.delete(`/time/calendars/${id}`);
+  }
+
+  syncCalendar(id: number): Promise<CalendarSyncResult> {
+    return this.post<CalendarSyncResult>(`/time/calendars/${id}/sync`, {});
+  }
+
+  listEvents(query: {
+    from?: string;
+    to?: string;
+    calendar?: number;
+    q?: string;
+    limit?: number;
+  } = {}): Promise<{ events: CalendarEvent[] }> {
+    return this.get<{ events: CalendarEvent[] }>('/time/events', query);
+  }
+
+  createEvent(input: CalendarEventInput): Promise<CalendarEvent> {
+    return this.post<CalendarEvent>('/time/events', input);
+  }
+
+  updateEvent(id: number, input: Partial<CalendarEventInput>): Promise<CalendarEvent> {
+    return this.patch<CalendarEvent>(`/time/events/${id}`, input);
+  }
+
+  deleteEvent(id: number): Promise<void> {
+    return this.delete(`/time/events/${id}`);
+  }
+
+  getAgenda(date?: string, days?: number): Promise<AgendaPayload> {
+    return this.get<AgendaPayload>('/time/agenda', { date, days });
+  }
+
+  getFreeSlots(from: string, to: string, minutes = 30): Promise<{ slots: FreeSlot[] }> {
+    return this.get<{ slots: FreeSlot[] }>('/time/free-slots', { from, to, minutes });
+  }
+
+  listEntries(query: { from?: string; to?: string; limit?: number } = {}): Promise<{
+    entries: TimeEntry[];
+  }> {
+    return this.get<{ entries: TimeEntry[] }>('/time/entries', query);
+  }
+
+  createEntry(input: TimeEntryInput): Promise<TimeEntry> {
+    return this.post<TimeEntry>('/time/entries', input);
+  }
+
+  /** Starts the single active timer; the server rejects a second running entry. */
+  startTimer(input: { title?: string } = {}): Promise<TimeEntry> {
+    return this.post<TimeEntry>('/time/entries/start', input);
+  }
+
+  updateEntry(id: number, input: Partial<TimeEntryInput>): Promise<TimeEntry> {
+    return this.patch<TimeEntry>(`/time/entries/${id}`, input);
+  }
+
+  deleteEntry(id: number): Promise<void> {
+    return this.delete(`/time/entries/${id}`);
+  }
+
+  stopEntry(id: number): Promise<TimeEntry> {
+    return this.post<TimeEntry>(`/time/entries/${id}/stop`, {});
+  }
+
+  getTimeSummary(query: {
+    from?: string;
+    to?: string;
+    group_by?: SummaryGroup;
+  }): Promise<TimeSummary> {
+    return this.get<TimeSummary>('/time/summary', query);
   }
 
   // -- Life OS: System ------------------------------------------------------

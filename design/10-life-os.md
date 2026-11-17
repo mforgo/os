@@ -818,8 +818,8 @@ integrations, dark mode, widget layout.
 - **O4. Timer — resolved:** simple start/stop with pause, one active timer at a time.
 - **O5. Study completion — resolved:** completing a study item from Plan writes to
   `grades.db` through the study service; Plan does not own a copy.
-- **O6. Email notifications:** need SMTP host/port/user/password and a recipient
-  address when Phase A ships.
+- **O6. Email notifications — resolved:** Gmail SMTP with App Password on
+  `forgomichal@gmail.com` (port 587 + STARTTLS); live dispatch verified.
 - **O7. Fitbit — resolved:** device is Fitbit Air, providing steps, HR and HRV (plus
   sleep). Weight/BP remain manual. Path: Fitbit Web API, manual fallback.
 - **O8. "Other" measurements:** add via vocabulary when they come up; no schema change.
@@ -832,6 +832,12 @@ integrations, dark mode, widget layout.
   `learning_tracks`, `documents`, `notifications`, `vocabularies`; importance/urgency
   priority; study union; email-first finance; one-way calendar push; Core/Full DoD.
   O2 and O7 resolved (Area is the why; Fitbit Air supplies steps/HR/HRV). Awaiting O1, O3–O6.
+- 2026-11-17: Phase A shipped — foundation + Plan/Today; O6 resolved with Gmail
+  App Password on the `forgomichal@gmail.com` account (email dispatch verified live).
+- 2026-11-17: Phase B shipped — Time (calendars, ICS sync, events, timer, derived
+  summaries, one-way push outbox) and Journal (Obsidian indexer, `_system` summary,
+  Today/weekly-review integration). Calendar push sink is currently the exactly-once
+  outbox; the Google Calendar API adapter remains a Phase G integration task.
 
 - 2026-11-17: v2.1 — `why` dropped from commitments (O2); Fitbit Air replaces Aria Air
   in Body and integrations (O7).

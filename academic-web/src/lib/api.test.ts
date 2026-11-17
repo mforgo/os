@@ -160,3 +160,88 @@ describe('exportEntries', () => {
     expect(exportEntries(list).map((entry) => entry.export_id)).toEqual(['new', 'old']);
   });
 });
+
+describe('Life OS time API', () => {
+  function clientFor(fetchMock: ReturnType<typeof vi.fn>): ApiClient {
+    return new ApiClient({
+      baseUrl: '/api/v1',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+  }
+
+  it('loads calendars and passes the event range and filters as query params', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ calendars: [] }))
+      .mockResolvedValueOnce(json({ events: [] }));
+    const client = clientFor(fetchMock);
+
+    expect(await client.listCalendars()).toEqual({ calendars: [] });
+    await client.listEvents({
+      from: '2026-11-16T00:00:00',
+      to: '2026-11-22T23:59:59',
+      calendar: 3,
+      q: 'exam',
+    });
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/time/calendars');
+    const url = new URL(fetchMock.mock.calls[1][0] as string, 'http://localhost');
+    expect(url.pathname).toBe('/api/v1/time/events');
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      from: '2026-11-16T00:00:00',
+      to: '2026-11-22T23:59:59',
+      calendar: '3',
+      q: 'exam',
+    });
+  });
+
+  it('creates local events, starts the single timer and stops a running entry', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ id: 7, title: 'Study' }))
+      .mockResolvedValueOnce(json({ id: 11, ended_at: null }))
+      .mockResolvedValueOnce(json({ id: 11, ended_at: '2026-11-17T10:00:00Z' }));
+    const client = clientFor(fetchMock);
+
+    await client.createEvent({ calendar_id: 1, title: 'Study', start_at: '2026-11-17T09:00:00' });
+    await client.startTimer({ title: 'Writing' });
+    await client.stopEntry(11);
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/time/events');
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('POST');
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
+      calendar_id: 1,
+      title: 'Study',
+      start_at: '2026-11-17T09:00:00',
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/time/entries/start');
+    expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toEqual({ title: 'Writing' });
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/v1/time/entries/11/stop');
+    expect(fetchMock.mock.calls[2][1]?.method).toBe('POST');
+  });
+
+  it('requests agenda, free slots and summaries with the expected shapes', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ date: '2026-11-17', days: [] }))
+      .mockResolvedValueOnce(json({ slots: [] }))
+      .mockResolvedValueOnce(json({ total_minutes: 0, rows: [] }));
+    const client = clientFor(fetchMock);
+
+    await client.getAgenda('2026-11-17', 7);
+    await client.getFreeSlots('2026-11-17T00:00:00', '2026-11-17T23:59:59', 30);
+    await client.getTimeSummary({ from: '2026-11-11', to: '2026-11-17', group_by: 'day' });
+
+    const agendaUrl = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(agendaUrl.pathname).toBe('/api/v1/time/agenda');
+    expect(Object.fromEntries(agendaUrl.searchParams)).toEqual({ date: '2026-11-17', days: '7' });
+
+    const slotsUrl = new URL(fetchMock.mock.calls[1][0] as string, 'http://localhost');
+    expect(slotsUrl.pathname).toBe('/api/v1/time/free-slots');
+    expect(slotsUrl.searchParams.get('minutes')).toBe('30');
+
+    const summaryUrl = new URL(fetchMock.mock.calls[2][0] as string, 'http://localhost');
+    expect(summaryUrl.pathname).toBe('/api/v1/time/summary');
+    expect(summaryUrl.searchParams.get('group_by')).toBe('day');
+  });
+});
