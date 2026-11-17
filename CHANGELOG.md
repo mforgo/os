@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- qa: Playwright E2E smoke now passes across all 29 primary views. Fixed a strict-mode regression from the new nav (`Review` vs `Týdenní review · Weekly`) with exact link matching, expanded coverage to every Life OS domain + Integrace · Sources + Týdenní review, and documented the Docker-based E2E invocation for this server. First real browser run: 1 passed.
 - life-os Phase H hardening: fixed stale `%h/mffuk/os` paths in sync-ops systemd units to `%h/os`; added `idx_commitments_deleted_due` (life migration v7) to remove the Today/weekly deadline full-scan; read-only Týdenní review · Weekly view over `/review/weekly` closes the D14 cadence
 - ops: full backup→restore→integrity drill passed in isolation (all six DBs); all live DBs pass `PRAGMA integrity_check`; CouchDB remains localhost-bound (recreate-from-secret-file before exposure is an operator action, secrets never handled in chat)
 - life-os Phase G: Integrations — manual source-sync registry (Google Calendar ICS, Gmail→George .eml, George parser, Fitbit, Strava, SIS, OWL, ownCloud; PSD2/Moodle placeholders) with honest ok/skipped/error status, kill switch, secret-free config/manual-fallback hints and a System → Integrace · Sources UI; unconfigured sources report skipped, never fake success

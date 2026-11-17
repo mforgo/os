@@ -71,6 +71,25 @@ With no PIN/TOTP configured it runs in presence mode; the login screen's
 | `npm run preview` | Preview the production bundle on port 4173 |
 | `npm run e2e` | Playwright smoke tests (API must be reachable) |
 
+### Running E2E on this server
+
+`npm` is not on PATH here and the checked-in `node_modules` holds Alpine/musl
+Rollup binaries, so run Playwright in its own (glibc) image with a clean install
+and host networking — `--network host` lets the dev server's `/api` proxy reach
+the live API on `127.0.0.1:8080`:
+
+```sh
+docker run --rm --network host \
+  -v "$PWD:/src:ro" \
+  -e E2E_API_URL=http://127.0.0.1:8080 \
+  mcr.microsoft.com/playwright:v1.64.1-noble \
+  sh -c 'mkdir -p /app && cd /src && tar --exclude=node_modules --exclude=.git -cf - . | (cd /app && tar -xf -) && cd /app && npm ci --no-audit --no-fund && npm run e2e'
+```
+
+The smoke navigates every primary view (including the Life OS domains and
+Integrace · Sources + Týdenní review), uses exact link names so `Review` is not
+ambiguous with `Týdenní review · Weekly`, and asserts no page errors or HTTP 5xx.
+
 ## Production container
 
 The image is a two-stage build: Node builds `dist/`, then nginx serves it and

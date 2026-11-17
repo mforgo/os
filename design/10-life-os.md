@@ -875,7 +875,9 @@ beyond what it captures automatically.
   backup→restore→integrity drill passed in isolation (all six DBs); every DB
   passes `PRAGMA integrity_check`. CouchDB stays localhost-bound: recreating it
   from `secrets/obsidian-sync.env` remains an operator action before any exposure
-  beyond localhost/Tailscale (credentials are never handled in chat).
+  beyond localhost/Tailscale (credentials are never handled in chat). The
+  Playwright smoke passed in a real Chromium across all 29 primary views; exact
+  link matching resolves the `Review` / `Týdenní review · Weekly` ambiguity.
 
 - 2026-11-17: v2.1 — `why` dropped from commitments (O2); Fitbit Air replaces Aria Air
   in Body and integrations (O7).
