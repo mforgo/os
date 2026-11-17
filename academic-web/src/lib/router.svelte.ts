@@ -13,6 +13,9 @@ export type RouteName =
   | 'body-workouts'
   | 'body-nutrition'
   | 'mind'
+  | 'mind-journal'
+  | 'mind-reading'
+  | 'mind-learning'
   | 'life'
   | 'dashboard'
   | 'review'
@@ -51,6 +54,9 @@ const ROUTES: Record<string, RouteName> = {
   '/body/workouts': 'body-workouts',
   '/body/nutrition': 'body-nutrition',
   '/mind': 'mind',
+  '/mind/journal': 'mind-journal',
+  '/mind/reading': 'mind-reading',
+  '/mind/learning': 'mind-learning',
   '/life': 'life',
   '/dashboard': 'dashboard',
   '/review': 'review',
@@ -119,9 +125,9 @@ export interface NavGroup {
 /**
  * Life OS navigation (design/10 §10.17): Today · Plan · Time · Money · Body ·
  * Mind · Life · Study · System. Study and System keep the existing academic
- * views; Time and Money ship in Phases B/C, Body in Phase D. The remaining
- * domains are entry points whose deeper views arrive in later phases. Czech
- * labels are used where they read naturally.
+ * views; Time and Money ship in Phases B/C, Body in Phase D and Mind in Phase E.
+ * The remaining domains are entry points whose deeper views arrive in later
+ * phases. Czech labels are used where they read naturally.
  */
 export const navGroups: NavGroup[] = [
   { label: 'Today', items: [{ path: '/today', label: 'Today · Dnes', route: 'today', icon: 'spark' }] },
@@ -143,7 +149,15 @@ export const navGroups: NavGroup[] = [
       { path: '/body/nutrition', label: 'Výživa', route: 'body-nutrition', icon: 'layers' },
     ],
   },
-  { label: 'Mind', items: [{ path: '/mind', label: 'Mysl', route: 'mind', icon: 'book' }] },
+  {
+    label: 'Mind',
+    items: [
+      { path: '/mind', label: 'Mysl · Mind', route: 'mind', icon: 'book' },
+      { path: '/mind/journal', label: 'Deník · Journal', route: 'mind-journal', icon: 'file' },
+      { path: '/mind/reading', label: 'Čtení · Reading', route: 'mind-reading', icon: 'book' },
+      { path: '/mind/learning', label: 'Učení · Learning', route: 'mind-learning', icon: 'graduation' },
+    ],
+  },
   { label: 'Life', items: [{ path: '/life', label: 'Život', route: 'life', icon: 'layers' }] },
   {
     label: 'Study',

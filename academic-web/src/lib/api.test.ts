@@ -463,3 +463,108 @@ describe('Life OS body API', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/body/foods/search?q=tvaroh');
   });
 });
+
+describe('Life OS mind API', () => {
+  function clientFor(fetchMock: ReturnType<typeof vi.fn>): ApiClient {
+    return new ApiClient({
+      baseUrl: '/api/v1',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+  }
+
+  it('reads the journal index, one day and runs a reindex', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ entries: [] }))
+      .mockResolvedValueOnce(json({ date: '2026-11-17', written: true, content: '# Den' }))
+      .mockResolvedValueOnce(json({ indexed: 3, removed: 1, warnings: [] }));
+    const client = clientFor(fetchMock);
+
+    expect(await client.listJournal('2026-11-16', '2026-11-22')).toEqual({ entries: [] });
+    const detail = await client.getJournalEntry('2026-11-17');
+    expect(await client.reindexJournal()).toEqual({ indexed: 3, removed: 1, warnings: [] });
+
+    const indexUrl = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(indexUrl.pathname).toBe('/api/v1/mind/journal');
+    expect(Object.fromEntries(indexUrl.searchParams)).toEqual({
+      from: '2026-11-16',
+      to: '2026-11-22',
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/mind/journal/2026-11-17');
+    expect(detail.content).toBe('# Den');
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/v1/mind/journal/reindex');
+    expect(fetchMock.mock.calls[2][1]?.method).toBe('POST');
+  });
+
+  it('filters reading items and creates, patches and deletes them', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ items: [] }))
+      .mockResolvedValueOnce(json({ id: 5, kind: 'book', title: 'Dune' }))
+      .mockResolvedValueOnce(json({ id: 5, status: 'reading', progress_pct: 40 }))
+      .mockResolvedValueOnce(json({ ok: true }));
+    const client = clientFor(fetchMock);
+
+    expect(
+      await client.listReading({ kind: 'book', status: 'reading', q: 'Dune' }),
+    ).toEqual({ items: [] });
+    await client.createReading({ kind: 'book', title: 'Dune', status: 'planned' });
+    await client.updateReading(5, { status: 'reading', progress_pct: 40 });
+    await client.deleteReading(5);
+
+    const listUrl = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(listUrl.pathname).toBe('/api/v1/mind/reading');
+    expect(Object.fromEntries(listUrl.searchParams)).toEqual({
+      kind: 'book',
+      status: 'reading',
+      q: 'Dune',
+    });
+    expect(fetchMock.mock.calls[1][1]?.method).toBe('POST');
+    expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toEqual({
+      kind: 'book',
+      title: 'Dune',
+      status: 'planned',
+    });
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/v1/mind/reading/5');
+    expect(fetchMock.mock.calls[2][1]?.method).toBe('PATCH');
+    expect(JSON.parse(fetchMock.mock.calls[2][1]?.body as string)).toEqual({
+      status: 'reading',
+      progress_pct: 40,
+    });
+    expect(fetchMock.mock.calls[3][0]).toBe('/api/v1/mind/reading/5');
+    expect(fetchMock.mock.calls[3][1]?.method).toBe('DELETE');
+  });
+
+  it('filters learning tracks and creates, patches and deletes them', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ tracks: [] }))
+      .mockResolvedValueOnce(json({ id: 2, name: 'German', domain: 'language' }))
+      .mockResolvedValueOnce(json({ id: 2, status: 'paused' }))
+      .mockResolvedValueOnce(json({ ok: true }));
+    const client = clientFor(fetchMock);
+
+    expect(await client.listLearning({ domain: 'language', status: 'active' })).toEqual({
+      tracks: [],
+    });
+    await client.createLearning({ name: 'German', domain: 'language', deck_id: 7 });
+    await client.updateLearning(2, { status: 'paused' });
+    await client.deleteLearning(2);
+
+    const listUrl = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(listUrl.pathname).toBe('/api/v1/mind/learning');
+    expect(Object.fromEntries(listUrl.searchParams)).toEqual({
+      domain: 'language',
+      status: 'active',
+    });
+    expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toEqual({
+      name: 'German',
+      domain: 'language',
+      deck_id: 7,
+    });
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/v1/mind/learning/2');
+    expect(fetchMock.mock.calls[2][1]?.method).toBe('PATCH');
+    expect(fetchMock.mock.calls[3][0]).toBe('/api/v1/mind/learning/2');
+    expect(fetchMock.mock.calls[3][1]?.method).toBe('DELETE');
+  });
+});

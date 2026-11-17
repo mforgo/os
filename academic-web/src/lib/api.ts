@@ -39,6 +39,13 @@ import type {
   JobDetail,
   JobList,
   JobRunResult,
+  JournalDetail,
+  JournalEntry,
+  JournalReindexResult,
+  LearningDomain,
+  LearningStatus,
+  LearningTrack,
+  LearningTrackInput,
   ModuleToggle,
   MoneyAccount,
   MoneyAccountInput,
@@ -61,6 +68,10 @@ import type {
   OwlSyncResult,
   Project,
   Readiness,
+  ReadingItem,
+  ReadingItemInput,
+  ReadingKind,
+  ReadingStatus,
   RecodexStatus,
   RecodexSyncResult,
   Review,
@@ -1159,6 +1170,60 @@ export class ApiClient {
   /** Offline food cache; empty until an Open Food Facts sync has run. */
   searchBodyFoods(q: string): Promise<{ foods: BodyFood[] }> {
     return this.get<{ foods: BodyFood[] }>('/body/foods/search', { q });
+  }
+
+  // -- Life OS: Mind ---------------------------------------------------------
+
+  /** Indexed journal metadata; the vault markdown is read on demand only. */
+  listJournal(from?: string, to?: string): Promise<{ entries: JournalEntry[] }> {
+    return this.get<{ entries: JournalEntry[] }>('/mind/journal', { from, to });
+  }
+
+  getJournalEntry(date: string): Promise<JournalDetail> {
+    return this.get<JournalDetail>(`/mind/journal/${encodeURIComponent(date)}`);
+  }
+
+  reindexJournal(): Promise<JournalReindexResult> {
+    return this.post<JournalReindexResult>('/mind/journal/reindex', {});
+  }
+
+  listReading(query: {
+    kind?: ReadingKind;
+    status?: ReadingStatus;
+    q?: string;
+  } = {}): Promise<{ items: ReadingItem[] }> {
+    return this.get<{ items: ReadingItem[] }>('/mind/reading', query);
+  }
+
+  createReading(input: ReadingItemInput): Promise<ReadingItem> {
+    return this.post<ReadingItem>('/mind/reading', input);
+  }
+
+  updateReading(id: number, input: Partial<ReadingItemInput>): Promise<ReadingItem> {
+    return this.patch<ReadingItem>(`/mind/reading/${id}`, input);
+  }
+
+  deleteReading(id: number): Promise<void> {
+    return this.delete(`/mind/reading/${id}`);
+  }
+
+  listLearning(query: {
+    domain?: LearningDomain;
+    status?: LearningStatus;
+  } = {}): Promise<{ tracks: LearningTrack[] }> {
+    return this.get<{ tracks: LearningTrack[] }>('/mind/learning', query);
+  }
+
+  createLearning(input: LearningTrackInput): Promise<LearningTrack> {
+    return this.post<LearningTrack>('/mind/learning', input);
+  }
+
+  updateLearning(id: number, input: Partial<LearningTrackInput>): Promise<LearningTrack> {
+    return this.patch<LearningTrack>(`/mind/learning/${id}`, input);
+  }
+
+  deleteLearning(id: number): Promise<void> {
+    return this.delete(`/mind/learning/${id}`);
   }
 
   // -- Life OS: System ------------------------------------------------------

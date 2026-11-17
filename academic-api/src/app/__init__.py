@@ -81,6 +81,7 @@ OPTIONAL_RESOURCE_MODULES: tuple[str, ...] = (
     "app.api.time",        # /time — calendars, events, timer (design/10 Phase B)
     "app.api.money",       # /money — accounts, transactions, budgets (Phase C)
     "app.api.body",        # /body — measurements, workouts, nutrition (Phase D)
+    "app.api.mind",        # /mind — journal, reading, learning (Phase E)
     "app.api.system",      # /system
     "app.api.today",       # /today, /review
 )

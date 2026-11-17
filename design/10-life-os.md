@@ -854,6 +854,9 @@ beyond what it captures automatically.
   nutrition entries, food-cache search, derived summary). Today/weekly review
   now show weight, sleep, mood/energy, workouts and macros. Medical records
   remain gated behind `OS_MEDICAL_ENABLED` until encrypted export delivery (D8).
+- 2026-11-17: Phase E shipped — Mind (journal vault views with path guard and
+  reindex, reading lifecycle with progress/rating, learning tracks with soft
+  `deck_id` into `cards.db`). Weekly review now includes reading progress.
 
 - 2026-11-17: v2.1 — `why` dropped from commitments (O2); Fitbit Air replaces Aria Air
   in Body and integrations (O7).

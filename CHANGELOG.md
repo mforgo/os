@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- life-os Phase E: Mind domain — journal vault views (path-guarded content + reindex), reading lifecycle with progress/rating, learning tracks with soft deck reference (no `cards.db` schema change); weekly review now includes reading progress
 - life-os Phase D: Body domain — vocabulary-driven measurements (device/form/journal sources), workouts with derived duration + checksum, nutrition entries, offline food search and a derived day/week/month summary
 - life-os Phase D: Today and weekly review now show weight, sleep, mood/energy, workouts and macros; medical records gated behind `OS_MEDICAL_ENABLED` (D8)
 - life-os Phase C: Money domain — integer minor units + ISO-4217 (D7), accounts, balance snapshots, categories, transactions with canonical dedupe hash, rules, budgets, net worth and derived insights

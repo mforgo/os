@@ -41,7 +41,7 @@ This document is the index for the full design plan requested: a complete techni
 7. [07-operations.md](./07-operations.md) — Backups (3-2-1), monitoring/alerting (healthchecks.io + local), data export, retention, runbooks
 8. [08-roadmap.md](./08-roadmap.md) — Phased plan with acceptance criteria, time-boxed spikes, parallelization, definition of done
 9. [09-math-skill-tree.md](./09-math-skill-tree.md) — Math skill tree: solve-to-unlock problem-based progression, MFF first-year spine (Hencl MA 1 / Stovíček LA 1 / Fiala DM) + Řešitel competition gates
-10. [10-life-os.md](./10-life-os.md) — Whole-life Personal OS: Plan/Time/Money/Body/Mind/Life domains, Obsidian journal contract, integrations, data model, phases and acceptance criteria (Phases A–D implemented)
+10. [10-life-os.md](./10-life-os.md) — Whole-life Personal OS: Plan/Time/Money/Body/Mind/Life domains, Obsidian journal contract, integrations, data model, phases and acceptance criteria (Phases A–E implemented)
 
 ## 5. Decision Log
 

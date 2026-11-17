@@ -1433,3 +1433,105 @@ export interface BodyFood {
   carbs_100g: number | null;
   fat_100g: number | null;
 }
+
+// ---------------------------------------------------------------------------
+// Life OS (design/10) — Mind: journal index, reading queue, learning tracks.
+// The markdown file stays canonical for journal content; the API serves only
+// indexed metadata plus an on-demand content read.
+// ---------------------------------------------------------------------------
+
+export type ReadingKind = 'book' | 'paper' | 'course' | 'podcast' | 'other' | (string & {});
+export type ReadingStatus = 'planned' | 'reading' | 'finished' | 'abandoned' | (string & {});
+export type LearningDomain = 'language' | 'cert' | 'math' | 'quantum' | 'other' | (string & {});
+export type LearningStatus = 'active' | 'paused' | 'done' | (string & {});
+
+/** Frontmatter is plain YAML data; unknown keys are tolerated. */
+export type JournalFrontmatter = Record<string, string | string[] | number | null | undefined>;
+
+/** One row from GET /mind/journal — metadata only, never the markdown body. */
+export interface JournalEntry {
+  date: string;
+  title: string;
+  path: string;
+  word_count: number;
+  mood: number | string | null;
+  energy: number | string | null;
+  wins: string[];
+  gratitude: string[];
+  highlight: string | null;
+  tags: string[];
+}
+
+/** GET /mind/journal/:date — `content` is the raw markdown from the vault. */
+export interface JournalDetail {
+  date: string;
+  written: boolean;
+  title: string;
+  path: string;
+  word_count: number;
+  frontmatter: JournalFrontmatter;
+  content: string | null;
+}
+
+export interface JournalReindexResult {
+  indexed: number;
+  removed: number;
+  warnings: string[];
+}
+
+export interface ReadingItem {
+  id: number;
+  kind: ReadingKind;
+  title: string;
+  creator: string | null;
+  status: ReadingStatus;
+  started_on: string | null;
+  finished_on: string | null;
+  rating: number | null;
+  notes: string | null;
+  quotes: string | null;
+  progress_pct: number | null;
+  external_ref: string | null;
+  meta: Record<string, unknown>;
+  source: string;
+}
+
+export interface ReadingItemInput {
+  kind?: ReadingKind;
+  title: string;
+  creator?: string | null;
+  status?: ReadingStatus;
+  started_on?: string | null;
+  finished_on?: string | null;
+  rating?: number | null;
+  notes?: string | null;
+  quotes?: string | null;
+  progress_pct?: number | null;
+  external_ref?: string | null;
+  meta?: Record<string, unknown>;
+  source?: string;
+}
+
+export interface LearningTrack {
+  id: number;
+  name: string;
+  domain: LearningDomain;
+  deck_id: number | null;
+  area_id: number | null;
+  status: LearningStatus;
+  notes: string | null;
+  target_date: string | null;
+  deck_name: string | null;
+  meta: Record<string, unknown>;
+}
+
+export interface LearningTrackInput {
+  name: string;
+  domain?: LearningDomain;
+  deck_id?: number | null;
+  area_id?: number | null;
+  status?: LearningStatus;
+  notes?: string | null;
+  target_date?: string | null;
+  meta?: Record<string, unknown>;
+}

@@ -244,6 +244,27 @@ def weekly_review():
 
     payload["journal_days"] = _isolated(_journal_week)
 
+    def _reading_week() -> dict[str, Any]:
+        from app.mind import service as mind_service
+
+        items = mind_service.reading_items(conn)
+        window = (start.isoformat(), end.isoformat())
+        return {
+            "finished": [
+                {"id": item["id"], "title": item["title"], "rating": item["rating"]}
+                for item in items
+                if item["status"] == "finished"
+                and item["finished_on"] and window[0] <= item["finished_on"] <= window[1]
+            ],
+            "in_progress": [
+                {"id": item["id"], "title": item["title"], "progress_pct": item["progress_pct"]}
+                for item in items if item["status"] == "reading"
+            ],
+            "planned": len([item for item in items if item["status"] == "planned"]),
+        }
+
+    payload["reading"] = _isolated(_reading_week)
+
     def _sleep_mood() -> dict[str, Any]:
         rows = conn.execute(
             "SELECT kind, AVG(value_num) AS avg_value, COUNT(*) AS n FROM measurements "

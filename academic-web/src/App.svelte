@@ -18,6 +18,10 @@
   import Export from './views/Export.svelte';
   import Import from './views/Import.svelte';
   import Login from './views/Login.svelte';
+  import Mind from './views/Mind.svelte';
+  import MindJournal from './views/MindJournal.svelte';
+  import MindLearning from './views/MindLearning.svelte';
+  import MindReading from './views/MindReading.svelte';
   import Money from './views/Money.svelte';
   import MoneyBudgets from './views/MoneyBudgets.svelte';
   import MoneyInsights from './views/MoneyInsights.svelte';
@@ -87,18 +91,13 @@
     {:else if route.name === 'body-nutrition'}
       <BodyNutrition />
     {:else if route.name === 'mind'}
-      <PhasePlaceholder
-        eyebrow="Mysl · Mind"
-        title="Mysl."
-        phase="Phase E"
-        icon="book"
-        description="Journaling stays in Obsidian; the OS only connects to it and keeps a system mirror."
-        highlights={[
-          'Daily system journal written under Journal/_system/',
-          'Obsidian wikilink from your daily note',
-          'Mood and reflection signals, opt-in',
-        ]}
-      />
+      <Mind />
+    {:else if route.name === 'mind-journal'}
+      <MindJournal />
+    {:else if route.name === 'mind-reading'}
+      <MindReading />
+    {:else if route.name === 'mind-learning'}
+      <MindLearning />
     {:else if route.name === 'life'}
       <PhasePlaceholder
         eyebrow="Život · Life"
