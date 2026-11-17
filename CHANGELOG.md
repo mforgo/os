@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Phase 7 (OSS release readiness): audited all four public candidates (`fsrsx`, `apkg2fsrs`, `mffkit`, `sync-ops`) against exit criteria — MIT LICENSE, README with usage example, CI test job all present; benchmarks/migration guides/SIS ethics notes confirmed. Added the missing `fsrsx` quick-start usage example (Python schedule → review, verified against the PyO3 signatures). No remote configured or pushed — publishing remains an operator decision.
 - qa: Playwright E2E smoke now passes across all 29 primary views. Fixed a strict-mode regression from the new nav (`Review` vs `Týdenní review · Weekly`) with exact link matching, expanded coverage to every Life OS domain + Integrace · Sources + Týdenní review, and documented the Docker-based E2E invocation for this server. First real browser run: 1 passed.
 - life-os Phase H hardening: fixed stale `%h/mffuk/os` paths in sync-ops systemd units to `%h/os`; added `idx_commitments_deleted_due` (life migration v7) to remove the Today/weekly deadline full-scan; read-only Týdenní review · Weekly view over `/review/weekly` closes the D14 cadence
 - ops: full backup→restore→integrity drill passed in isolation (all six DBs); all live DBs pass `PRAGMA integrity_check`; CouchDB remains localhost-bound (recreate-from-secret-file before exposure is an operator action, secrets never handled in chat)
