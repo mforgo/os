@@ -137,11 +137,43 @@ def get_today():
 
     payload["journal"] = _isolated(_journal_today)
 
-    # Phases C–F: blocks stay explicitly pending, so the UI can render a
-    # stable Today layout without faking data.
-    pending = {"status": "pending", "note": "ships in a later phase"}
-    payload["body"] = dict(pending)
-    payload["money"] = dict(pending)
+    def _money_today() -> dict[str, Any]:
+        from app.money import service as money_service
+
+        month = day[:7]
+        conn = _db("finance")
+        overview = money_service.overview(conn, month)
+        net = money_service.net_worth(conn)
+        return {
+            "month": month,
+            "spent_minor": overview["expense_minor"],
+            "budget_minor": sum(int(b["amount_minor"]) for b in overview["budgets"]),
+            "net_worth_minor": net["total_minor"],
+            "currency": net["currency"],
+            "uncategorized": len(money_service.uncategorized(conn)),
+        }
+
+    payload["money"] = _isolated(_money_today)
+
+    def _body_today() -> dict[str, Any]:
+        from app.body import service as body_service
+
+        view = body_service.summary(_db("life"), "day", day)
+        measurements = view["measurements"]
+        return {
+            "date": day,
+            "weight_kg": measurements.get("weight_kg", {}).get("latest"),
+            "sleep_hours": measurements.get("sleep_hours", {}).get("latest"),
+            "mood": measurements.get("mood", {}).get("latest"),
+            "energy": measurements.get("energy", {}).get("latest"),
+            "steps": measurements.get("steps", {}).get("latest"),
+            "resting_hr": measurements.get("resting_hr", {}).get("latest"),
+            "hrv": measurements.get("hrv", {}).get("latest"),
+            "workouts": view["workouts"],
+            "nutrition": view["nutrition"],
+        }
+
+    payload["body"] = _isolated(_body_today)
     return payload
 
 
@@ -230,7 +262,34 @@ def weekly_review():
         if isinstance(payload["journal_days"], dict) else 0,
     }
 
-    pending = {"status": "pending", "note": "ships in a later phase"}
-    for key in ("spend_vs_budget", "net_worth_delta", "workouts"):
-        payload[key] = dict(pending)
+    def _spend_vs_budget() -> dict[str, Any]:
+        from app.money import service as money_service
+
+        conn = _db("finance")
+        month = start.strftime("%Y-%m")
+        view = money_service.overview(conn, month)
+        return {
+            "month": month,
+            "income_minor": view["income_minor"],
+            "expense_minor": view["expense_minor"],
+            "by_category": view["by_category"],
+            "budgets": view["budgets"],
+        }
+
+    payload["spend_vs_budget"] = _isolated(_spend_vs_budget)
+    def _net_worth_delta() -> dict[str, Any]:
+        from app.money import service as money_service
+
+        return money_service.net_worth_delta(
+            _db("finance"), start.isoformat(), end.isoformat()
+        )
+
+    payload["net_worth_delta"] = _isolated(_net_worth_delta)
+
+    def _workouts_week() -> dict[str, Any]:
+        from app.body import service as body_service
+
+        return body_service.summary(conn, "week", start.isoformat())["workouts"]
+
+    payload["workouts"] = _isolated(_workouts_week)
     return payload

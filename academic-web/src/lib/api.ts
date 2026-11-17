@@ -5,6 +5,17 @@ import type {
   Attachment,
   AttachmentList,
   AuthStatus,
+  BodyFood,
+  BodyMeasurement,
+  BodyMeasurementBulkResult,
+  BodyMeasurementInput,
+  BodyMeal,
+  BodyNutritionEntry,
+  BodyNutritionInput,
+  BodySummary,
+  BodySummaryPeriod,
+  BodyWorkout,
+  BodyWorkoutInput,
   BoardView,
   CalendarEvent,
   CalendarEventInput,
@@ -29,6 +40,23 @@ import type {
   JobList,
   JobRunResult,
   ModuleToggle,
+  MoneyAccount,
+  MoneyAccountInput,
+  MoneyBalance,
+  MoneyBalanceInput,
+  MoneyBudget,
+  MoneyBudgetInput,
+  MoneyCategory,
+  MoneyCategoryInput,
+  MoneyImportBatch,
+  MoneyImportProfile,
+  MoneyInsights,
+  MoneyNetWorth,
+  MoneyOverview,
+  MoneyRecurring,
+  MoneyRule,
+  MoneyTransaction,
+  MoneyTransactionInput,
   OwlOverview,
   OwlSyncResult,
   Project,
@@ -904,6 +932,233 @@ export class ApiClient {
     group_by?: SummaryGroup;
   }): Promise<TimeSummary> {
     return this.get<TimeSummary>('/time/summary', query);
+  }
+
+  // -- Life OS: Money -------------------------------------------------------
+
+  listMoneyAccounts(): Promise<{ accounts: MoneyAccount[] }> {
+    return this.get<{ accounts: MoneyAccount[] }>('/money/accounts');
+  }
+
+  createMoneyAccount(input: MoneyAccountInput): Promise<MoneyAccount> {
+    return this.post<MoneyAccount>('/money/accounts', input);
+  }
+
+  updateMoneyAccount(id: number, input: Partial<MoneyAccountInput>): Promise<MoneyAccount> {
+    return this.patch<MoneyAccount>(`/money/accounts/${id}`, input);
+  }
+
+  deleteMoneyAccount(id: number): Promise<void> {
+    return this.delete(`/money/accounts/${id}`);
+  }
+
+  listMoneyBalances(): Promise<{ balances: MoneyBalance[] }> {
+    return this.get<{ balances: MoneyBalance[] }>('/money/balances');
+  }
+
+  createMoneyBalance(input: MoneyBalanceInput): Promise<MoneyBalance> {
+    return this.post<MoneyBalance>('/money/balances', input);
+  }
+
+  updateMoneyBalance(id: number, input: Partial<MoneyBalanceInput>): Promise<MoneyBalance> {
+    return this.patch<MoneyBalance>(`/money/balances/${id}`, input);
+  }
+
+  deleteMoneyBalance(id: number): Promise<void> {
+    return this.delete(`/money/balances/${id}`);
+  }
+
+  listMoneyCategories(): Promise<{ categories: MoneyCategory[] }> {
+    return this.get<{ categories: MoneyCategory[] }>('/money/categories');
+  }
+
+  createMoneyCategory(input: MoneyCategoryInput): Promise<MoneyCategory> {
+    return this.post<MoneyCategory>('/money/categories', input);
+  }
+
+  updateMoneyCategory(id: number, input: Partial<MoneyCategoryInput>): Promise<MoneyCategory> {
+    return this.patch<MoneyCategory>(`/money/categories/${id}`, input);
+  }
+
+  deleteMoneyCategory(id: number): Promise<void> {
+    return this.delete(`/money/categories/${id}`);
+  }
+
+  listMoneyTransactions(query: {
+    from?: string;
+    to?: string;
+    account?: number;
+    category?: number;
+    q?: string;
+    limit?: number;
+  } = {}): Promise<{ transactions: MoneyTransaction[] }> {
+    return this.get<{ transactions: MoneyTransaction[] }>('/money/transactions', query);
+  }
+
+  /** Amounts are INTEGER minor units — never send a decimal CZK value here. */
+  createMoneyTransaction(input: MoneyTransactionInput): Promise<MoneyTransaction> {
+    return this.post<MoneyTransaction>('/money/transactions', input);
+  }
+
+  updateMoneyTransaction(
+    id: number,
+    input: Partial<MoneyTransactionInput>,
+  ): Promise<MoneyTransaction> {
+    return this.patch<MoneyTransaction>(`/money/transactions/${id}`, input);
+  }
+
+  deleteMoneyTransaction(id: number): Promise<void> {
+    return this.delete(`/money/transactions/${id}`);
+  }
+
+  importMoneyCsv(input: {
+    filename: string;
+    csv: string;
+    profile_id?: number;
+    account_id?: number;
+  }): Promise<MoneyImportBatch> {
+    return this.post<MoneyImportBatch>('/money/imports', input);
+  }
+
+  getMoneyImport(id: number | string): Promise<MoneyImportBatch> {
+    return this.get<MoneyImportBatch>(`/money/imports/${encodeURIComponent(String(id))}`);
+  }
+
+  listMoneyImportProfiles(): Promise<{ profiles: MoneyImportProfile[] }> {
+    return this.get<{ profiles: MoneyImportProfile[] }>('/money/import-profiles');
+  }
+
+  createMoneyImportProfile(input: {
+    name: string;
+    account_id?: number | null;
+    delimiter?: string;
+    encoding?: string;
+    date_format?: string;
+    decimal_sep?: string;
+    invert_amount?: boolean;
+    skip_rows?: number;
+    column_map_json?: Record<string, unknown>;
+    enabled?: boolean;
+  }): Promise<MoneyImportProfile> {
+    return this.post<MoneyImportProfile>('/money/import-profiles', input);
+  }
+
+  updateMoneyImportProfile(
+    id: number,
+    input: Record<string, unknown>,
+  ): Promise<MoneyImportProfile> {
+    return this.patch<MoneyImportProfile>(`/money/import-profiles/${id}`, input);
+  }
+
+  deleteMoneyImportProfile(id: number): Promise<void> {
+    return this.delete(`/money/import-profiles/${id}`);
+  }
+
+  listMoneyRules(): Promise<{ rules: MoneyRule[] }> {
+    return this.get<{ rules: MoneyRule[] }>('/money/rules');
+  }
+
+  createMoneyRule(input: Record<string, unknown>): Promise<MoneyRule> {
+    return this.post<MoneyRule>('/money/rules', input);
+  }
+
+  updateMoneyRule(id: number, input: Record<string, unknown>): Promise<MoneyRule> {
+    return this.patch<MoneyRule>(`/money/rules/${id}`, input);
+  }
+
+  deleteMoneyRule(id: number): Promise<void> {
+    return this.delete(`/money/rules/${id}`);
+  }
+
+  listMoneyBudgets(): Promise<{ budgets: MoneyBudget[] }> {
+    return this.get<{ budgets: MoneyBudget[] }>('/money/budgets');
+  }
+
+  upsertMoneyBudget(input: MoneyBudgetInput): Promise<MoneyBudget> {
+    return this.put<MoneyBudget>('/money/budgets', input);
+  }
+
+  getMoneyOverview(month?: string): Promise<MoneyOverview> {
+    return this.get<MoneyOverview>('/money/overview', { month });
+  }
+
+  getNetWorth(): Promise<MoneyNetWorth> {
+    return this.get<MoneyNetWorth>('/money/net-worth');
+  }
+
+  listMoneyRecurring(): Promise<{ series: MoneyRecurring[] }> {
+    return this.get<{ series: MoneyRecurring[] }>('/money/recurring');
+  }
+
+  getMoneyInsights(): Promise<MoneyInsights> {
+    return this.get<MoneyInsights>('/money/insights');
+  }
+
+  listUncategorized(): Promise<{ transactions: MoneyTransaction[] }> {
+    return this.get<{ transactions: MoneyTransaction[] }>('/money/uncategorized');
+  }
+
+  // -- Life OS: Body --------------------------------------------------------
+
+  listBodyMeasurements(
+    query: { kind?: string; from?: string; to?: string; limit?: number } = {},
+  ): Promise<{ measurements: BodyMeasurement[] }> {
+    return this.get<{ measurements: BodyMeasurement[] }>('/body/measurements', query);
+  }
+
+  createBodyMeasurement(input: BodyMeasurementInput): Promise<BodyMeasurement> {
+    return this.post<BodyMeasurement>('/body/measurements', input);
+  }
+
+  bulkBodyMeasurements(input: {
+    measurements: BodyMeasurementInput[];
+  }): Promise<BodyMeasurementBulkResult> {
+    return this.post<BodyMeasurementBulkResult>('/body/measurements/bulk', input);
+  }
+
+  getBodySummary(period: BodySummaryPeriod = 'week', date?: string): Promise<BodySummary> {
+    return this.get<BodySummary>('/body/summary', { period, date });
+  }
+
+  listBodyWorkouts(
+    query: { from?: string; to?: string; kind?: string; limit?: number } = {},
+  ): Promise<{ workouts: BodyWorkout[] }> {
+    return this.get<{ workouts: BodyWorkout[] }>('/body/workouts', query);
+  }
+
+  createBodyWorkout(input: BodyWorkoutInput): Promise<BodyWorkout> {
+    return this.post<BodyWorkout>('/body/workouts', input);
+  }
+
+  updateBodyWorkout(id: number, input: Partial<BodyWorkoutInput>): Promise<BodyWorkout> {
+    return this.patch<BodyWorkout>(`/body/workouts/${id}`, input);
+  }
+
+  deleteBodyWorkout(id: number): Promise<void> {
+    return this.delete(`/body/workouts/${id}`);
+  }
+
+  listBodyNutrition(
+    query: { from?: string; to?: string; meal?: BodyMeal; limit?: number } = {},
+  ): Promise<{ entries: BodyNutritionEntry[] }> {
+    return this.get<{ entries: BodyNutritionEntry[] }>('/body/nutrition', query);
+  }
+
+  createBodyNutrition(input: BodyNutritionInput): Promise<BodyNutritionEntry> {
+    return this.post<BodyNutritionEntry>('/body/nutrition', input);
+  }
+
+  updateBodyNutrition(id: number, input: Partial<BodyNutritionInput>): Promise<BodyNutritionEntry> {
+    return this.patch<BodyNutritionEntry>(`/body/nutrition/${id}`, input);
+  }
+
+  deleteBodyNutrition(id: number): Promise<void> {
+    return this.delete(`/body/nutrition/${id}`);
+  }
+
+  /** Offline food cache; empty until an Open Food Facts sync has run. */
+  searchBodyFoods(q: string): Promise<{ foods: BodyFood[] }> {
+    return this.get<{ foods: BodyFood[] }>('/body/foods/search', { q });
   }
 
   // -- Life OS: System ------------------------------------------------------

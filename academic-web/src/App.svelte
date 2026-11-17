@@ -7,6 +7,10 @@
   import { auth } from './lib/stores/auth.svelte';
   import Admin from './views/Admin.svelte';
   import Analytics from './views/Analytics.svelte';
+  import Body from './views/Body.svelte';
+  import BodyMeasurements from './views/BodyMeasurements.svelte';
+  import BodyNutrition from './views/BodyNutrition.svelte';
+  import BodyWorkouts from './views/BodyWorkouts.svelte';
   import Calendar from './views/Calendar.svelte';
   import Cards from './views/Cards.svelte';
   import Dashboard from './views/Dashboard.svelte';
@@ -14,6 +18,11 @@
   import Export from './views/Export.svelte';
   import Import from './views/Import.svelte';
   import Login from './views/Login.svelte';
+  import Money from './views/Money.svelte';
+  import MoneyBudgets from './views/MoneyBudgets.svelte';
+  import MoneyInsights from './views/MoneyInsights.svelte';
+  import MoneySubscriptions from './views/MoneySubscriptions.svelte';
+  import MoneyTransactions from './views/MoneyTransactions.svelte';
   import Mff from './views/Mff.svelte';
   import NotFound from './views/NotFound.svelte';
   import PhasePlaceholder from './views/PhasePlaceholder.svelte';
@@ -60,31 +69,23 @@
     {:else if route.name === 'time'}
       <Time />
     {:else if route.name === 'money'}
-      <PhasePlaceholder
-        eyebrow="Peníze · Money"
-        title="Peníze."
-        phase="Phase C"
-        icon="calculator"
-        description="Accounts, budgets and recurring flows in integer minor units — no floating-point surprises."
-        highlights={[
-          'Accounts and transactions with ISO-4217 currencies',
-          'Budgets and recurring items',
-          'Encrypted backups before any sensitive data is stored',
-        ]}
-      />
+      <Money />
+    {:else if route.name === 'money-transactions'}
+      <MoneyTransactions />
+    {:else if route.name === 'money-budgets'}
+      <MoneyBudgets />
+    {:else if route.name === 'money-subscriptions'}
+      <MoneySubscriptions />
+    {:else if route.name === 'money-insights'}
+      <MoneyInsights />
     {:else if route.name === 'body'}
-      <PhasePlaceholder
-        eyebrow="Tělo · Body"
-        title="Tělo."
-        phase="Phase D"
-        icon="flame"
-        description="Steps, heart rate, sleep and body metrics from Fitbit Air, with manual weight and blood pressure."
-        highlights={[
-          'Steps, heart rate, resting HR, HRV and sleep',
-          'Manual weight and blood-pressure entries',
-          'Trends, not daily judgement',
-        ]}
-      />
+      <Body />
+    {:else if route.name === 'body-measurements'}
+      <BodyMeasurements />
+    {:else if route.name === 'body-workouts'}
+      <BodyWorkouts />
+    {:else if route.name === 'body-nutrition'}
+      <BodyNutrition />
     {:else if route.name === 'mind'}
       <PhasePlaceholder
         eyebrow="Mysl · Mind"

@@ -395,6 +395,147 @@ def calendar_push_task(ctx: JobContext) -> JobResult:
                      counters={"queued": len(pending), "emitted": emitted})
 
 
+# --- Life OS Phase C: money jobs -------------------------------------------
+
+
+def _finance_context(ctx: JobContext) -> tuple[Any, int | None, int | None]:
+    """Return (finance connection, default account id, default profile id)."""
+    conn = None
+    if ctx.get_db is not None:
+        try:
+            conn = ctx.get_db("finance")
+        except Exception:
+            conn = None
+    cfg = ctx.config
+    account_id = getattr(cfg, "finance_default_account_id", None)
+    profile_id = getattr(cfg, "finance_import_profile_id", None)
+    if account_id is None and os.environ.get("OS_FINANCE_DEFAULT_ACCOUNT_ID"):
+        account_id = int(os.environ["OS_FINANCE_DEFAULT_ACCOUNT_ID"])
+    if profile_id is None and os.environ.get("OS_FINANCE_IMPORT_PROFILE_ID"):
+        profile_id = int(os.environ["OS_FINANCE_IMPORT_PROFILE_ID"])
+    return conn, account_id, profile_id
+
+
+def _processed_dir(drop_dir: Path) -> Path:
+    target = drop_dir / ".processed"
+    target.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def _finance_drop_dir(ctx: JobContext, env_name: str, attr: str, leaf: str) -> Path:
+    raw = (
+        os.environ.get(env_name)
+        or getattr(ctx.config, attr, None)
+        or os.environ.get("ACADEMIC_API_DATA_DIR")
+        or getattr(ctx.config, "data_dir", None)
+    )
+    base = Path(str(raw))
+    return base / "finance" / leaf if base.name != leaf else base
+
+
+def finance_watch_task(ctx: JobContext) -> JobResult:
+    """Import CSV statements dropped into ``OS_FINANCE_IMPORT_DIR``."""
+    logger = _get_logger(ctx)
+    drop_dir = _finance_drop_dir(ctx, "OS_FINANCE_IMPORT_DIR", "finance_import_dir", "inbox")
+    drop_dir.mkdir(parents=True, exist_ok=True)
+    if not drop_dir.is_dir():
+        return JobResult(ok=True, summary=f"finance_watch skipped: {drop_dir} is not a directory",
+                         counters={"files": 0})
+    conn, account_id, profile_id = _finance_context(ctx)
+    if conn is None or account_id is None:
+        return JobResult(ok=False, summary="finance_watch failed: finance DB or account not configured")
+    from app.money import service as money_service
+
+    counters: dict[str, object] = {"files": 0, "inserted": 0, "duplicates": 0, "errors": 0}
+    for path in sorted(drop_dir.glob("*.csv")):
+        try:
+            batch = money_service.import_csv(
+                conn, filename=path.name, csv_text=path.read_text(encoding="utf-8"),
+                account_id=account_id, profile_id=profile_id,
+            )
+            counters["files"] = int(counters["files"]) + 1
+            counters["inserted"] = int(counters["inserted"]) + int(batch["inserted"])
+            counters["duplicates"] = int(counters["duplicates"]) + int(batch["skipped_duplicate"])
+            shutil.move(str(path), str(_processed_dir(drop_dir) / path.name))
+        except Exception as exc:  # noqa: BLE001 - isolate per file
+            counters["errors"] = int(counters["errors"]) + 1
+            logger.warning("finance_watch failed for %s: %s", path.name, exc)
+    return JobResult(ok=int(counters["errors"]) == 0, summary="finance_watch OK", counters=counters)
+
+
+def finance_email_task(ctx: JobContext) -> JobResult:
+    """Parse bank notice ``.eml`` files dropped into ``OS_FINANCE_EMAIL_DIR``.
+
+    A Gmail/IMAP adapter can replace the drop folder later without changing
+    the parser or the idempotent insert path.
+    """
+    logger = _get_logger(ctx)
+    drop_dir = _finance_drop_dir(ctx, "OS_FINANCE_EMAIL_DIR", "finance_email_dir", "email")
+    drop_dir.mkdir(parents=True, exist_ok=True)
+    if not drop_dir.is_dir():
+        return JobResult(ok=True, summary=f"finance_email skipped: {drop_dir} is not a directory",
+                         counters={"files": 0})
+    conn, account_id, _ = _finance_context(ctx)
+    if conn is None or account_id is None:
+        return JobResult(ok=False, summary="finance_email failed: finance DB or account not configured")
+    from email import policy
+    from email.parser import BytesParser
+
+    from app.integrations.george import parse_george_email
+    from app.money import service as money_service
+
+    counters: dict[str, object] = {"files": 0, "inserted": 0, "duplicates": 0, "ignored": 0}
+    for path in sorted(drop_dir.glob("*.eml")):
+        try:
+            message = BytesParser(policy=policy.default).parsebytes(path.read_bytes())
+            subject = str(message.get("subject") or "")
+            body = ""
+            if message.is_multipart():
+                for part in message.walk():
+                    if part.get_content_type() == "text/plain" and not part.is_multipart():
+                        body = str(part.get_content())
+                        break
+            else:
+                body = str(message.get_content())
+            notice = parse_george_email(
+                subject, body, account_hint=str(message.get("from") or "") or None
+            )
+            counters["files"] = int(counters["files"]) + 1
+            if notice is None:
+                counters["ignored"] = int(counters["ignored"]) + 1
+            else:
+                _, inserted = money_service.insert_transaction(
+                    conn,
+                    account_id=account_id,
+                    posted_at=notice["posted_at"],
+                    amount_minor=notice["amount_minor"],
+                    description=notice.get("description") or "",
+                    currency=notice.get("currency") or "CZK",
+                    counterparty=notice.get("counterparty"),
+                    source="george",
+                    external_id=notice.get("external_id"),
+                )
+                counters["inserted" if inserted else "duplicates"] = (
+                    int(counters["inserted" if inserted else "duplicates"]) + 1
+                )
+            shutil.move(str(path), str(_processed_dir(drop_dir) / path.name))
+        except Exception as exc:  # noqa: BLE001 - isolate per message
+            logger.warning("finance_email failed for %s: %s", path.name, exc)
+            counters["ignored"] = int(counters["ignored"]) + 1
+    return JobResult(ok=True, summary="finance_email OK", counters=counters)
+
+
+def finance_recurring_task(ctx: JobContext) -> JobResult:
+    """Promote merchants to recurring series after 3 consistent months."""
+    conn, _, _ = _finance_context(ctx)
+    if conn is None:
+        return JobResult(ok=False, summary="finance_recurring failed: finance DB unavailable")
+    from app.money import service as money_service
+
+    counters = money_service.promote_recurring(conn)
+    return JobResult(ok=True, summary="finance_recurring OK", counters=counters)
+
+
 def register_default_jobs(registry: JobRegistry) -> None:
     registry.register(
         "mff_refresh",
@@ -467,6 +608,31 @@ def register_default_jobs(registry: JobRegistry) -> None:
         calendar_push_task,
         description="one-way local event push (exactly-once outbox)",
         schedule={"type": "interval", "minutes": 15},
+        idempotency_scope="scheduled",
+        enabled_by_default=True,
+    )
+    # Life OS Phase C (design/10 §10.18).
+    registry.register(
+        "finance_watch",
+        finance_watch_task,
+        description="import CSV statements dropped in OS_FINANCE_IMPORT_DIR",
+        schedule={"type": "interval", "minutes": 5},
+        idempotency_scope="scheduled",
+        enabled_by_default=True,
+    )
+    registry.register(
+        "finance_email",
+        finance_email_task,
+        description="parse George bank notices from OS_FINANCE_EMAIL_DIR",
+        schedule={"type": "interval", "minutes": 15},
+        idempotency_scope="scheduled",
+        enabled_by_default=True,
+    )
+    registry.register(
+        "finance_recurring",
+        finance_recurring_task,
+        description="promote recurring series from transaction history",
+        schedule={"type": "cron", "hour": 4, "minute": 0},
         idempotency_scope="scheduled",
         enabled_by_default=True,
     )

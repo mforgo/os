@@ -126,6 +126,21 @@ class AppConfig:
     smtp_user: str = ""
     smtp_password: str = ""
     notify_email: str = ""
+    # Medical records stay hidden by default (design/10 D8): encrypted export
+    # delivery is not implemented yet, so the API 404s unless this flag is on.
+    medical_enabled: bool = False
+
+    def __post_init__(self) -> None:
+        """Medical records need an age recipient before they can be enabled (D8).
+
+        Encrypted export delivery is not implemented yet; enabling medical
+        without a recipient would create data that cannot be backed up safely.
+        Fail at config load rather than silently exposing an unrecoverable store.
+        """
+        if self.medical_enabled and not self.age_recipient.strip():
+            raise ValueError(
+                "OS_MEDICAL_ENABLED=1 requires OS_AGE_RECIPIENT for encrypted backups"
+            )
 
     @classmethod
     def from_env(cls) -> AppConfig:
@@ -172,6 +187,7 @@ class AppConfig:
             smtp_user=os.environ.get("OS_SMTP_USER", "").strip(),
             smtp_password=os.environ.get("OS_SMTP_PASSWORD", ""),
             notify_email=os.environ.get("OS_NOTIFY_EMAIL", "").strip(),
+            medical_enabled=_env_bool("OS_MEDICAL_ENABLED", False),
         )
 
     @classmethod
@@ -204,4 +220,5 @@ class AppConfig:
             "tailscale_only": self.tailscale_only,
             "sis_enabled": self.sis_enabled,
             "sis_automation": self.sis_automation,
+            "medical_enabled": self.medical_enabled,
         }

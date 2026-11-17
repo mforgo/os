@@ -4,7 +4,14 @@ export type RouteName =
   | 'calendar'
   | 'time'
   | 'money'
+  | 'money-transactions'
+  | 'money-budgets'
+  | 'money-subscriptions'
+  | 'money-insights'
   | 'body'
+  | 'body-measurements'
+  | 'body-workouts'
+  | 'body-nutrition'
   | 'mind'
   | 'life'
   | 'dashboard'
@@ -35,7 +42,14 @@ const ROUTES: Record<string, RouteName> = {
   '/calendar/day': 'calendar',
   '/time': 'time',
   '/money': 'money',
+  '/money/transactions': 'money-transactions',
+  '/money/budgets': 'money-budgets',
+  '/money/subscriptions': 'money-subscriptions',
+  '/money/insights': 'money-insights',
   '/body': 'body',
+  '/body/measurements': 'body-measurements',
+  '/body/workouts': 'body-workouts',
+  '/body/nutrition': 'body-nutrition',
   '/mind': 'mind',
   '/life': 'life',
   '/dashboard': 'dashboard',
@@ -105,9 +119,9 @@ export interface NavGroup {
 /**
  * Life OS navigation (design/10 §10.17): Today · Plan · Time · Money · Body ·
  * Mind · Life · Study · System. Study and System keep the existing academic
- * views; Calendar and Time ship in Phase B, the other domains are entry points
- * whose deeper views arrive in later phases. Czech labels are used where they
- * read naturally.
+ * views; Time and Money ship in Phases B/C, Body in Phase D. The remaining
+ * domains are entry points whose deeper views arrive in later phases. Czech
+ * labels are used where they read naturally.
  */
 export const navGroups: NavGroup[] = [
   { label: 'Today', items: [{ path: '/today', label: 'Today · Dnes', route: 'today', icon: 'spark' }] },
@@ -120,7 +134,15 @@ export const navGroups: NavGroup[] = [
     ],
   },
   { label: 'Money', items: [{ path: '/money', label: 'Peníze', route: 'money', icon: 'calculator' }] },
-  { label: 'Body', items: [{ path: '/body', label: 'Tělo', route: 'body', icon: 'flame' }] },
+  {
+    label: 'Body',
+    items: [
+      { path: '/body', label: 'Tělo · Body', route: 'body', icon: 'flame' },
+      { path: '/body/measurements', label: 'Měření', route: 'body-measurements', icon: 'chart' },
+      { path: '/body/workouts', label: 'Tréninky', route: 'body-workouts', icon: 'award' },
+      { path: '/body/nutrition', label: 'Výživa', route: 'body-nutrition', icon: 'layers' },
+    ],
+  },
   { label: 'Mind', items: [{ path: '/mind', label: 'Mysl', route: 'mind', icon: 'book' }] },
   { label: 'Life', items: [{ path: '/life', label: 'Život', route: 'life', icon: 'layers' }] },
   {

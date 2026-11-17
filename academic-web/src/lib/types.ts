@@ -798,6 +798,43 @@ export interface PendingBlock {
   note: string;
 }
 
+/** Today aggregates: each block is loaded in isolation and may carry an error. */
+export interface TodayEventsBlock {
+  events: CalendarEvent[];
+}
+
+export interface TodayJournalBlock {
+  written: boolean;
+  date: string;
+  word_count?: number;
+  mood?: string | null;
+  energy?: string | null;
+  wins?: string[];
+  gratitude?: string[];
+}
+
+export interface TodayMoneyBlock {
+  month: string;
+  spent_minor: number;
+  budget_minor: number;
+  net_worth_minor: number;
+  currency: string;
+  uncategorized: number;
+}
+
+export interface TodayBodyBlock {
+  date: string;
+  weight_kg: number | null;
+  sleep_hours: number | null;
+  mood: number | null;
+  energy: number | null;
+  steps: number | null;
+  resting_hr: number | null;
+  hrv: number | null;
+  workouts: BodySummary['workouts'];
+  nutrition: BodySummary['nutrition'];
+}
+
 export interface TodayPayload {
   date: string;
   plan: { date: string; overdue: Commitment[]; today: Commitment[] } | { error: string };
@@ -808,10 +845,10 @@ export interface TodayPayload {
   inbox_count: number | { error: string };
   study: { items: StudyItem[] } | { error: string };
   notifications: AppNotification[] | { error: string };
-  events: PendingBlock;
-  body: PendingBlock;
-  money: PendingBlock;
-  journal: PendingBlock;
+  events: CalendarEvent[] | { error: string };
+  body: TodayBodyBlock | { error: string };
+  money: TodayMoneyBlock | { error: string };
+  journal: TodayJournalBlock | { error: string };
 }
 
 export interface WeeklyReview {
@@ -946,4 +983,453 @@ export interface TimeSummary {
   group_by: SummaryGroup;
   rows: TimeSummaryRow[];
   total_minutes: number;
+}
+
+// ---------------------------------------------------------------------------
+// Life OS (design/10) — Money: integer minor units, ISO-4217 currencies.
+// Amounts are always minor units (CZK 1234.56 = 123456); the UI divides by 100.
+// ---------------------------------------------------------------------------
+
+export type MoneyAccountKind =
+  | 'checking'
+  | 'savings'
+  | 'cash'
+  | 'credit'
+  | 'investment'
+  | 'other';
+
+export interface MoneyAccount {
+  id: number;
+  name: string;
+  kind: MoneyAccountKind | string;
+  institution: string | null;
+  currency: string;
+  iban_last4: string | null;
+  opening_balance_minor: number;
+  archived_at: string | null;
+  source: string;
+  meta: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MoneyAccountInput {
+  name: string;
+  kind?: MoneyAccountKind;
+  institution?: string | null;
+  currency?: string;
+  iban_last4?: string | null;
+  opening_balance_minor?: number;
+}
+
+export interface MoneyBalance {
+  id: number;
+  account_id: number;
+  as_of_date: string;
+  balance_minor: number;
+  currency: string;
+  note: string | null;
+  source: string;
+  created_at: string;
+}
+
+export interface MoneyBalanceInput {
+  account_id: number;
+  as_of_date: string;
+  balance_minor: number;
+  currency?: string;
+  note?: string | null;
+}
+
+export interface MoneyCategory {
+  id: number;
+  name: string;
+  parent_id: number | null;
+  kind: 'expense' | 'income' | 'transfer' | string;
+  color: string | null;
+  archived_at: string | null;
+}
+
+export interface MoneyCategoryInput {
+  name: string;
+  parent_id?: number | null;
+  kind?: MoneyCategory['kind'];
+  color?: string | null;
+}
+
+export interface MoneyTransaction {
+  id: number;
+  account_id: number;
+  posted_at: string;
+  amount_minor: number;
+  currency: string;
+  description: string;
+  counterparty: string | null;
+  category_id: number | null;
+  transfer_group_id: string | null;
+  source: string;
+  imported_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MoneyTransactionInput {
+  account_id: number;
+  posted_at?: string;
+  amount_minor: number;
+  currency?: string;
+  description?: string;
+  counterparty?: string | null;
+  category_id?: number | null;
+}
+
+export interface MoneyImportBatch {
+  id: number;
+  account_id: number | null;
+  profile_id: number | null;
+  filename: string;
+  row_count: number;
+  inserted: number;
+  skipped_duplicate: number;
+  skipped_invalid: number;
+  error_json: unknown;
+  created_at: string;
+}
+
+export interface MoneyImportProfile {
+  id: number;
+  account_id: number | null;
+  name: string;
+  delimiter: string;
+  encoding: string;
+  date_format: string;
+  decimal_sep: string;
+  invert_amount: boolean;
+  skip_rows: number;
+  column_map_json: Record<string, unknown>;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MoneyRule {
+  id: number;
+  priority: number;
+  match_field: string;
+  match_op: string;
+  match_value: string;
+  set_category_id: number | null;
+  set_tags_json: string[] | Record<string, unknown>;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MoneyBudget {
+  id: number;
+  category_id: number;
+  period: string;
+  amount_minor: number;
+  currency: string;
+  start_date: string | null;
+  end_date: string | null;
+  rollover: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MoneyBudgetInput {
+  category_id: number;
+  period: string;
+  amount_minor: number;
+  currency?: string;
+  start_date?: string | null;
+  end_date?: string | null;
+  rollover?: boolean;
+}
+
+/** One `by_category` row from GET /money/overview. */
+export interface MoneyCategorySpend {
+  category_id: number | null;
+  name?: string | null;
+  category_name?: string | null;
+  amount_minor?: number;
+  spent_minor?: number;
+  expense_minor?: number;
+  budget_minor?: number | null;
+}
+
+/** One `budgets` row from GET /money/overview (budget + actual spend). */
+export interface MoneyBudgetStatus {
+  category_id: number | null;
+  name?: string | null;
+  category_name?: string | null;
+  category?: string | null;
+  period?: string;
+  amount_minor?: number;
+  budget_minor?: number;
+  spent_minor?: number;
+  actual_minor?: number;
+  expense_minor?: number;
+  currency?: string;
+}
+
+export interface MoneyOverview {
+  month: string;
+  income_minor: number;
+  expense_minor: number;
+  net_minor: number;
+  by_category: MoneyCategorySpend[];
+  budgets: MoneyBudgetStatus[];
+}
+
+export interface MoneyNetWorth {
+  total_minor: number;
+  currency: string;
+  as_of: string | null;
+  accounts: {
+    account_id?: number;
+    name?: string;
+    balance_minor: number;
+    currency?: string;
+    as_of_date?: string | null;
+  }[];
+}
+
+export interface MoneyRecurring {
+  id: number;
+  account_id: number | null;
+  merchant_key: string;
+  cadence: string;
+  amount_minor_avg: number;
+  next_expected_at: string | null;
+  last_seen_at: string | null;
+  category_id: number | null;
+  status: string;
+  confidence: number | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface MoneyDriftRow {
+  category_id?: number | null;
+  name?: string | null;
+  category_name?: string | null;
+  current_minor?: number;
+  previous_minor?: number;
+  delta_minor?: number;
+  change_minor?: number;
+  percent?: number | null;
+}
+
+export interface MoneyMover {
+  description?: string | null;
+  merchant?: string | null;
+  name?: string | null;
+  category_id?: number | null;
+  amount_minor?: number;
+  delta_minor?: number;
+  posted_at?: string | null;
+}
+
+export interface MoneyInsights {
+  burn_rate_minor: number;
+  projected_month_end_minor: number;
+  category_drift: MoneyDriftRow[];
+  top_movers: MoneyMover[];
+}
+
+// ---------------------------------------------------------------------------
+// Life OS (design/10) — Body: measurements, workouts and nutrition.
+// Kinds are vocabulary-driven on the server; string unions cover the seeded
+// kinds without preventing custom ones coming from /system/vocabularies.
+// ---------------------------------------------------------------------------
+
+export type BodyMeasurementKind =
+  | 'weight_kg'
+  | 'sleep_hours'
+  | 'mood'
+  | 'energy'
+  | 'steps'
+  | 'resting_hr'
+  | 'hrv'
+  | 'blood_pressure'
+  | (string & {});
+
+export type BodyWorkoutKind =
+  | 'judo'
+  | 'run'
+  | 'bike'
+  | 'swim'
+  | 'strength'
+  | 'walk'
+  | 'other'
+  | (string & {});
+
+export type BodyMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'other' | (string & {});
+
+export type BodyMetadata = Record<string, unknown>;
+
+/** One row from GET /body/measurements. `value_text` carries non-numeric kinds. */
+export interface BodyMeasurement {
+  id: number;
+  kind: BodyMeasurementKind;
+  value_num: number | null;
+  value_text: string | null;
+  unit: string | null;
+  recorded_at: string;
+  recorded_date: string;
+  note: string | null;
+  meta: BodyMetadata;
+  source: string;
+  external_id: string | null;
+}
+
+export interface BodyMeasurementInput {
+  kind: BodyMeasurementKind;
+  value_num?: number | null;
+  value_text?: string | null;
+  unit?: string | null;
+  recorded_at?: string;
+  recorded_date?: string;
+  note?: string | null;
+  meta?: BodyMetadata;
+  source?: string;
+  external_id?: string | null;
+}
+
+export interface BodyMeasurementBulkResult {
+  measurements: BodyMeasurement[];
+  inserted: number;
+  duplicates: number;
+}
+
+/** One metric block from GET /body/summary. */
+export interface BodyMetricStat {
+  latest: number | null;
+  avg: number | null;
+  unit: string | null;
+  count?: number | null;
+}
+
+export interface BodySummaryMeasurements {
+  weight_kg?: BodyMetricStat;
+  sleep_hours?: BodyMetricStat;
+  mood?: BodyMetricStat;
+  energy?: BodyMetricStat;
+  steps?: BodyMetricStat;
+  resting_hr?: BodyMetricStat;
+  hrv?: BodyMetricStat;
+  [kind: string]: BodyMetricStat | undefined;
+}
+
+export interface BodyWorkoutByKind {
+  kind: BodyWorkoutKind;
+  count: number;
+  duration_min?: number;
+  distance_m?: number;
+  training_load?: number;
+}
+
+export type BodySummaryPeriod = 'day' | 'week' | 'month';
+
+export interface BodySummary {
+  period: BodySummaryPeriod;
+  from: string;
+  to: string;
+  measurements: BodySummaryMeasurements;
+  workouts: {
+    count: number;
+    duration_min: number;
+    distance_m: number;
+    training_load: number;
+    by_kind: BodyWorkoutByKind[];
+  };
+  nutrition: {
+    kcal: number;
+    protein_g: number;
+    carbs_g: number;
+    fat_g: number;
+    entries: number;
+  };
+}
+
+/** `pr` is the API projection of the schema's pr_json column. */
+export type BodyPr = string[] | BodyMetadata | null;
+
+export interface BodyWorkout {
+  id: number;
+  kind: BodyWorkoutKind;
+  title: string;
+  started_at: string;
+  ended_at: string | null;
+  duration_min: number | null;
+  distance_m: number | null;
+  avg_hr: number | null;
+  max_hr: number | null;
+  calories: number | null;
+  rpe: number | null;
+  training_load: number | null;
+  plan_ref: string | null;
+  pr: BodyPr;
+  notes: string | null;
+  meta: BodyMetadata;
+  source: string;
+}
+
+export interface BodyWorkoutInput {
+  kind?: BodyWorkoutKind;
+  title: string;
+  started_at?: string;
+  ended_at?: string | null;
+  duration_min?: number | null;
+  distance_m?: number | null;
+  avg_hr?: number | null;
+  max_hr?: number | null;
+  calories?: number | null;
+  rpe?: number | null;
+  training_load?: number | null;
+  plan_ref?: string | null;
+  pr?: BodyPr;
+  notes?: string | null;
+  meta?: BodyMetadata;
+}
+
+export interface BodyNutritionEntry {
+  id: number;
+  eaten_at: string;
+  meal: BodyMeal;
+  description: string;
+  quantity_g: number | null;
+  kcal: number | null;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+  food_ref: string | null;
+  meta: BodyMetadata;
+  source: string;
+}
+
+export interface BodyNutritionInput {
+  eaten_at?: string;
+  meal?: BodyMeal;
+  description: string;
+  quantity_g?: number | null;
+  kcal?: number | null;
+  protein_g?: number | null;
+  carbs_g?: number | null;
+  fat_g?: number | null;
+  food_ref?: string | null;
+  meta?: BodyMetadata;
+}
+
+/** One row from GET /body/foods/search (offline food_cache). */
+export interface BodyFood {
+  ref: string;
+  name: string;
+  brand: string | null;
+  kcal_100g: number | null;
+  protein_100g: number | null;
+  carbs_100g: number | null;
+  fat_100g: number | null;
 }

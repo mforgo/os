@@ -79,6 +79,8 @@ OPTIONAL_RESOURCE_MODULES: tuple[str, ...] = (
     # Today/review surfaces. Each is registered at import time like the rest.
     "app.api.plan",        # /plan
     "app.api.time",        # /time — calendars, events, timer (design/10 Phase B)
+    "app.api.money",       # /money — accounts, transactions, budgets (Phase C)
+    "app.api.body",        # /body — measurements, workouts, nutrition (Phase D)
     "app.api.system",      # /system
     "app.api.today",       # /today, /review
 )

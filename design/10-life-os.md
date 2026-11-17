@@ -784,6 +784,13 @@ manual-entry path · declared review cadence.
 **Full (may lag):** web tests, board/calendar variants, bulk actions, insights,
 integrations, dark mode, widget layout.
 
+**Declared review cadence:** Plan — daily capture + Sunday weekly review; Time —
+daily agenda + weekly block audit; Money — monthly budget check + quarterly net
+worth; Body — weekly trend glance + monthly load check; Mind — weekly journal
+review + monthly reading queue; Life — weekly contacts/document scan + quarterly
+inventory; System — monthly backup/export drill. No domain demands daily upkeep
+beyond what it captures automatically.
+
 ## 10.25 Testing
 
 - pytest per module: happy path, validation, auth, module-disabled 404, pagination.
@@ -838,6 +845,15 @@ integrations, dark mode, widget layout.
   summaries, one-way push outbox) and Journal (Obsidian indexer, `_system` summary,
   Today/weekly-review integration). Calendar push sink is currently the exactly-once
   outbox; the Google Calendar API adapter remains a Phase G integration task.
+- 2026-11-17: Phase C shipped — Money (integer minor units, accounts, transactions,
+  dedupe hash, rules, budgets, net worth, insights), Czech CSV + George notice parsers,
+  finance watch/email/recurring jobs and the Peníze UI. Live Gmail/IMAP fetching is
+  represented by a `.eml` drop-folder adapter until credentials are configured.
+- 2026-11-17: Phase D shipped — Body (vocabulary-driven measurements with
+  device/form/journal sources, workouts with derived duration + checksum,
+  nutrition entries, food-cache search, derived summary). Today/weekly review
+  now show weight, sleep, mood/energy, workouts and macros. Medical records
+  remain gated behind `OS_MEDICAL_ENABLED` until encrypted export delivery (D8).
 
 - 2026-11-17: v2.1 — `why` dropped from commitments (O2); Fitbit Air replaces Aria Air
   in Body and integrations (O7).

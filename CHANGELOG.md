@@ -1,6 +1,11 @@
 # Changelog
 
 ## [Unreleased]
+- life-os Phase D: Body domain — vocabulary-driven measurements (device/form/journal sources), workouts with derived duration + checksum, nutrition entries, offline food search and a derived day/week/month summary
+- life-os Phase D: Today and weekly review now show weight, sleep, mood/energy, workouts and macros; medical records gated behind `OS_MEDICAL_ENABLED` (D8)
+- life-os Phase C: Money domain — integer minor units + ISO-4217 (D7), accounts, balance snapshots, categories, transactions with canonical dedupe hash, rules, budgets, net worth and derived insights
+- life-os Phase C: Czech CSV + George email parsers, idempotent import batches, `finance_watch`/`finance_email`/`finance_recurring` jobs; Today and weekly review now show real spend, budgets and net-worth movement
+- web: Peníze overview plus transactions, budgets, subscriptions and insights views; all inputs convert to minor units before writes
 - life-os Phase B: Time domain — calendars (local writeable, remote read-only), events with ICS sync window, agenda/day/week views, free slots, one-active manual timer, exactly-once one-way push outbox, derived time summaries (events + commitments + study reviews)
 - life-os Phase B: Obsidian journal indexer (frontmatter, measurements mirror, tombstones, `_system` path guard) with `journal_index`/`journal_summary` jobs; Today events + weekly-review journal blocks now real
 - web: Kalendář (agenda/week/day) + Time (timer + summary) views, Time API client and types

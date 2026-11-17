@@ -220,6 +220,99 @@ describe('Life OS time API', () => {
     expect(fetchMock.mock.calls[2][1]?.method).toBe('POST');
   });
 
+  it('sends money amounts as integer minor units and keeps ISO currencies', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ id: 1, name: 'George', currency: 'CZK' }))
+      .mockResolvedValueOnce(json({ id: 9, amount_minor: -123456, currency: 'CZK' }));
+    const client = clientFor(fetchMock);
+
+    await client.createMoneyAccount({ name: 'George', kind: 'checking', currency: 'CZK' });
+    await client.createMoneyTransaction({
+      account_id: 1,
+      amount_minor: -123456,
+      description: 'Oběd · Lunch',
+    });
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/money/accounts');
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
+      name: 'George',
+      kind: 'checking',
+      currency: 'CZK',
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/money/transactions');
+    const body = JSON.parse(fetchMock.mock.calls[1][1]?.body as string);
+    expect(body.amount_minor).toBe(-123456);
+    expect(Number.isInteger(body.amount_minor)).toBe(true);
+  });
+
+  it('passes transaction filters, overview month and net-worth paths', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ transactions: [] }))
+      .mockResolvedValueOnce(
+        json({ month: '2026-11', income_minor: 0, expense_minor: 0, net_minor: 0, by_category: [], budgets: [] }),
+      )
+      .mockResolvedValueOnce(json({ total_minor: 0, currency: 'CZK', as_of: null, accounts: [] }))
+      .mockResolvedValueOnce(json({ transactions: [] }));
+    const client = clientFor(fetchMock);
+
+    await client.listMoneyTransactions({
+      from: '2026-11-01',
+      to: '2026-11-30',
+      account: 2,
+      category: 4,
+      q: 'test',
+      limit: 50,
+    });
+    await client.getMoneyOverview('2026-11');
+    await client.getNetWorth();
+    await client.listUncategorized();
+
+    const url = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(url.pathname).toBe('/api/v1/money/transactions');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      from: '2026-11-01',
+      to: '2026-11-30',
+      account: '2',
+      category: '4',
+      q: 'test',
+      limit: '50',
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/money/overview?month=2026-11');
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/v1/money/net-worth');
+    expect(fetchMock.mock.calls[3][0]).toBe('/api/v1/money/uncategorized');
+  });
+
+  it('upserts one budget with PUT and reads recurring and insights', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ id: 3, category_id: 4, period: '2026-11', amount_minor: 500000 }))
+      .mockResolvedValueOnce(json({ series: [] }))
+      .mockResolvedValueOnce(json({ burn_rate_minor: 0, projected_month_end_minor: 0, category_drift: [], top_movers: [] }));
+    const client = clientFor(fetchMock);
+
+    await client.upsertMoneyBudget({
+      category_id: 4,
+      period: '2026-11',
+      amount_minor: 500000,
+      currency: 'CZK',
+    });
+    await client.listMoneyRecurring();
+    await client.getMoneyInsights();
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/money/budgets');
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('PUT');
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
+      category_id: 4,
+      period: '2026-11',
+      amount_minor: 500000,
+      currency: 'CZK',
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/money/recurring');
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/v1/money/insights');
+  });
+
   it('requests agenda, free slots and summaries with the expected shapes', async () => {
     const fetchMock = vi
       .fn()
@@ -243,5 +336,130 @@ describe('Life OS time API', () => {
     const summaryUrl = new URL(fetchMock.mock.calls[2][0] as string, 'http://localhost');
     expect(summaryUrl.pathname).toBe('/api/v1/time/summary');
     expect(summaryUrl.searchParams.get('group_by')).toBe('day');
+  });
+});
+
+describe('Life OS body API', () => {
+  function clientFor(fetchMock: ReturnType<typeof vi.fn>): ApiClient {
+    return new ApiClient({
+      baseUrl: '/api/v1',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+  }
+
+  it('filters measurements and posts numeric values plus unit', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ measurements: [] }))
+      .mockResolvedValueOnce(json({ id: 4, kind: 'weight_kg', value_num: 72.4, unit: 'kg' }));
+    const client = clientFor(fetchMock);
+
+    expect(
+      await client.listBodyMeasurements({
+        kind: 'weight_kg',
+        from: '2026-11-01',
+        to: '2026-11-17',
+        limit: 50,
+      }),
+    ).toEqual({ measurements: [] });
+    await client.createBodyMeasurement({
+      kind: 'weight_kg',
+      value_num: 72.4,
+      unit: 'kg',
+      recorded_date: '2026-11-17',
+    });
+
+    const url = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(url.pathname).toBe('/api/v1/body/measurements');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      kind: 'weight_kg',
+      from: '2026-11-01',
+      to: '2026-11-17',
+      limit: '50',
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/body/measurements');
+    expect(fetchMock.mock.calls[1][1]?.method).toBe('POST');
+    expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toEqual({
+      kind: 'weight_kg',
+      value_num: 72.4,
+      unit: 'kg',
+      recorded_date: '2026-11-17',
+    });
+  });
+
+  it('bulk-inserts measurements and reads a summary for a period and date', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ measurements: [{ id: 1 }], inserted: 1, duplicates: 2 }))
+      .mockResolvedValueOnce(
+        json({
+          period: 'week',
+          from: '2026-11-11',
+          to: '2026-11-17',
+          measurements: { weight_kg: { latest: 72.4, avg: 73.1, unit: 'kg' } },
+          workouts: { count: 3, duration_min: 150, distance_m: 12000, training_load: 240, by_kind: [] },
+          nutrition: { kcal: 8400, protein_g: 520, carbs_g: 900, fat_g: 210, entries: 18 },
+        }),
+      );
+    const client = clientFor(fetchMock);
+
+    const bulk = await client.bulkBodyMeasurements({
+      measurements: [{ kind: 'steps', value_num: 9000, recorded_date: '2026-11-17' }],
+    });
+    const summary = await client.getBodySummary('week', '2026-11-17');
+
+    expect(bulk).toMatchObject({ inserted: 1, duplicates: 2 });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/body/measurements/bulk');
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
+      measurements: [{ kind: 'steps', value_num: 9000, recorded_date: '2026-11-17' }],
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/body/summary?period=week&date=2026-11-17');
+    expect(summary.measurements?.weight_kg?.avg).toBe(73.1);
+    expect(summary.workouts.count).toBe(3);
+  });
+
+  it('creates, patches and deletes workouts and nutrition entries', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ workouts: [] }))
+      .mockResolvedValueOnce(json({ id: 8, kind: 'run', title: 'Tempo' }))
+      .mockResolvedValueOnce(json({ id: 8, rpe: 8 }))
+      .mockResolvedValueOnce(json({ entries: [] }))
+      .mockResolvedValueOnce(json({ id: 12, meal: 'lunch', kcal: 620 }))
+      .mockResolvedValueOnce(json({ ok: true }));
+    const client = clientFor(fetchMock);
+
+    await client.listBodyWorkouts({ kind: 'run', limit: 20 });
+    await client.createBodyWorkout({ kind: 'run', title: 'Tempo', duration_min: 45, rpe: 7 });
+    await client.updateBodyWorkout(8, { rpe: 8 });
+    await client.listBodyNutrition({ meal: 'lunch' });
+    await client.createBodyNutrition({ meal: 'lunch', description: 'Rice', kcal: 620 });
+    await client.deleteBodyNutrition(12);
+
+    const workoutsUrl = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(workoutsUrl.pathname).toBe('/api/v1/body/workouts');
+    expect(Object.fromEntries(workoutsUrl.searchParams)).toEqual({ kind: 'run', limit: '20' });
+    expect(fetchMock.mock.calls[1][1]?.method).toBe('POST');
+    expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toMatchObject({
+      kind: 'run',
+      title: 'Tempo',
+      rpe: 7,
+    });
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/v1/body/workouts/8');
+    expect(fetchMock.mock.calls[2][1]?.method).toBe('PATCH');
+    const nutritionUrl = new URL(fetchMock.mock.calls[3][0] as string, 'http://localhost');
+    expect(nutritionUrl.pathname).toBe('/api/v1/body/nutrition');
+    expect(nutritionUrl.searchParams.get('meal')).toBe('lunch');
+    expect(fetchMock.mock.calls[4][0]).toBe('/api/v1/body/nutrition');
+    expect(fetchMock.mock.calls[5][0]).toBe('/api/v1/body/nutrition/12');
+    expect(fetchMock.mock.calls[5][1]?.method).toBe('DELETE');
+  });
+
+  it('searches the offline food cache by query', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(json({ foods: [] }));
+    const client = clientFor(fetchMock);
+
+    expect(await client.searchBodyFoods('tvaroh')).toEqual({ foods: [] });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/body/foods/search?q=tvaroh');
   });
 });

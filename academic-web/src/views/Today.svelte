@@ -4,7 +4,16 @@
   import Icon from '../lib/components/Icon.svelte';
   import PageHeader from '../lib/components/PageHeader.svelte';
   import { api, errorMessage } from '../lib/api';
-  import type { Commitment, StudyItem, TodayPayload } from '../lib/types';
+  import { formatMoney } from '../lib/money';
+  import type {
+    CalendarEvent,
+    Commitment,
+    StudyItem,
+    TodayBodyBlock,
+    TodayJournalBlock,
+    TodayMoneyBlock,
+    TodayPayload,
+  } from '../lib/types';
 
   let loading = $state(true);
   let error = $state('');
@@ -37,18 +46,20 @@
   );
   const inboxCount = $derived(typeof data?.inbox_count === 'number' ? data.inbox_count : 0);
   const notifications = $derived(Array.isArray(data?.notifications) ? data.notifications.slice(0, 5) : []);
-  const pendingBlocks = $derived(
-    data
-      ? ([
-          ['Calendar', data.events.status],
-          ['Tělo · Body', data.body.status],
-          ['Peníze · Money', data.money.status],
-          ['Deník · Journal', data.journal.status],
-        ] as [string, string][])
-          .filter(([, status]) => status === 'pending')
-          .map(([label]) => label)
-      : [],
+  const events = $derived<CalendarEvent[]>(
+    data?.events && Array.isArray(data.events) ? data.events : [],
   );
+  const journalBlock = $derived<TodayJournalBlock | null>(
+    data?.journal && 'written' in data.journal ? data.journal : null,
+  );
+  const moneyBlock = $derived<TodayMoneyBlock | null>(
+    data?.money && 'spent_minor' in data.money ? data.money : null,
+  );
+  const bodyBlock = $derived<TodayBodyBlock | null>(
+    data?.body && 'weight_kg' in data.body ? data.body : null,
+  );
+  const metric = (value: number | null | undefined, unit = ''): string =>
+    value === null || value === undefined || !Number.isFinite(value) ? '—' : `${value}${unit}`;
 
   async function load(): Promise<void> {
     loading = true;
@@ -326,34 +337,107 @@
     </div>
   </section>
 
-  <section class="panel upcoming" aria-label="Later phases">
-    <div class="panel-header">
-      <div>
-        <div class="eyebrow">Coming next</div>
-        <h2 style="margin-top:.3rem">The rest of your life</h2>
+  {#if events.length > 0}
+    <section class="panel" aria-label="Today's events">
+      <div class="panel-header">
+        <div>
+          <div class="eyebrow">Kalendář · Calendar</div>
+          <h2 style="margin-top:.3rem">Today's events</h2>
+        </div>
+        <a class="btn btn-sm btn-ghost" href="#/time">Time</a>
       </div>
-      <a class="btn btn-sm btn-ghost" href="#/plan">
-        Open Plán
-        <Icon name="arrow-right" size={14} />
-      </a>
-    </div>
-    <div class="panel-body">
-      <div class="pending-list">
-        {#each pendingBlocks as label (label)}
-          <span class="chip">{label} · later phase</span>
+      <div class="panel-body tight">
+        {#each events.slice(0, 8) as event (event.id)}
+          <div class="task-row">
+            <Icon name="calendar" size={15} />
+            <div class="task-copy">
+              <strong>{event.title}</strong>
+              <span class="muted">{event.start_at?.slice(11, 16) ?? event.start_date ?? 'all day'}</span>
+            </div>
+          </div>
         {/each}
       </div>
-      {#if notifications.length > 0}
-        <div class="notice-list">
-          {#each notifications as notice (notice.id)}
-            <div class="notice-row">
-              <Icon name={notice.channel === 'email' ? 'external' : 'alert'} size={14} />
-              <span>{notice.title}</span>
-              <span class="muted">{notice.status}</span>
-            </div>
-          {/each}
+    </section>
+  {/if}
+
+  <section class="grid grid-3" aria-label="Whole life at a glance">
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="eyebrow">Tělo · Body</div>
+          <h2 style="margin-top:.3rem">Today</h2>
         </div>
-      {/if}
+        <a class="btn btn-sm btn-ghost" href="#/body">
+          Tělo
+          <Icon name="arrow-right" size={14} />
+        </a>
+      </div>
+      <div class="panel-body tight">
+        {#if !bodyBlock}
+          <p class="muted" style="padding:1rem 0">No body metrics logged today.</p>
+        {:else}
+          <div class="task-row"><div class="task-copy"><strong>Váha · Weight</strong></div><span class="mono">{metric(bodyBlock.weight_kg, ' kg')}</span></div>
+          <div class="task-row"><div class="task-copy"><strong>Spánek · Sleep</strong></div><span class="mono">{metric(bodyBlock.sleep_hours, ' h')}</span></div>
+          <div class="task-row"><div class="task-copy"><strong>Kroky · Steps</strong></div><span class="mono">{metric(bodyBlock.steps)}</span></div>
+          <div class="task-row"><div class="task-copy"><strong>Nálada · Mood</strong></div><span class="mono">{metric(bodyBlock.mood)}</span></div>
+          <div class="task-row"><div class="task-copy"><strong>Energie · Energy</strong></div><span class="mono">{metric(bodyBlock.energy)}</span></div>
+          <div class="task-row"><div class="task-copy"><strong>Tréninky · Workouts</strong></div><span class="badge">{bodyBlock.workouts.count}</span></div>
+        {/if}
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="eyebrow">Peníze · Money</div>
+          <h2 style="margin-top:.3rem">{moneyBlock?.month ?? '—'}</h2>
+        </div>
+        <a class="btn btn-sm btn-ghost" href="#/money">
+          Peníze
+          <Icon name="arrow-right" size={14} />
+        </a>
+      </div>
+      <div class="panel-body tight">
+        {#if !moneyBlock}
+          <p class="muted" style="padding:1rem 0">No money snapshot yet.</p>
+        {:else}
+          <div class="task-row"><div class="task-copy"><strong>Výdaje · Spent</strong></div><span class="mono">{formatMoney(moneyBlock.spent_minor, moneyBlock.currency)}</span></div>
+          <div class="task-row"><div class="task-copy"><strong>Rozpočet · Budget</strong></div><span class="mono">{formatMoney(moneyBlock.budget_minor, moneyBlock.currency)}</span></div>
+          <div class="task-row"><div class="task-copy"><strong>Čisté jmění · Net worth</strong></div><span class="mono">{formatMoney(moneyBlock.net_worth_minor, moneyBlock.currency)}</span></div>
+          <div class="task-row"><div class="task-copy"><strong>Neroztříděné · Uncategorized</strong></div><span class="badge">{moneyBlock.uncategorized}</span></div>
+        {/if}
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="eyebrow">Deník · Journal</div>
+          <h2 style="margin-top:.3rem">{journalBlock?.written ? 'Written' : 'Not written'}</h2>
+        </div>
+        <a class="btn btn-sm btn-ghost" href="#/review">Review</a>
+      </div>
+      <div class="panel-body tight">
+        {#if !journalBlock?.written}
+          <p class="muted" style="padding:1rem 0">No journal entry for {data.date}.</p>
+        {:else}
+          <div class="task-row"><div class="task-copy"><strong>Slova · Words</strong></div><span class="mono">{journalBlock.word_count ?? 0}</span></div>
+          <div class="task-row"><div class="task-copy"><strong>Nálada · Mood</strong></div><span class="badge">{journalBlock.mood ?? '—'}</span></div>
+          <div class="task-row"><div class="task-copy"><strong>Energie · Energy</strong></div><span class="badge">{journalBlock.energy ?? '—'}</span></div>
+          <div class="task-row"><div class="task-copy"><strong>Vítězství · Wins</strong></div><span class="badge">{journalBlock.wins?.length ?? 0}</span></div>
+        {/if}
+        {#if notifications.length > 0}
+          <div class="notice-list">
+            {#each notifications as notice (notice.id)}
+              <div class="notice-row">
+                <Icon name={notice.channel === 'email' ? 'external' : 'alert'} size={14} />
+                <span>{notice.title}</span>
+                <span class="muted">{notice.status}</span>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </div>
     </div>
   </section>
 {:else}
@@ -472,17 +556,6 @@
   .check-btn:disabled {
     opacity: 0.5;
     cursor: default;
-  }
-
-  .upcoming {
-    margin-top: 1rem;
-  }
-
-  .pending-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-    margin-bottom: 0.9rem;
   }
 
   .notice-row {
