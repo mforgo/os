@@ -232,6 +232,37 @@ export interface RuntimeConfig {
   };
 }
 
+/**
+ * Integration source from GET /system/sources (design/10 §10.13). `config_hint`
+ * carries env var NAMES only — secrets never leave the server.
+ */
+export interface IntegrationSource {
+  id: number | string;
+  kind: string;
+  name: string;
+  enabled: boolean;
+  status: string;
+  last_sync_at: string | null;
+  last_error: string | null;
+  config_hint: string;
+  manual_fallback: string;
+}
+
+/** Response from POST /system/sources/:id/sync. */
+export interface SourceSyncResult {
+  id: number | string;
+  name: string;
+  status: string;
+  last_sync_at: string | null;
+  message: string;
+  counters: Record<string, unknown>;
+}
+
+/** Body of PATCH /system/sources/:id — the kill switch. */
+export interface IntegrationSourceInput {
+  enabled: boolean;
+}
+
 export interface RecodexStatus {
   status: string;
   last_synced: string | null;

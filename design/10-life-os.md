@@ -1,6 +1,6 @@
 # 10. Life OS — Whole-Life Expansion
 
-**Status:** v4 (2026-11-17) — contract frozen, O1–O7 resolved; Phases A–F shipped.
+**Status:** v4 (2026-11-17) — contract frozen, O1–O7 resolved; Phases A–G shipped, Hardening (H) remains.
 **Extends:** `01-architecture.md` from one academic domain to a multi-domain personal system.
 **Related:** 01, 04, 05, 06, 07, 08, 09.
 **Worksheet:** `design/10-module-questions.md` (raw answers preserved in §10.29).
@@ -861,6 +861,13 @@ beyond what it captures automatically.
   gifts, documents with expiries, inventory, maintenance rules with derived
   `next_due_on`). Birthdays, document expiries and maintenance due appear in
   Today and the weekly review through a 14-day derived window.
+- 2026-11-17: Phase G shipped — Integrations registry over the seeded `sources`
+  rows: one manual-sync adapter per source (Google Calendar ICS, Gmail→George
+  `.eml`, George parser, Fitbit, Strava, SIS, OWL, ownCloud; PSD2/Moodle declared
+  placeholders). `ok`/`skipped`/`error` are recorded honestly — missing
+  credentials are `skipped`, never fake success — with a kill switch (PATCH),
+  secret-free config/manual-fallback hints and a System → Integrace · Sources UI.
+  Every source has a documented manual fallback; Today degrades gracefully.
 
 - 2026-11-17: v2.1 — `why` dropped from commitments (O2); Fitbit Air replaces Aria Air
   in Body and integrations (O7).

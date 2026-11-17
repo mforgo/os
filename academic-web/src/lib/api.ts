@@ -43,6 +43,8 @@ import type {
   HabitAdherenceReport,
   Health,
   ImportJob,
+  IntegrationSource,
+  IntegrationSourceInput,
   Interaction,
   InteractionInput,
   InventoryItem,
@@ -100,6 +102,7 @@ import type {
   SkillCheckpointInput,
   SkillNode,
   SkillTree,
+  SourceSyncResult,
   StudyEntry,
   StudyEntryInput,
   StudyItem,
@@ -698,6 +701,27 @@ export class ApiClient {
     return this.post<JobRunResult>(`/admin/jobs/${encodeURIComponent(name)}/run`, {}, {
       timeoutMs: 120_000,
     });
+  }
+
+  // -- System: integration sources ------------------------------------------
+
+  listSources(): Promise<{ sources: IntegrationSource[] }> {
+    return this.get<{ sources: IntegrationSource[] }>('/system/sources');
+  }
+
+  updateSource(
+    id: number | string,
+    input: IntegrationSourceInput,
+  ): Promise<IntegrationSource> {
+    return this.patch<IntegrationSource>(`/system/sources/${encodeURIComponent(id)}`, input);
+  }
+
+  syncSource(id: number | string): Promise<SourceSyncResult> {
+    return this.post<SourceSyncResult>(
+      `/system/sources/${encodeURIComponent(id)}/sync`,
+      {},
+      { timeoutMs: 120_000 },
+    );
   }
 
   // -- Life OS: Today / weekly review ---------------------------------------

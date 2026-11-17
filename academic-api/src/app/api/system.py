@@ -12,6 +12,7 @@ from typing import Any
 from flask import Blueprint, current_app, request
 
 from app.errors import ApiError, NotFoundError, ValidationProblem, error_response
+from app.integrations.sources import SOURCE_INFO, SourceContext, run_source
 from app.modules import modules_state
 from app.notifications import (
     dispatch_pending,
@@ -143,24 +144,59 @@ def patch_vocabulary(vocab_id: int):
 # --- Sources ----------------------------------------------------------------
 
 
+def _source_view(row: Any) -> dict[str, Any]:
+    info = SOURCE_INFO.get(str(row["kind"]), {})
+    return {
+        "id": row["id"],
+        "kind": row["kind"],
+        "name": row["name"],
+        "enabled": bool(row["enabled"]),
+        "status": row["status"],
+        "last_sync_at": row["last_sync_at"],
+        "last_error": row["last_error"],
+        "description": info.get("description", ""),
+        "config_hint": info.get("config_hint", ""),
+        "manual_fallback": info.get("manual_fallback", ""),
+    }
+
+
 @system_bp.get("/system/sources")
 def get_sources():
     rows = _db().execute("SELECT * FROM sources ORDER BY name").fetchall()
-    return {
-        "sources": [
-            {
-                "id": r["id"], "kind": r["kind"], "name": r["name"],
-                "enabled": bool(r["enabled"]), "status": r["status"],
-                "last_sync_at": r["last_sync_at"], "last_error": r["last_error"],
-            }
-            for r in rows
-        ]
-    }
+    return {"sources": [_source_view(row) for row in rows]}
+
+
+@system_bp.patch("/system/sources/<int:source_id>")
+def patch_source(source_id: int):
+    """Kill switch: disabling a source blocks its manual sync immediately."""
+    data = _json()
+    if "enabled" not in data or not isinstance(data["enabled"], bool):
+        raise ValidationProblem("enabled (boolean) is required")
+    conn = _db()
+    row = conn.execute("SELECT * FROM sources WHERE id = ?", (source_id,)).fetchone()
+    if row is None:
+        raise NotFoundError(f"source {source_id} not found")
+    enabled = data["enabled"]
+    status = "disabled" if not enabled else ("idle" if row["status"] == "disabled" else row["status"])
+    from app.notifications import utc_now
+
+    with conn:
+        conn.execute(
+            "UPDATE sources SET enabled = ?, status = ?, last_error = NULL, updated_at = ? "
+            "WHERE id = ?",
+            (int(enabled), status, utc_now(), source_id),
+        )
+    updated = conn.execute("SELECT * FROM sources WHERE id = ?", (source_id,)).fetchone()
+    return _source_view(updated)
 
 
 @system_bp.post("/system/sources/<int:source_id>/sync")
 def sync_source(source_id: int):
-    """Mark a manual sync attempt. Adapters land in Phase G; record health now."""
+    """Run the adapter for one source and record honest health state.
+
+    A failure marks ``status='error'`` with ``last_error``; Today blocks are
+    already loaded in isolation, so one broken source never breaks the page.
+    """
     conn = _db()
     row = conn.execute("SELECT * FROM sources WHERE id = ?", (source_id,)).fetchone()
     if row is None:
@@ -171,16 +207,32 @@ def sync_source(source_id: int):
         )
     from app.notifications import utc_now
 
+    cfg = current_app.config.get("ACADEMIC_API")
+    if get_db is None:  # pragma: no cover - defensive
+        raise ApiError("Database unavailable", code="unavailable", status_code=503)
+    result = run_source(
+        str(row["kind"]),
+        SourceContext(
+            get_db=get_db,
+            config=cfg,
+            logger=lambda message: current_app.logger.warning(message),
+        ),
+    )
+    now = utc_now()
     with conn:
         conn.execute(
-            "UPDATE sources SET last_sync_at = ?, status = 'manual', updated_at = ? WHERE id = ?",
-            (utc_now(), utc_now(), source_id),
+            "UPDATE sources SET last_sync_at = ?, status = ?, last_error = ?, updated_at = ? "
+            "WHERE id = ?",
+            (now, result.status, result.message if result.status == "error" else None,
+             now, source_id),
         )
-    updated = conn.execute("SELECT * FROM sources WHERE id = ?", (source_id,)).fetchone()
     return {
-        "id": updated["id"], "name": updated["name"], "status": updated["status"],
-        "last_sync_at": updated["last_sync_at"],
-        "message": "manual sync recorded (adapters land in a later phase)",
+        "id": row["id"],
+        "name": row["name"],
+        "status": result.status,
+        "last_sync_at": now,
+        "message": result.message,
+        "counters": result.counters,
     }
 
 

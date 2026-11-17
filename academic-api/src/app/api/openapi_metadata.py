@@ -3498,24 +3498,38 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
     ("/api/v1/system/sources", "GET"): RouteDoc(
         summary="List sources",
         description=(
-            "Integration sources and their sync health; adapters land in later phases."
+            "Integration sources, sync health and secret-free config/manual-fallback hints."
         ),
         tags=("system",),
         responses={
             "200": _json_response("List sources.", {"type": "object"}),
         },
     ),
-    ("/api/v1/system/sources/<int:source_id>/sync", "POST"): RouteDoc(
-        summary="Record a manual source sync",
+    ("/api/v1/system/sources/<int:source_id>", "PATCH"): RouteDoc(
+        summary="Enable or disable a source",
         description=(
-            "Records a manual sync attempt and refreshes the source's last_sync_at."
+            "Kill switch for one integration; a disabled source 409s on manual sync."
         ),
         tags=("system",),
         request_body=_json_body({"type": "object"}),
         responses={
-            "200": _json_response("Record a manual source sync.", {"type": "object"}),
+            "200": _json_response("Updated source.", {"type": "object"}),
+            "400": _error_response("enabled must be a boolean."),
             "404": _error_response("The requested resource was not found."),
-            "409": _error_response("Conflict with the current state."),
+        },
+    ),
+    ("/api/v1/system/sources/<int:source_id>/sync", "POST"): RouteDoc(
+        summary="Run a manual source sync",
+        description=(
+            "Runs the source adapter and records ok/skipped/error health; failures "
+            "degrade Today gracefully and keep the manual entry path available."
+        ),
+        tags=("system",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Source sync result.", {"type": "object"}),
+            "404": _error_response("The requested resource was not found."),
+            "409": _error_response("The source is disabled."),
         },
     ),
     ("/api/v1/system/notifications", "GET"): RouteDoc(

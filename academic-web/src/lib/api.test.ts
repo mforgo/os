@@ -754,3 +754,99 @@ describe('Life OS life API', () => {
     expect(fetchMock.mock.calls[4][1]?.method).toBe('DELETE');
   });
 });
+
+describe('System sources API', () => {
+  function clientFor(fetchMock: ReturnType<typeof vi.fn>): ApiClient {
+    return new ApiClient({
+      baseUrl: '/api/v1',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+  }
+
+  it('lists sources from /system/sources', async () => {
+    const payload = {
+      sources: [
+        {
+          id: 3,
+          kind: 'ics',
+          name: 'Google Calendar (ICS)',
+          enabled: true,
+          status: 'ok',
+          last_sync_at: '2026-11-17T09:00:00Z',
+          last_error: null,
+          config_hint: 'OS_CALENDAR_ICS_URL, OS_CALENDAR_ICS_PATH',
+          manual_fallback: 'exported .ics',
+        },
+      ],
+    };
+    const fetchMock = vi.fn().mockResolvedValue(json(payload));
+    const client = clientFor(fetchMock);
+
+    expect(await client.listSources()).toEqual(payload);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/system/sources');
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('GET');
+  });
+
+  it('patches only the enabled flag on the kill switch', async () => {
+    const updated = {
+      id: 3,
+      kind: 'ics',
+      name: 'Google Calendar (ICS)',
+      enabled: false,
+      status: 'disabled',
+      last_sync_at: '2026-11-17T09:00:00Z',
+      last_error: null,
+      config_hint: 'OS_CALENDAR_ICS_URL',
+      manual_fallback: 'exported .ics',
+    };
+    const fetchMock = vi.fn().mockResolvedValue(json(updated));
+    const client = clientFor(fetchMock);
+
+    expect(await client.updateSource(3, { enabled: false })).toEqual(updated);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/system/sources/3');
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('PATCH');
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({ enabled: false });
+    expect((fetchMock.mock.calls[0][1]?.headers as Headers).get('content-type')).toBe(
+      'application/json',
+    );
+  });
+
+  it('posts a sync request and returns message plus counters', async () => {
+    const result = {
+      id: 3,
+      name: 'Google Calendar (ICS)',
+      status: 'ok',
+      last_sync_at: '2026-11-17T11:00:00Z',
+      message: 'Synced 3 events.',
+      counters: { added: 2, updated: 1 },
+    };
+    const fetchMock = vi.fn().mockResolvedValue(json(result));
+    const client = clientFor(fetchMock);
+
+    expect(await client.syncSource(3)).toEqual(result);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/system/sources/3/sync');
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('POST');
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({});
+    expect(fetchMock.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('exposes a disabled-source sync rejection as a 409 with code source_disabled', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      json(
+        { error: { code: 'source_disabled', message: 'Source is disabled' } },
+        409,
+      ),
+    );
+    const client = clientFor(fetchMock);
+
+    const error = await client.syncSource('google-ics').catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 409, code: 'source_disabled' });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/system/sources/google-ics/sync');
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('POST');
+  });
+});

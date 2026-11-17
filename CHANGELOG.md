@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- life-os Phase G: Integrations — manual source-sync registry (Google Calendar ICS, Gmail→George .eml, George parser, Fitbit, Strava, SIS, OWL, ownCloud; PSD2/Moodle placeholders) with honest ok/skipped/error status, kill switch, secret-free config/manual-fallback hints and a System → Integrace · Sources UI; unconfigured sources report skipped, never fake success
 - life-os Phase F: Life domain — contacts with interaction log/cadence/gifts, documents with expiries, inventory, maintenance rules with derived next_due_on; Today and weekly review show 14-day birthday/expiry/due alerts
 - life-os Phase E: Mind domain — journal vault views (path-guarded content + reindex), reading lifecycle with progress/rating, learning tracks with soft deck reference (no `cards.db` schema change); weekly review now includes reading progress
 - life-os Phase D: Body domain — vocabulary-driven measurements (device/form/journal sources), workouts with derived duration + checksum, nutrition entries, offline food search and a derived day/week/month summary

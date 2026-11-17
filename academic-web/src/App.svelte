@@ -37,6 +37,7 @@
   import Plan from './views/Plan.svelte';
   import Review from './views/Review.svelte';
   import Skills from './views/Skills.svelte';
+  import Sources from './views/Sources.svelte';
   import Study from './views/Study.svelte';
   import Time from './views/Time.svelte';
   import Today from './views/Today.svelte';
@@ -132,6 +133,8 @@
       <Study />
     {:else if route.name === 'export'}
       <Export />
+    {:else if route.name === 'sources'}
+      <Sources />
     {:else if route.name === 'admin'}
       <Admin />
     {:else}

@@ -83,6 +83,17 @@ services:
       OS_FINANCE_DEFAULT_ACCOUNT_ID: "${OS_FINANCE_DEFAULT_ACCOUNT_ID:-}"
       OS_FINANCE_IMPORT_PROFILE_ID: "${OS_FINANCE_IMPORT_PROFILE_ID:-}"
       OS_MEDICAL_ENABLED: "${OS_MEDICAL_ENABLED:-0}"
+      # Phase G integration credentials — env only, never in git. Manual source
+      # sync runs in this (api) container; unconfigured sources report skipped.
+      OS_GMAIL_IMAP_USER: "${OS_GMAIL_IMAP_USER:-}"
+      OS_GMAIL_IMAP_PASSWORD: "${OS_GMAIL_IMAP_PASSWORD:-}"
+      OS_GMAIL_IMAP_HOST: "${OS_GMAIL_IMAP_HOST:-imap.gmail.com}"
+      OS_FITBIT_TOKEN: "${OS_FITBIT_TOKEN:-}"
+      OS_FITBIT_USER_ID: "${OS_FITBIT_USER_ID:-}"
+      OS_STRAVA_TOKEN: "${OS_STRAVA_TOKEN:-}"
+      OS_OWNCLOUD_ICS_URL: "${OS_OWNCLOUD_ICS_URL:-}"
+      OWL_ACCESS_KEY: "${OWL_ACCESS_KEY:-}"
+      OWL_SESSION_COOKIE: "${OWL_SESSION_COOKIE:-}"
     volumes:
       - ./data:/app/data
       - "${HOME}/Vault:/vault:ro"
@@ -183,6 +194,17 @@ services:
       OS_FINANCE_DEFAULT_ACCOUNT_ID: "${OS_FINANCE_DEFAULT_ACCOUNT_ID:-}"
       OS_FINANCE_IMPORT_PROFILE_ID: "${OS_FINANCE_IMPORT_PROFILE_ID:-}"
       OS_MEDICAL_ENABLED: "${OS_MEDICAL_ENABLED:-0}"
+      # Phase G integration credentials — env only, never in git (kept in sync
+      # with the api service so scheduled source syncs can be added later).
+      OS_GMAIL_IMAP_USER: "${OS_GMAIL_IMAP_USER:-}"
+      OS_GMAIL_IMAP_PASSWORD: "${OS_GMAIL_IMAP_PASSWORD:-}"
+      OS_GMAIL_IMAP_HOST: "${OS_GMAIL_IMAP_HOST:-imap.gmail.com}"
+      OS_FITBIT_TOKEN: "${OS_FITBIT_TOKEN:-}"
+      OS_FITBIT_USER_ID: "${OS_FITBIT_USER_ID:-}"
+      OS_STRAVA_TOKEN: "${OS_STRAVA_TOKEN:-}"
+      OS_OWNCLOUD_ICS_URL: "${OS_OWNCLOUD_ICS_URL:-}"
+      OWL_ACCESS_KEY: "${OWL_ACCESS_KEY:-}"
+      OWL_SESSION_COOKIE: "${OWL_SESSION_COOKIE:-}"
     volumes:
       - ./data:/app/data
       - "${HOME}/Vault:/vault:ro"

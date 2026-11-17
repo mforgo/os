@@ -32,6 +32,7 @@ export type RouteName =
   | 'mff'
   | 'export'
   | 'admin'
+  | 'sources'
   | 'not-found';
 
 export interface Route {
@@ -77,6 +78,7 @@ const ROUTES: Record<string, RouteName> = {
   '/mff': 'mff',
   '/export': 'export',
   '/admin': 'admin',
+  '/sources': 'sources',
 };
 
 function parseHash(hash: string): Route {
@@ -192,6 +194,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { path: '/import', label: 'Import', route: 'import', icon: 'upload' },
       { path: '/export', label: 'Export', route: 'export', icon: 'archive' },
+      { path: '/sources', label: 'Integrace · Sources', route: 'sources', icon: 'link' },
       { path: '/admin', label: 'Admin', route: 'admin', icon: 'settings' },
     ],
   },

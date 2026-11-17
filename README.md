@@ -33,7 +33,7 @@ os/
 
 ## Status
 
-Status: original academic phases 4–5 implemented, phase 6 hardening in progress; Life OS Phases A–F (foundation + Plan/Today, Time + Obsidian Journal, Money, Body, Mind, Life) implemented per [design/10-life-os.md](design/10-life-os.md). Remaining work: integrations and hardening. Phase 7 (OSS release) pending.
+Status: original academic phases 4–5 implemented, phase 6 hardening in progress; Life OS Phases A–G (foundation + Plan/Today, Time + Obsidian Journal, Money, Body, Mind, Life, Integrations) implemented per [design/10-life-os.md](design/10-life-os.md). Remaining work: hardening. Phase 7 (OSS release) pending.
 
 ## Design before building
 
