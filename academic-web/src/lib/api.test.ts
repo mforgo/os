@@ -850,3 +850,44 @@ describe('System sources API', () => {
     expect(fetchMock.mock.calls[0][1]?.method).toBe('POST');
   });
 });
+
+describe('Life OS weekly review API', () => {
+  it('requests /review/weekly with the chosen week as a query param', async () => {
+    const payload = {
+      week_start: '2026-11-16',
+      week_end: '2026-11-22',
+      goals: [],
+      projects: [],
+      what_got_done: [],
+      habit_adherence: { from: '2026-11-16', to: '2026-11-22', habits: [] },
+      stale_projects: [],
+      study: { items: [] },
+      journal_days: { error: 'journal disabled' },
+      satisfaction: { status: 'prompt', prompt: 'How satisfied are you with this week?' },
+    };
+    const fetchMock = vi.fn().mockResolvedValue(json(payload));
+    const client = new ApiClient({
+      baseUrl: '/api/v1',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(await client.getWeeklyReview('2026-11-16')).toEqual(payload);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const url = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(url.pathname).toBe('/api/v1/review/weekly');
+    expect(url.searchParams.get('week')).toBe('2026-11-16');
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('GET');
+  });
+
+  it('omits the week param when no week is supplied', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({ week_start: '2026-11-16' }));
+    const client = new ApiClient({
+      baseUrl: '/api/v1',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    await client.getWeeklyReview();
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/review/weekly');
+  });
+});

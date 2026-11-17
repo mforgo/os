@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+- life-os Phase H hardening: fixed stale `%h/mffuk/os` paths in sync-ops systemd units to `%h/os`; added `idx_commitments_deleted_due` (life migration v7) to remove the Today/weekly deadline full-scan; read-only Týdenní review · Weekly view over `/review/weekly` closes the D14 cadence
+- ops: full backup→restore→integrity drill passed in isolation (all six DBs); all live DBs pass `PRAGMA integrity_check`; CouchDB remains localhost-bound (recreate-from-secret-file before exposure is an operator action, secrets never handled in chat)
 - life-os Phase G: Integrations — manual source-sync registry (Google Calendar ICS, Gmail→George .eml, George parser, Fitbit, Strava, SIS, OWL, ownCloud; PSD2/Moodle placeholders) with honest ok/skipped/error status, kill switch, secret-free config/manual-fallback hints and a System → Integrace · Sources UI; unconfigured sources report skipped, never fake success
 - life-os Phase F: Life domain — contacts with interaction log/cadence/gifts, documents with expiries, inventory, maintenance rules with derived next_due_on; Today and weekly review show 14-day birthday/expiry/due alerts
 - life-os Phase E: Mind domain — journal vault views (path-guarded content + reindex), reading lifecycle with progress/rating, learning tracks with soft deck reference (no `cards.db` schema change); weekly review now includes reading progress

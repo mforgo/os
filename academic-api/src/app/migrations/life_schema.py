@@ -475,6 +475,14 @@ CREATE TABLE maintenance_rules (
 CREATE INDEX idx_maintenance_due ON maintenance_rules(next_due_on);
 """
 
+# Phase H hardening: the Today/weekly deadline window filters on
+# (deleted_at IS NULL, due_date BETWEEN) and orders by due_date. The existing
+# (status, due_date) index cannot serve the status NOT IN (...) predicate, so
+# this covering index removes the full scan / temp B-tree on that hot path.
+_HARDENING_INDEXES = """\
+CREATE INDEX IF NOT EXISTS idx_commitments_deleted_due ON commitments(deleted_at, due_date);
+"""
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(version=1, name="life_plan_schema", up=lambda conn: run_script(conn, _PLAN_SCHEMA)),
     Migration(version=2, name="life_inbox_seed", up=lambda conn: run_script(conn, _INBOX_SEED)),
@@ -482,4 +490,5 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(version=4, name="life_body_schema", up=lambda conn: run_script(conn, _BODY_SCHEMA)),
     Migration(version=5, name="life_mind_schema", up=lambda conn: run_script(conn, _MIND_SCHEMA)),
     Migration(version=6, name="life_life_schema", up=lambda conn: run_script(conn, _LIFE_SCHEMA)),
+    Migration(version=7, name="life_hardening_indexes", up=lambda conn: run_script(conn, _HARDENING_INDEXES)),
 )

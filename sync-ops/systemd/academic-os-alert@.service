@@ -1,6 +1,6 @@
 [Unit]
 Description=Academic OS failure alert for %i
-Documentation=file:%h/mffuk/os/sync-ops/README.md
+Documentation=file:%h/os/sync-ops/README.md
 
 [Service]
 Type=oneshot

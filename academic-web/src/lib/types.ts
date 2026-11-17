@@ -882,16 +882,75 @@ export interface TodayPayload {
   journal: TodayJournalBlock | { error: string };
 }
 
+/**
+ * GET /review/weekly read model. Every domain section may be replaced by
+ * `{ error: string }` when that domain fails or is disabled — never assume a
+ * section is present or well-formed.
+ */
 export interface WeeklyReview {
   week_start: string;
   week_end: string;
   goals: Goal[] | { error: string };
   projects: Project[] | { error: string };
   habit_adherence: HabitAdherenceReport | { error: string };
-  what_got_done: { id: number; title: string; kind: string; completed_at: string }[];
-  stale_projects: { id: number; title: string }[];
+  what_got_done:
+    | { id: number; title: string; kind: string; completed_at: string }[]
+    | { error: string };
+  stale_projects: { id: number; title: string }[] | { error: string };
   study: { items: StudyItem[] } | { error: string };
-  satisfaction: { status: string; prompt: string };
+  journal_days?:
+    | {
+        days_written: number;
+        wins?: { date: string; text: string }[];
+        gratitude?: { date: string; text: string }[];
+        highlight?: { date: string; text: string }[];
+      }
+    | { error: string };
+  reading?:
+    | {
+        planned: number;
+        finished: { id: number; title: string; rating: number | null }[];
+        in_progress: { id: number; title: string; progress_pct: number | null }[];
+      }
+    | { error: string };
+  life_alerts?:
+    | {
+        birthdays: BirthdayAlert[];
+        documents: ExpiringDocument[];
+        maintenance: DueMaintenanceRule[];
+      }
+    | { error: string };
+  sleep_mood?: Record<string, { avg: number | null; days: number }> | { error: string };
+  spend_vs_budget?:
+    | {
+        month: string;
+        income_minor: number;
+        expense_minor: number;
+        by_category: unknown;
+        budgets: unknown;
+      }
+    | { error: string };
+  net_worth_delta?:
+    | {
+        from: string;
+        to: string;
+        currency: string;
+        from_minor: number;
+        to_minor: number;
+        delta_minor: number;
+        accounts: unknown[];
+      }
+    | { error: string };
+  workouts?:
+    | {
+        count: number;
+        duration_min: number;
+        distance_m: number;
+        training_load: number;
+        by_kind: BodyWorkoutByKind[];
+      }
+    | { error: string };
+  satisfaction: { status: string; prompt: string; journal_days?: number };
   [key: string]: unknown;
 }
 

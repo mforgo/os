@@ -41,6 +41,7 @@
   import Study from './views/Study.svelte';
   import Time from './views/Time.svelte';
   import Today from './views/Today.svelte';
+  import WeeklyReview from './views/WeeklyReview.svelte';
 
   const route = $derived(router.current);
 
@@ -71,6 +72,8 @@
   <AppShell currentPath={route.path}>
     {#if route.name === 'today'}
       <Today />
+    {:else if route.name === 'weekly-review'}
+      <WeeklyReview />
     {:else if route.name === 'plan'}
       <Plan />
     {:else if route.name === 'calendar'}

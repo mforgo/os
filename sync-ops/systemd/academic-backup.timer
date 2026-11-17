@@ -1,6 +1,6 @@
 [Unit]
 Description=Daily Academic OS SQLite backup + retention
-Documentation=file:%h/mffuk/os/sync-ops/README.md
+Documentation=file:%h/os/sync-ops/README.md
 
 [Timer]
 OnCalendar=*-*-* 02:30:00

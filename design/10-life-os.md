@@ -1,6 +1,6 @@
 # 10. Life OS — Whole-Life Expansion
 
-**Status:** v4 (2026-11-17) — contract frozen, O1–O7 resolved; Phases A–G shipped, Hardening (H) remains.
+**Status:** v4 (2026-11-17) — contract frozen, O1–O7 resolved; Phases A–H shipped.
 **Extends:** `01-architecture.md` from one academic domain to a multi-domain personal system.
 **Related:** 01, 04, 05, 06, 07, 08, 09.
 **Worksheet:** `design/10-module-questions.md` (raw answers preserved in §10.29).
@@ -868,6 +868,14 @@ beyond what it captures automatically.
   credentials are `skipped`, never fake success — with a kill switch (PATCH),
   secret-free config/manual-fallback hints and a System → Integrace · Sources UI.
   Every source has a documented manual fallback; Today degrades gracefully.
+- 2026-11-17: Phase H hardening — fixed stale `%h/mffuk/os` paths in all sync-ops
+  systemd units to `%h/os`; added `idx_commitments_deleted_due` (life migration v7)
+  so the Today/weekly deadline window no longer full-scans `commitments`; added a
+  read-only Týdenní review · Weekly view over `/review/weekly` (D14 cadence). Full
+  backup→restore→integrity drill passed in isolation (all six DBs); every DB
+  passes `PRAGMA integrity_check`. CouchDB stays localhost-bound: recreating it
+  from `secrets/obsidian-sync.env` remains an operator action before any exposure
+  beyond localhost/Tailscale (credentials are never handled in chat).
 
 - 2026-11-17: v2.1 — `why` dropped from commitments (O2); Fitbit Air replaces Aria Air
   in Body and integrations (O7).
