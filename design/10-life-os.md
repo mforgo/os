@@ -916,6 +916,17 @@ beyond what it captures automatically.
   with one click, which writes `scheduled_date`/`scheduled_time` (manual edit).
   Four Playwright specs now run; the daily-plan spec creates and deletes its
   own test commitment through the API.
+- 2026-11-18: Capability audit against the §10.4 module map — no further Core
+  gaps. T6's extra event fields (attendees, conference link, reminders,
+  attachments) are already accepted and persisted by the events CRUD API and
+  colour comes from the calendar; a dedicated editor is a Full-tier refinement
+  (§10.24) that would add taps to the quick-add flow, so it is intentionally
+  deferred. M8 receipt/PDF attach is explicitly optional (M8=a) and is served
+  at the data layer by the generic `/attachments` vault (Import view) plus
+  transaction `meta_json`; a transaction-specific picker is likewise Full-tier.
+  Every module still meets the Core DoD: schema/migration, CRUD API, one UI
+  view, Today/review integration, export scope, backup coverage, API tests,
+  docs, manual-entry path and declared review cadence.
 
 - 2026-11-17: v2.1 — `why` dropped from commitments (O2); Fitbit Air replaces Aria Air
   in Body and integrations (O7).
