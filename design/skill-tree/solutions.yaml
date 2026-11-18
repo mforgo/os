@@ -941,503 +941,582 @@ solutions:
     provenance: official
     source: https://karlin.mff.cuni.cz/resitel/2-soutezni-reseni.pdf
   stovicek@w01:1.1:
-    text: '(a) {(x, y) ∈R2 | x −y = −1} (b) (−1, 0) a (0, 1) (c) leží: (2, 3); neleží: (3, 2) a (−1, 1)'
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: (a) Určíme vektor (1, −1), který je kolmý na směrový vektor přímky (1, 1). To znamená, že rovnice přímky má tvar x −y = c pro vhodné reálné číslo c. Nyní dosazením bodu (x, y) = (1, 2) z parametrického zadání dostaneme c = 1 −2 = −1, tedy obecné vyjádření přímky má tvar p = {(x, y) ∈R2 | x −y = −1}. Poznamenejme, že vyjádření je určeno jednoznačně až na násobek celé rovnice nenulovým reálným číslem. (b) Stačí postupně dosadit za y a x nulu do rovnice obecného vyjádření. Pro y = 0 dostáváme x−0 = −1 a pro x = 0 máme 0 −y = −1, tudíž hledané průsečíky jsou (−1, 0) a (0, 1). (c) Opět využijeme dosazení bodů do obecného vyjádření, abychom zjistili, že 2 −3 = −1, 3 −2̸ = −1, −1 −1̸ = −1, a proto bod (2, 3) na přímce leží, zatímco body (3, 2) a (−1, 1) nikoli.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1d7jCOqw9aIOJTnZx9ZKR1WONHX7yOMR1
   stovicek@w01:1.10:
-    text: c + d = 3, c · d = 3 + i, 1 c = 1 2 −i 2 , c d = 1 5 + 3i 5 , c50 = 225i, řešení rovnice x = −3 13 −15i 13
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: c + d = 3, c · d = 3 + i, 1 c = 1 2 −i 2, c d = 1 5 + 3i 5 , c50 = 225i, řešení rovnice x = −3 13 −15i
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1d7jCOqw9aIOJTnZx9ZKR1WONHX7yOMR1
   stovicek@w01:1.12:
     text: x = 1, y = 1 −i
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1d7jCOqw9aIOJTnZx9ZKR1WONHX7yOMR1
   stovicek@w01:1.2:
-    text: "(a) {(3, 0) + t · (2, −1) | t ∈R} (b) \0 1 3 , 4 3 \x01 (c) (x, y) = \0 1 3 , 4 3 \x01"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) Tentokrát z obecného tvaru přímky okamžitě vidíme vektor (1, 2) kolmý na směrový, snadno tedy určíme směrový vektor (2, −1). Například dosazením y = 0 najdeme bod (3, 0) přímky q, proto je q = {(3, 0) + t · (2, −1) | t ∈R} jedno z možných parametrických vyjádření přímky q. (b), (c) Vidíme, že algebraické vyjádření úlohy (b) je právě úloha (c), tedy řešíme soustavu rovnic o dvou neznámých x + 2y = x − y = −1 . Nejprve některým ze známých způsobů upravíme jednu rovnici pomocí druhé tak, abychom jednu z proměnných odstranili, můžeme si vybrat metodu, kde za proměnnou v jedné rovnici dosadíme její vyjádření z druhé rovnice (dosazovací metoda) nebo metodu, kde vhodný násobek jedné rovnice odečteme ode druhé. S ohledem na pozdější úvahy, kdy budeme schopni efektivně pracovat s libovolně konečně mnoha proměnnými, si zvolme odčítací metodu a odečtěme od první rovnice druhou. Dostaneme rovnici −3y = −4, která udává jedinou možnou hodnotu neznámé y = 4 3. Nyní zpětným dosazením hodnoty\
+      \ y = 4 3 do první rovnice dostáváme x + 2 · 4 3 = 3, odkud dopočítáme x = 3 −8 3 = 1 3. Hledaným průsečíkem přímek p a q je bod \0 1 3, 4 \x01 . Poznamenejme, že popsaný postup můžeme také zapsat maticově (to znamená pozičně bez přepisování symbolů, x a y) pomocí takzvané matice soustavy \x121 −1 −1 \x13 . Maticový zápis předchozích úvah bude vypadat následovně: \x121 −1 −1 \x13 ∼ \x121 −3 −4 \x13 ∼ \x121 \x13 ∼ \x121 \x13 , kde symbol ∼znamená, že soustava napravo i nalevo mají stejnou množinu řešení."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1d7jCOqw9aIOJTnZx9ZKR1WONHX7yOMR1
   stovicek@w01:1.3:
-    text: '(a) {(1, 0, 0) + s · (1, 0, 1) + t · (0, 1, 1) | s, t ∈R} (b) leží: (1, 1, 1); neleží: (2, 2, 2)'
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: (a) Postupujeme obdobně jako ve dvoudimenzionálním prostoru. Potřebujeme nejprve najít jeden bod roviny r. Pro volbu y = z = 0 dopočítáme z rovnice x+y −z = 1 hodnotu x = 1−0+0 = 1, tedy bod (1, 0, 0) leží na rovině r. Nyní musíme najít dva vektory určující rovinu, tedy vektory, které jsou kolmé na vektor (1, 1, −1) a nejsou svými násobky. Snadno určíme že vektory (1, 0, 1) a (0, 1, 1) jsou kolmé na vektor (1, 1, −1), tedy, že splňují rovnici x + y −z = 0. Nyní již můžeme spočítané údaje sepsat do parametrického vyjádření roviny r = {(1, 0, 0) + s · (1, 0, 1) + t · (0, 1, 1) | s, t ∈R} . (b) Stejně jako v 1.1(c) prostým dosazením do obecného vyjádření zjistíme, že bod (1, 1, 1) leží a bod (2, 2, 2) neleží v rovině r.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1d7jCOqw9aIOJTnZx9ZKR1WONHX7yOMR1
   stovicek@w01:1.4:
-    text: (a) {(x, y, z) ∈R3 | x −3y + z = 7} (b) {(4, 0, 3) + t · (1, 1, 2) | t ∈R}
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) Opět stačí najít vektor (a, b, c) kolmý na směrové vektory (1, 1, 2) a (1, 0, −1). Podmínku kolmosti můžeme jednoduše vyjádřit a tudíž i vyřešit v jazyce soustav rovnic: 1a + 1b + 2c = 0, 1a + 0b − 1c = 0. Řešením je (až na nenulový reálný násobek právě) vektor (1, −3, 1). Dosadíme-li do výrazu x −3y + z bod (3, −1, 1), získáme konstantu 7, a tedy hledané obecné vyjádření roviny má tvar v = {(x, y, z) ∈R3 | x −3y + z = 7}. (b) Podobně jako 1.2(b) řešíme soustavu dvou rovnic, tentokrát o třech neznámých: x + y − z = x − 3y + z = Zkusíme úlohu tentokrát zapsat pouze maticově a odčítací metodou upravovat: \x121 −1 −3 \x13 ∼ \x121 −1 −4 \x13 ∼ \x121 −1 −2 \x13 . Druhou rovnici jsme tedy nahradili rovnicí −2y + z = 3 tak, že soustavy mají stejnou množinu řešení. Nyní jednak po volbě y = 0 jednoznačně dopočítáme souřadnice bodu přímky z = 3 a x = 1−y +z = 4 a dále najdeme směrový vektor, který musí být kolmý na vektory (1, 1, −1) a (0, 2, −1), jímž je vektor (1, 1, 2). Našli jsme\
+      \ parametrický popis přímky r ∩v = {(4, 0, 3) + t · (1, 1, 2) | t ∈R}."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1d7jCOqw9aIOJTnZx9ZKR1WONHX7yOMR1
   stovicek@w01:1.5:
-    text: (x, y, z) = (2, 1, −1)
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Podobně jako 1.2(b) řešíme odčítací metodou soustavu rovnic tentokrát o třech neznámých. Nejprve odečteme dvojnásobek první rovnice od druhé a trojnásobek první od třetí. Dostaneme tak novou soustavu se stejnou množinou řešení: x + y − 2z = − y + 3z = −4 − 6y + 8z = −14 Odečteme-li nyní od třetí rovnice šestinásobek druhé, dostaneme rovnici −10z = 10, z níž okamžitě vidíme, že z = 1. Dále postupujeme zpětným dosazením nejprve hodnoty z = −1 do druhé (upravené) rovnice −y + 3 · (−1) = −4, odkud dostáváme y = 1 a konečně hodnoty y = 1 a z = −1 dosazené do první rovnice x + 1 −2 · (−1) = 5, nám dávají x = 2. Zjistili jsme, že soustava má jediné řešení (x, y, z) = (2, 1, −1). Geometricky můžeme úlohu chápat jako hledání průsečíku tří rovin v prostoru daných s obecným vyjádřením. Tímto průsečíkem je v našem případě bod (2, 1, −1). Další základní příklady k počítání:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1d7jCOqw9aIOJTnZx9ZKR1WONHX7yOMR1
   stovicek@w01:1.6:
     text: (a) například S = {(5, 0) + t · (3, −1) | t ∈R} a T = {(0, 4) + t · (1, 2) | t ∈R} (b) (−1, 2)
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1d7jCOqw9aIOJTnZx9ZKR1WONHX7yOMR1
   stovicek@w01:1.7:
-    text: (a) např. R1 = {(0, 1, 0) + s · (1, 0, 2) + t · (−1, 2, 0) | s, t ∈R}, R2 = {(3, 0, 0) + s · (−2, 0, 1) + t · (−1, 1, 0) | s, t ∈R}, R3 = {(1, 0, 1) + s · (−2, 0, 3) + t · (1, 1, 0) | s, t ∈R} (b) např. R1 ∩R2 = {(1, 0, 1) + t · (3, −5, 1) | t ∈R}, R1 ∩R3 = {(1, 0, 1) + t · (1, 7, 9) | t ∈R}, R2 ∩R3 = {(1, 0, 1) + t · (4, 2, −3) | t ∈R}; R1 ∩R2 ∩R3 = {(1, 0, 1)}
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: (a) např. R1 = {(0, 1, 0)+s·(1, 0, 2)+t·(−1, 2, 0) | s, t ∈R}, R2 = {(3, 0, 0)+s·(−2, 0, 1)+t·(−1, 1, 0) | s, t ∈R}, R3 = {(1, 0, 1)+s·(−2, 0, 3)+t·(1, 1, 0) | s, t ∈R} (b) např. R1∩R2 = {(1, 0, 1)+t·(3, −5, 1) | t ∈R}, R1 ∩R3 = {(1, 0, 1)+t·(1, 7, 9) | t ∈R}, R2 ∩R3 = {(1, 0, 1)+t·(4, 2, −3) | t ∈R}; R1 ∩R2 ∩R3 = {(1, 0, 1)}
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1d7jCOqw9aIOJTnZx9ZKR1WONHX7yOMR1
   stovicek@w01:1.8:
-    text: (a) ∅ (b) {(−1, 3, 0) + t · (3, −5, 1) | t ∈R}
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a) ∅ (b) {(−1, 3, 0) + t · (3, −5, 1) | t ∈R} Obtížnější příklady:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1d7jCOqw9aIOJTnZx9ZKR1WONHX7yOMR1
   stovicek@w01:1.9:
-    text: "parametrický popis řešení \b ( 2+a2 1+a2 , − a 1+a2 , 0) + s · (−1 −3a, a −3, 1 + a2) | s ∈R"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "parametrický popis řešení \b (2+a2 1+a2 , − a 1+a2 , 0) + s · (−1 −3a, a −3, 1 + a2) | s ∈R Příklady na jiné téma, pokud analytickou geometrii ovládáte:"
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1d7jCOqw9aIOJTnZx9ZKR1WONHX7yOMR1
   stovicek@w02:2.1:
-    text: '(a) Ox, Oy a Rφ pro všechna φ ∈R jsou prostá i na, Px a Py nejsou ani jedno (b) (0, 1): Ox: {(0, −1)}, Oy: {(0, 1)}, Px: ∅, Py: {(x, 1) | x ∈R}, Rφ: {(sin φ, cos φ)}; (1, 1): Ox: {(1, −1)}, Oy: {(−1, 1)}, Px, Py: ∅, Rφ: {( √ 2 cos(π/4 −φ), √ 2 sin(π/4 −φ))} (c) O−1 x = Ox, O−1 y = Oy, R−1 φ = R−φ (d) Ox ◦Oy = Rπ, Px ◦Py přiřadí každému bodu počátek, Rφ ◦Rψ = Rφ+ψ (e) Ox: {(x, y) | x −2y = 1}, Px: {(x, y) | y = 0}'
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a) Libovolné dva různé body se při zobrazení Rφ, Ox a Oy zobrazí na různé body, tato zobrazení jsou proto prostá. Na druhou stranu, Px není prosté zobrazení, protože například body (2, 3) a (2, 4) se zobrazí na tentýž bod (2, 0). Podobně, zobrazení Py rovněž není prosté. Každý bod b ∈R2 má při zobrazení Rφ vzor, je jím bod R−φ(b). Pro libovolný úhel φ je tedy Rφ zobrazení „naÿ. Zobrazení Ox, Oy jsou rovněž „naÿ, vzor bodu b je po řadě Ox(b) a Oy(b). Zobrazení Px není na, protože například bod (4, 5) nemá vzor (obor hodnot je osa x – množina {(x, 0) | x ∈R}). Podobně, zobrazení Py není „naÿ. (b) Hledáme množinu všech bodů, které se při daných zobrazení zobrazí na (0, 1), resp. (1, 1). Pro zobrazení Ox, Oy, Px a Py jde vzory určit snadno z nákresu (nakreslete si ho!): úplný vzor bodu (0, 1) při zobrazení Ox, Oy, Px a Py je po řadě {(0, −1)}, {(0, 1)}, ∅, {(x, 1) | x ∈R} a vzory bodu (1, 1) jsou {(1, −1)}, {(−1, 1)}, ∅, ∅. Jediným vzorem bodu (0, 1) při rotaci o φ je bod (0, 1)
+      zrotovaný o −φ. To je bod na jednotkové kružnici odpovídající úhlu π/2 −φ. Úplným vzorem tohoto bodu je tedy množina {(cos(π/2 −φ), sin(π/2 −φ))} = {(sin φ, cos φ)} Jediným vzorem bodu (1, 1) při rotaci o φ je bod na kružnici o poloměru √ 2 se středem v počátku, který odpovídá úhlu π/4 −φ. Hledaný úplný vzor je proto {( √ 2 cos(π/4 −φ), √ 2 sin(π/4 −φ))}. Poznamenejme, že tento výraz lze upravit na {(cos φ + sin φ, −sin φ + cos φ)}. (c) Geometrickou úvahou určíme O−1 x = Ox, O−1 y = Oy, R−1 φ = R−φ. (d) Pro libovolný bod b je bod Ox(Oy(b)) středově symetrický k b podle počátku. Protože středová symetrie je totéž co rotace o π, můžeme psát Ox ◦Oy = Rπ. Dále Px(Py(b)) = (0, 0), takže Px ◦Py přiřazuje každému bodu počátek. Pro složení dvou rotací máme zjevně Rφ ◦Rψ = Rφ+ψ. (e) Obrazem dané přímky je při uvažovaných zobrazení přímka, přičemž její normálový vektor i některý z bodů snadno nahlédneme z obrázku. Z těchto informací získáme obecnou rovnici. Obrazy dané přímky při zobrazení Ox
+      a Px jsou po řadě {(x, y) | x −2y = 1}, {(x, y) | y = 0}. Výsledek jsme mohli obdržet rovněž analytickou úvahou: mohli jsme si rozmyslet, že normálový vektor (1, 2) zobrazí symetrie Ox na vektor (1, −2) a například bod (1, 0) zobrazí Ox na týž bod (1, 0) (nebo jsme mohli zobrazit dva různé body přímky Ox((1, 0)) = (1, 0) a Ox((3, −1)) = (3, 1)) a z těchto údajů získat obecnou rovnici zobrazené přímky. Podobně platí Px(a, b) = (a, 0) pro každý bod přímky, kde za a můžeme zvolit libovolné reálné číslo.'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Y7Wb9hd2CDjXtdfMCEYfgzfblLX4Lh4d
   stovicek@w02:2.10:
     text: "On((x, y)) = \x10 b2−a2 a2+b2 x − 2ab a2+b2 y, − 2ab a2+b2 x + a2−b2 a2+b2 y \x11 , Pn((x, y)) = \x10 b2 a2+b2 x − ab a2+b2 y, − ab a2+b2 x + a2 a2+b2 y \x11 ."
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Y7Wb9hd2CDjXtdfMCEYfgzfblLX4Lh4d
   stovicek@w02:2.2:
-    text: '(a) f je prosté i na, g ani jedno (b) f −1({(−1, 2)}) = {(5, −8)}, g−1({(−1, 2)}) = {(x, y) | 2x −y = −1}, f −1({(1, 0)}) = {(−1, 2)}, g−1({(1, 0)}) = ∅ (c) (f ◦g)((x, y)) = (−2x + y, 0), (g ◦f)((x, y)) = (4x + 3y, −8x −6y) (d) f: {(5, 3) + s(1, 1) | s ∈R}, g: {(1, −2) + s(3, −6) | s ∈R}'
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a) K rozhodnutí, zda f je prosté zobrazení, potřebujeme zjistit, zda existují různé dvojice (x, y)̸ = (x′, y′), pro které platí f((x, y)) = f((x′, y′)) (v takovém případě není f prosté, jinak ano). Vztah f((x, y)) = f((x′, y′)) se z definice zobrazení f přepíše na (3x + 2y, 2x + y) = (3x′ + 2y′, 2x′ + y′), ekvivalentně 3x + 2y = 3x′ + 2y′ a 2x + y = 2x′ + y′. Označíme-li a = x −x′ a b = y −y′, máme po drobné úpravě 3a + 2b = 0 a 2a + b = 0. Tato soustava má jediné řešení a = b = 0. To znamená, že x = x′ a y = y′. Zjistili jsme, že f((x, y)) = f((x′, y′)) platí jen tehdy, když x = x′ a y = y′. Zobrazení f je tedy prosté. Zobrazení g není prosté, protože (například) g(0, 0) = g(1, 2) = 0. Přijít na to jde podobným postupem jako pro f. Zjistíme, že příslušná soustava má jiné než triviální řešení (a, b) = (0, 0), například (a, b) = (1, 2). Pro libovolnou volbu (x′, y′) a (x, y) = (x′ + 1, y′ + 2) máme f((x, y)) = f((x′, y′)). K rozhodnutí, zda f je na, chceme zjistit, zda pro každé
+      (u, v) ∈R2 existuje dvojice (x, y) ∈R2 taková, že f((x, y)) = (u, v) (v takovém případě je f na, jinak není). Jinými slovy, má pro každé (u, v) ∈R2 následující soustava řešení? 3x + 2y = u a 2x + y = v Soustavu vyřešíme třeba vyjádřením y = v −2x z druhé rovnice a dosazením do první. Vyjde (x, y) = (−u + 2v, 2u −3v) (O správnosti se raději přesvědčíme zkouškou.) Každý bod (u, v) má při zobrazení f vzor, f je proto na. (Pozn.: navíc v tomto případě vidíme, že každý bod má právě jeden vzor. Zobrazení f je tedy bijekcí, tedy je prosté i na.) Pro g postupujeme obdobně. Máme soustavu 2x −y = u a −4x + 2y = v Vynásobením první rovnice (−2) dostáváme −4x + 2y = −2u a srovnáním s druhou rovnicí dostáváme −2u = v. Soustava má proto řešení jen tehdy, když v = −2u. Protože ne každý bod z R2 má vzor (například (u, v) = (1, 0)), zobrazení g není na. (b) Odpovědi odvodíme z řešení předchozího bodu. Bod (x, y) je vzorem (−1, 2) právě tehdy, když (x, y) = (−(−1) + 2 · 2, 2 · (−1) −3 · 2) = (5, −8).
+      Úplným vzorem bodu (−1, 2) je tedy {(5, −8)}. Podobně, úplným vzorem (1, 0) při zobrazení f je {(−1, 2)}. Pro bod (u, v) = (−1, 2) platí v = −2u, takže tento bod má vzor a úplný vzor je {(x, y) | 2x −y = −1}. Úplným vzorem bodu (1, 0) při zobrazení g je prázdná množina, protože žádné řešení rovnice g(x, y) = (1, 1) podle (a) neexistuje. (c) f ◦g((x, y)) = f(g((x, y))) = f((2x −y, −4x + 2y)) = (3(2x −y) + 2(−4x + 2y), 2(2x −y) + (−4x + 2y)) = (−2x + y, 0) g ◦f((x, y)) = g(f((x, y))) = g((3x + 2y, 2x + y)) = (2(3x + 2y) −(2x + y), −4(3x + 2y) + 2(2x + y)) = (4x + 3y, −8x −6y) (d) Obrazem dané přímky při zobrazení f je {f((1, 1) + s(1, −1)) | s ∈R} = {f((1 + s, 1 −s)) | s ∈R} = {(3(1 + s) + 2(1 −s), 2(1 + s) + (1 −s)) | s ∈R} = {(5 + s, 3 + s) | s ∈R} = {(5, 3) + s(1, 1) | s ∈R}'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Y7Wb9hd2CDjXtdfMCEYfgzfblLX4Lh4d
   stovicek@w02:2.3:
-    text: Ox((x, y)) = (x, −y), Oy((x, y)) = (−x, y), Px((x, y)) = (x, 0), Py((x, y)) = (0, y), Rπ/2((x, y)) = (−y, x)
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Obraz bodu (x, y) ∈R2 je ve všech případech patrný z nákresu. Pro rotaci je třeba si rozmyslet, že vzorec funguje v jakémkoliv kvadrantu: Ox((x, y)) = (x, −y), Oy((x, y)) = (−x, y), Px((x, y)) = (x, 0), Py((x, y)) = (0, y), Rπ/2((x, y)) = (−y, x). Další základní příklady k počítání:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Y7Wb9hd2CDjXtdfMCEYfgzfblLX4Lh4d
   stovicek@w02:2.4:
     text: (a) F je na a není prosté, G není na a je prosté (b) {(1, 0, 0) + s(1, 2, 3) | s ∈R} (c) {(2, −2, 1) + s(0, 4, 3) | s ∈R} (d) (F ◦G)((x, y)) = (−y, x + 6y) je prosté a na, (G ◦F)((x, y, z)) = (2x −y, −2x + 7y −4z, x + 4y −3z) není ani prosté, ani na
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Y7Wb9hd2CDjXtdfMCEYfgzfblLX4Lh4d
   stovicek@w02:2.5:
     text: '(a) f: rovnoběžník s vrcholy (0, 0), (1, 0), (1, 1), (2, 1), g: obdélník s vrcholy (0, 0), (2, 0), (0, 3), (2, 3) (b) f: celé Z2, g: {(a, b) ∈Z2 | (2 | a) & (3 | b)}'
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Y7Wb9hd2CDjXtdfMCEYfgzfblLX4Lh4d
   stovicek@w02:2.6:
-    text: (a) 9, 0, 0 (b) 0, 6, 0 (c) 1, 1, 1
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a) 9, 0, 0 (b) 0, 6, 0 (c) 1, 1, 1 Obtížnější příklady:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Y7Wb9hd2CDjXtdfMCEYfgzfblLX4Lh4d
   stovicek@w02:2.7:
     text: Rφ((x, y)) = (x cos φ −y sin φ, x sin φ + y cos φ)
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Y7Wb9hd2CDjXtdfMCEYfgzfblLX4Lh4d
   stovicek@w02:2.8:
     text: např. {(cos φ, sin φ) + s(2 cos φ + sin φ, 2 sin φ −cos φ) | s ∈R}
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Y7Wb9hd2CDjXtdfMCEYfgzfblLX4Lh4d
   stovicek@w02:2.9:
     text: (Ox ◦Rφ)((x, y)) = (x cos φ −y sin φ, −x sin φ −y cos φ), (Rφ ◦Ox)((x, y)) = (x cos φ + y sin φ, x sin φ −y cos φ), Rn φ = Rnφ
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Y7Wb9hd2CDjXtdfMCEYfgzfblLX4Lh4d
   stovicek@w03:3.1:
-    text: (a)     −3 14 2 7 9 14    , (b)            −3 5 4 5 0    + t     3 5 −4 5 1    | t ∈R       
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) Sepsání soustavy do matice znamená jen pozičně zapsat údaje rovnice do tabulky   −2 −1  . Matici poté pomocí elementárních úprav upravujeme do odstupňovaného tvaru a úpravy zapisujeme opět pomocí maticového zápisu. Připomeňme, že soustava rovnic nalevo od symbolu ∼má stejnou množinu řešeni jako soustava rovnic napravo od něj:   −2 −1  ∼   −2 −1  ∼   −2 −1  ∼   −2 −1  . Druhý řádek první upravené matice, který odpovídá rovnici 5y +4z = 4, jsme dostali přičtením dvojná- sobku rovnice x+2y+z = 1 k rovnici −2x+y+2z = 2 (tedy přičtením dvojnásobku řádku \01 \x01 k řádku \0−2 \x01 ) a podobně třetí řádek vznikl z původního třetího řádku odečtením prvního. V dalším kroku jsme jen přehodili řádky (tedy rovnice) a poté jsme odečetli pětinásobek druhého řádku od třetího. Nyní už výsledek získáme zpětnou substitucí. Z poslední rovnice 14z = 9 okamžitě dostáváme z = 14 a dále dopočítáme y = −1 + 2z = −1 + 9 7 = 2 a x = 1 −2y −z = 1 −4 7 −9 14 = −3 14. Vidíme, že jediné\
+      \ řešení soustavy je   x y z  =   −3  . Uvědomme si, že můžeme k výsledku dospět i v maticovém zápisu, tj. můžeme levou stranu matice posloupností elementárních úprav převést až na jednotkovou matici: ∼   −2 −1  ∼    ∼   −3  . (b) Znovu si soustavu zapíšeme do matice a poté ji pomocí přičtení vhodného násobku jedné rovnice k rovnici druhé upravíme stejně jako v předchozí úloze: \x12 1 −2 \x13 ∼ \x121 \x13 , Vidíme, že se pivoty (v druhé matici vyznačeny tučně) nachází v prvním a druhém sloupci a volná pro- měnná je tedy ta, která odpovídající třetímu sloupci. Nyní si uvědomíme, že dosadíme-li za z libovolnou hodnotu, pak jednoznačně dopočítáme y a x. Položíme-li například z = 0, pak z rovnice 5y + 4 · 0 = 4 dostáváme, že y = 4 5 a z rovnice x + 2 · 4 5 + 0 = 1 spočítáme, že x = −3 5. Našli jsme tedy jedno řešení dané soustavy, které můžeme zapsat do trojice (x, y, z)T = (−3 5, 4 5, 0)T. Dosadíme-li za z obecný reálný prvek t, můžeme zpětnou substitucí dopočítat\
+      \ y: 5y + 4 · t = 4 ⇒ y = 4 5 −4 5t a poté stejným způsobem i x: x + 2 · y + z = 1 ⇒ x = 1 −2 · \x124 5 −4 5t \x13 −t = −3 5 + 3 5t. Obecné řešení má tedy tvar   x y z  =   −3 5 + 3 5t 5 −4 5t t  =   −3  + t   −4   a množina všech řešení soustavy je právě      −3  + t   −4  | t ∈R   . Uvědomme si geometrický význam řešení dané soustavy: každou z rovnic chápeme jako rovinu v R3 (tvořenou všemi trojicemi (x, y, z)T, které rovnici řeší) a množina řešení celé soustavy je průnik těchto dvou rovin. Všimneme-li si navíc, že roviny zjevně nejsou rovnoběžné, musí množinu všech řešení tvořit přímka, jejíž jeden bod (−3 5, 4 5, 0)T už jsme našli a jejíž směr je dán vektorem (3, −4, 5)T, který je právě netriviálním řešením soustavy rovnic se stejnými levými a nulovými pravými stranami. Z geometrického náhledu tedy vidíme, že množin všechna řešení je přímka, kterou můžeme vyjádřit ve tvaru      −3 5 + 3t 5 −4t 5t  | t ∈R   ."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1HgDJ4dceEiu4WUAxL7ozaZwJT9o450qk
   stovicek@w03:3.11:
-    text: (a)      0 2 0      (b)      0 1 2  + t   0 1 1  | t ∈Z3   
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: (a)           (b)       + t    | t ∈Z3   
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1HgDJ4dceEiu4WUAxL7ozaZwJT9o450qk
   stovicek@w03:3.2:
-    text: (a) ∅, (b)                     2 5 −1 5 3 5 0        + t        −3 5 −1 5 −2 5 1        | t ∈R              , (c)                     1 0 1 0 0 0        + t2        −1 1 0 0 0 0        + t4        −1 0 2 1 0 0        + t5        −2 0 5 0 1 0        + t6        1 0 −3 0 0 1        | t2, t4, t5, t6 ∈R             
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "Ve všech případech postupujeme standardně posloupností elementárních úprav: (a)    ∼    ∼    , Vidíme, že původní soustava je ekvivalentní se soustavou požadující rovnost 0 = 2, tedy množina řešení je prázdná. Z obecných rovnic rovin (tedy z řádků soustavy) vidíme, že jsou jednotlivé roviny různoběžné, tedy nutně přímka určená průnikem dvou rovin je rovnoběžná (bez společného bodu) se zbývající rovinou. Soustava bude mít řešení například pro vektory pravých stran (0, 0, 0)T nebo (0, 1, 1)T. Není těžké si uvědomit, že soustava bude mít řešení právě pro vektory pravých stran tvaru (a, b, b−a)T, kde a, b ∈R a množina řešení bude v takovém případě přímka. (b)     −1    ∼     −1    ∼     −3 −1 −2 −1 −1    ∼ ∼     −5 −2 −3 −5 −2 −3    ∼        . Obdrželi jsme matici hodnosti 3 s čtvrtým volným sloupcem (pivoty jsme opět vyznačili tučně). Zvolíme- li opět za čtvrtou neznámou u parametr libovolnou reálnou hodnotu t, dopočítáme zpětnou\
+      \ substitucí: z = 3 5 −2 5t, y = −1 5 −1 5t, x = 2 5 −3 5t. Zjistili jsme, že            −1    + t     −3 −1 −2    | t ∈R        je množina všech řešení soustavy. Můžeme zkusit i najít hezčí, celočíselné řešení. Z odstupňovaného tvaru tipneme a ověříme, že čtveřice (1, 0, 1, −1)T rovněž řeší danou soustavu. Vektor (3 5, −1 5, −2 5, 1)T řeší homogenní variantu naší soustavy (tj. stejné levé strany, nulové pravé strany), a tedy ji řeší i jeho pětinásobek, vektor (3, 1, 2, −5)T. Vidíme tedy, že množinu všech řešení také můžeme popsat ve tvaru            −1    + t     −5    | t ∈R        . (c) \x121 −1 −1 \x13 ∼ \x121 −1 −2 −5 \x13 . Získali jsme odstupňovanou matici, v níž jsou bez pivotů 2., 4., 5. a 6. sloupec, tedy volné jsou jim odpovídající proměnné. Označíme-li si neznámé postupně x1, . . . , x6, pak pro libovolná t2, t4, t5, t6 ∈R položíme x2 = t2, x4 = t4, x5 = t5, x6 = t6 a zpětnou substitucí dopočítáme x3 = 1 + 2t4\
+      \ + 5t5 −3t6 a poté x1 = 1 −t2 −t4 −2t5 + t6. Nyní obvyklým způsobem popíšeme množinu všech řešení soustavy:                                + t2         −1         + t4         −1         + t5         −2         + t6         −3         | t2, t4, t5, t6 ∈R               "
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1HgDJ4dceEiu4WUAxL7ozaZwJT9o450qk
   stovicek@w03:3.3:
-    text: (a)      a −b b 0  + t   1 −1 1  | t ∈R   , (b)      a −b + c b −c c     
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: Obě soustavy mají matice v odstupňovaném tvaru, proto stačí zpětnou substitucí přímočaře spočítat (a) parametrický popis řešení      a −b b  + t   −1  | t ∈R   , (b) bod   a −b + c b −c c   Vidíme, že v úloze (a) je řešením vždy přímka, jejíž směr nezávisí na parametrech a, b a v úloze (b) jde vždy o bod, jehož umístění závisí na parametrech a, b, c.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1HgDJ4dceEiu4WUAxL7ozaZwJT9o450qk
+  stovicek@w03:3.4:
+    text: 'Tabulky operací určíme přímočarým výpočtem. Pro Z2 máme + , · , pro Z3 + , · a pro Z5 + , · . Na každém řádku příslušném nenulovému prvku a najdeme ve všech tabulkách násobení hodnotu 1, nachází-li se ve sloupci příslušném hodnotě b, pak a · b = 1. Další základní příklady k počítání:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1HgDJ4dceEiu4WUAxL7ozaZwJT9o450qk
   stovicek@w03:3.5:
-    text: "(a) −1 6 (11x2 −15x −26) (b) {tx3 + sx2 + (2 −t)x + (3 −s) | t, s ∈R} (c) {(x, y) | (x −1)2 + (y −2)2 = 52} (d) \b {(x, y) | x2 + y2 −2tx + (2t −6)y + 5 −2t = 0} | t ∈R"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) −1 6(11x2−15x−26) (b) {tx3+sx2+(2−t)x+(3−s) | t, s ∈R} (c) {(x, y) | (x−1)2+(y−2)2 = 52} (d) \b {(x, y) | x2 + y2 −2tx + (2t −6)y + 5 −2t = 0} | t ∈R"
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1HgDJ4dceEiu4WUAxL7ozaZwJT9o450qk
   stovicek@w03:3.6:
-    text: "Pokud je a = b = c = d = 0, tak je množinou řešení celé R2; jinak pokud ad = bc, tak je řešením přímka \x1A t \x12 b −a \x13 | t ∈R \e , případně \x1A t \x12 d −c \x13 | t ∈R \e , pokud a = b = 0; jinak je řešením bod \x1A\x120 0 \x13\e ."
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "Pokud je a = b = c = d = 0, tak je množinou řešení celé R2; jinak pokud ad = bc, tak je řešením přímka \x1A t \x12 b −a \x13 | t ∈R \e , případně \x1A t \x12 d −c \x13 | t ∈R \e , pokud a = b = 0; jinak je řešením bod \x1A\x120 \x13\e ."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1HgDJ4dceEiu4WUAxL7ozaZwJT9o450qk
   stovicek@w03:3.7:
-    text:      −3 −5i 0 3i −1  + s   −7 i 2 + 3i  | s ∈C   
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '     −3 −5i 3i −1  + s   −7 i 2 + 3i  | s ∈C    Obtížnější příklady:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1HgDJ4dceEiu4WUAxL7ozaZwJT9o450qk
   stovicek@w03:3.8:
-    text: "(a) pouze pro a = 5 3 , (b) pro a ∈R \\ \b 0, 1 2 , 2"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) pouze pro a = 5 3, (b) pro a ∈R \\ \b 0, 1 2, 2"
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1HgDJ4dceEiu4WUAxL7ozaZwJT9o450qk
   stovicek@w03:3.9:
     text: 1. a 3.
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1HgDJ4dceEiu4WUAxL7ozaZwJT9o450qk
   stovicek@w04:4.1:
-    text: "(a) 2−1 = 3, 3−1 = 2, 4−1 = 4, (−2)−1 · \0(2 + 4) · (4 + 4)−1\x01 + 3 = 2 (b) 2−1 = 4, 3−1 = 5, 4−1 = 2, 5−1 = 3, 6−1 = 6, (−2)−1 · \0(2 + 4) · (4 + 4)−1\x01 + 3 = 0 (c) 2−1 = p+1 2 , (p −1)−1 = p −1 (d) a = 4, x y ! ∈ ( 4 0 ! + s 2 1 ! | s ∈Z5 )"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) Vidíme, že v Z5 máme 2 · 3 = 1, proto 2−1 = 3 a 3−1 = 2, a protože 4 · 4 = 1, vidíme, že 4−1 = 4. Dále (−2)−1 · ((2 + 4) · (4 + 4)−1) + 3 = 3−1 · (1 · 3−1) + 3 = 2 · 2 + 3 = 2. (b) Podobně dostáváme nad Z7, že 2−1 = 4, 3−1 = 5, 4−1 = 2, 5−1 = 3 a 6−1 = 6, neboť 2 · 4 = 3 · 5 = 6 · 6 = 1. Dále (−2)−1 · ((2 + 4) · (4 + 4)−1) + 3 = 5−1 · (6 · 1−1) + 3 = 3 · 6 + 3 = 0. (c) Pro liché p je p+1 ∈Z a 2 · p+1 = p + 1, takže v tělese Zp platí, že 2 · p+1 = 1. Proto 2−1 = p+1 2 . Víme z přednášky, že v jakémkoli tělese je (−1) · (−1) = 1, a tedy (−1)−1 = (−1). Protože v tělese Zp máme (p −1) + 1 = 0, je p −1 číslo opačné k číslu 1. To znamená, že −1 = p −1, a podle předchozí úvahy tedy (p −1)−1 = p −1. (d) Budeme způsobem, na nějž jsme zvyklí například v tělese reálných čísel, upravovat rovnici ekviva- lentním úpravami. Nejprve od obou stran odečteme hodnotu 4, což v Z5 znamená přičíst hodnotu 1 (neboť −4 = 1), a dostaneme ekvivalentní rovnici 3a = 2. Nyní vydělíme trojkou, tj. vynásobíme\
+      \ číslem 3 = 3−1 = 2, a dostaneme jediné řešení a = 4. V druhé úloze postupujeme obdobně. Nejprve odečteme od obou stran 1 a uvědomíme si, že −3 = 2. Obdržíme rovnici 4x + 2y = 1, kde vezmeme y = s ∈Z5 libovolně a zpětnou substitucí za dalšího využití ekvivalentních úprav dopočítáme 4x = 1 −2s = 1 + 3s ⇒ x = 4−1(1 + 3s) = 4(1 + 3s) = 4 + 2s. Množina všech řešení je pětiprvková tvaru \x1A\x124 \x13 + s \x122 \x13 | s ∈Z5 \e = \x1A\x124 \x13 , \x121 \x13 , \x123 \x13 , \x120 \x13 , \x122 \x13\e ."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1fo1peDHf9nbpPcxMA8DGMdFDGHDq_LQM
   stovicek@w04:4.2:
-    text: (a) ∅ (b)                     0 1 0 0        + r ·        5 1 1 0        + s ·        3 3 0 1        | r, s ∈Z7             
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Stejně jako v případě soustavy nad reálnými čísly upravíme rozšířené matici soustavy na odstupňované matici s počítáním v Z7. (a)    ∼    ∼    . Protože poslední řádek představuje rovnici 0 = 5, která neplatí pro žádný vektor neznámých, je množina všech řešení soustavy prázdná. (b)    ∼    ∼    . Tentokrát řešení soustavy existuje a my ho obvyklým způsobem nalezneme zpětnou substitucí pro volbu za volné proměnné x3 = r a x4 = s: x2 + 6x3 + 4x4 = 1 ⇒ x2 = 1 + x3 + 3x4 = 1 + r + 3s, 3x1 + x2 + 5x3 + 2x4 = 1 ⇒ x1 = 3−1(1 + 6x2 + 2x3 + 5x4) = = 5(1 + 6(1 + r + 3s) + 2r + 5s) = 5(r + 2s) = 5r + 3s. Našli jsme množinu všech řešení soustavy:               + r ·        + s ·        | r, s ∈Z7        .'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1fo1peDHf9nbpPcxMA8DGMdFDGHDq_LQM
   stovicek@w04:4.3:
-    text: "(a) R : B + C = \0 2 2 −1 4 7 2 \x01 = C + B, BT + CT = \x10 2 4 2 7 −1 2 \x11 ; Z7 : B + C = \0 2 2 6 4 0 2 \x01 , BT + CT = \x10 2 4 2 0 6 2 \x11 ; Z11 : B + C = \0 2 2 10 4 7 2 \x01 , BT + CT = \x10 2 4 2 7 10 2 \x11 (b) R : A · b1 = \0 3 8 \x01 , A · b2 = \0 4 10 \x01 , A · b3 = \0 1 2 \x01 , aT 1 · B = (3 4 1), aT 2 · B = (8 10 2), 5 · C = \0 5 10 0 15 25 5 \x01 ; Z7 : A · b1 = \0 3 1 \x01 , A · b2 = \0 4 3 \x01 , A · b3 = \0 1 2 \x01 , aT 1 · B = (3 4 1), aT 2 · B = (1 3 2), 5 · C = \0 5 3 0 1 4 5 \x01 ; Z11 : A · b1 = \0 3 8 \x01 , A · b2 = \0 4 10 \x01 , A · b3 = \0 1 2 \x01 , aT 1 · B = (3 4 1), aT 2 · B = (8 10 2), 5 · C = \0 5 10 0 4 3 5 \x01 (c) R : A · B = \0 3 4 1 8 10 2 \x01 , BT · AT = \x10 3 8 4 10 1 2 \x11 , BT · A = \x10 4 7 6 10 2 3 \x11 , BT · C = \x10 4 7 1 6 10 2 2 3 1 \x11 , CT · B = \x10 4 6 2 7 10 3 1 2 1 \x11 ; Z7 : A · B = \0 3 4 1 1 3 2 \x01 , BT · AT = \x10 3 1 4 3 1 2 \x11 , BT · A = \x10 4 0 6 3 2 3 \x11 , BT · C = \x10 4 0 1 6 3 2 2 3 1 \x11 ,\
-      \ CT · B = \x10 4 6 2 0 3 3 1 2 1 \x11 ; Z11 : stejně jako pro R (d) R : \0 6 10 15 26 \x01 , Z7 : \0 6 3 1 5 \x01 , Z11 : \0 6 10 4 4 \x01"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "Ve všech případech úlohu vyřešíme nejprve v reálných číslech (což je příklad tělesa charakte- ristiky 0) a poté výsledek pouze upravíme modulo příslušné prvočíslo. (a) Postupujeme nejprve přímo podle definice součtu matic: B + C = \x121 −1 \x13 + \x121 \x13 = \x121 + 1 0 + 2 −1 + 0 1 + 3 2 + 5 1 + 1 \x13 = \x122 −1 \x13 . Na přednášce bylo ukázáno, že je sčítání matic komutativní, tudíž samozřejmě nemusíme druhý součet počítat a přímo vidíme, že C + B = B + C = \x122 −1 \x13 nad R a C + B = B + C = \x122 \x13 nad Z7 a C + B = B + C = \x122 \x13 nad Z11. Podobně bylo na přednášce ověřeno, že BT + CT = (B + C)T, takže nám stačí jen bez dalšího počítání transponovat matici B + C, abychom dostali BT + CT =   −1  nad tělesem reálných čísel, BT + CT =    nad Z7 a BT + CT =    nad Z11. (b) Pro součin matice se sloupcovým vektorem postupujme podle definice : \x121 \x13 · \x121 \x13 = 1 \x121 \x13 + 1 \x122 \x13 = \x123 \x13 , \x121 \x13 · \x120 \x13 = 2 \x122 \x13 = \x12 4\
+      \ \x13 , \x121 \x13 · \x12−1 \x13 = −1 \x121 \x13 + 1 \x122 \x13 = \x121 \x13 . Pro řádkový vektor můžeme k výpočtu využít transpozici součinu \01 \x01 · \x121 −1 \x13 = 1 \01 −1 \x01 + 2 \01 \x01 = \03 \x01 , \03 \x01 · \x121 −1 \x13 = 3 \01 −1 \x01 + 5 \01 \x01 = \08 \x01 . Konečně 5 · C = \x125 · 1 5 · 2 5 · 0 5 · 3 5 · 5 5 · 1 \x13 = \x12 5 \x13 . Nyní zbývá upravit výsledky modulo 7 v tělese Z7: A · b1 = \x123 \x13 , A · b2 = \x124 \x13 , A · b3 = \x121 \x13 , aT 1 · B = \03 \x01 , aT 2 · B = \01 \x01 , 5 · C = \x125 \x13 a modulo 11 v tělese Z11: A · b1 = \x123 \x13 , A · b2 = \x12 4 \x13 , A · b3 = \x121 \x13 , aT 1 · B = \03 \x01 , aT 2 · B = \08 \x01 , 5 · C = \x125 \x13 . (c) Postupujme podle definice násobení matic: A · B = \x121 \x13 · \x121 −1 \x13 = \x12\x121 \x13 · \x121 \x13 \x121 \x13 · \x120 \x13 \x121 \x13 · \x12−1 \x13\x13 = \x123 \x13 . Můžeme si také všimnout, že tento součin jsme již dvakrát spočítali v předchozím bodě (po sloupcích a po řádcích). Protože bylo\
+      \ na přednášce ověřeno, že (A · B)T = BT · AT, vidíme, že BT · AT = \x123 \x13T =    . To nám ovšem nepomůže pro výpočet BT ·A, který opět provedeme podle definice, nebo pomocí tvrzení o řádkovém způsobu násobení matic z přednášky BT · A =   −1  · \x121 \x13 =    . Při výpočtu součinu BT ·C nám pomůže rozklad matice C na dva bloky C = (A | S), kde A je matice, se kterou pracujeme, a S = \x120 \x13 . Výpočet nám usnadní jednak to, že jsme již spočítali součin BT · A, a dále pozorování, že součin BT · S právě vybere z matice BT druhý sloupec: BT · C = (BT · A | BT · S) =   −1  · \x121 \x13 =    . Konečně CT · B = (BT · C)T =    . Našli jsme výsledky v tělese reálných čísel, nyní je jen upravíme nad tělesem Z7: A · B = \x123 \x13 , BT · AT =    , BT · A =    , BT · C =    , CT · B =    . Výsledky nad Z11 vypadají stejně jako nad R, protože všechny elementy ve všech maticích jsou celá čísla od 0 do 10 včetně. (d) Využijeme početních pravidel a nejprve\
+      \ upravíme: A · (A −B · CT) + (C · BT · AT)T −A = A · A −A · B · CT + (AT)T · (BT)T · CT −A = = A · (A −I2) −A · B · CT + A · B · CT = A · (A −I2). Nyní snadno dopočítáme A · (A −I2) = \x121 \x13 · \x120 \x13 = \x12 6 \x13 nad R a A · (A −I2) = \x126 \x13 nad Z7."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1fo1peDHf9nbpPcxMA8DGMdFDGHDq_LQM
   stovicek@w04:4.4:
-    text: 'R :            0 −1 1            ; Z3 :            2 2 0    + t     1 0 1    | t ∈Z3        ; Z5 :            0 4 1           '
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Úlohu můžeme snadno přepsat na otázku nalezení řešení soustavy rovnic s maticí    . Dále úlohu vyřešíme standardním postupem nad reálnými čísly:    ∼   −4 −3 −1  ∼   −1 −3 −3  ∼   −1  . Zjistili jsme, že nad R existuje jediné řešení soustavy   −1  . Nad Z3 upravujeme obdobně, ovšem modulo 3, proto dostaneme odstupňovanou matici v odlišném tvaru:    ∼    ∼    . Zpětnou eliminací tak dostáváme tři řešení s parametrickým popisem       + t    | t ∈Z3   =       ,    ,       . Zatímco při upravování reálné soustavy jsme dělili třemi, což není „povolenáÿ úprava v tělese Z3, nad tělesem Z5 k žádné „nepovolenéÿ úpravě nedošlo, proto výpočet modulo 5 proběhne stejně jako v reálném případě, a tedy stačí modulo 5 upravit výsledek.    ∼    ∼    ∼    , takže nad Z5 existuje jediné řešení x =    . Další základní příklady k počítání:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1fo1peDHf9nbpPcxMA8DGMdFDGHDq_LQM
   stovicek@w04:4.5:
-    text:                           2 0 3 1 0          + s ·          3 1 0 0 0          + t ·          1 0 2 3 1          | s, t ∈Z5                 
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text:                        + s ·             + t ·             | s, t ∈Z5           
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1fo1peDHf9nbpPcxMA8DGMdFDGHDq_LQM
   stovicek@w04:4.6:
-    text: Ano, stačí vzít c := a · b−1.
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Ano, stačí vzít c := a · b−1. Obtížnější příklady:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1fo1peDHf9nbpPcxMA8DGMdFDGHDq_LQM
   stovicek@w05:5.1:
-    text: "R : • An = 02×2 pro n ≥2, • B2 = −I2, B3 = −B, B4 = I2, B4q+k = Bk pro q ∈N, k ∈{0, 1, 2, 3}, • Cn = \0 2n 0 0 3n \x01 , • Dn = 8n−1( 2 4 3 6 ); Z5 : • An = 02×2 pro n ≥2, • B4q = I2, B4q+1 = ( 0 1 4 0 ), B4q+2 = ( 4 0 0 4 ), B4q+3 = ( 0 4 1 0 ) pro q ∈N, • C4q = I2, C4q+1 = ( 2 0 0 3 ), C4q+2 = ( 4 0 0 4 ), C4q+3 = ( 3 0 0 2 ) pro q ∈N, • D4q+1 = ( 2 4 3 1 ), D4q+2 = ( 1 2 4 3 ), D4q+3 = ( 3 1 2 4 ), D4q+4 = ( 4 3 1 2 ) pro q ∈N0"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "Nejprve budeme počítat nad R. Zjistíme, že An = 02×2 pro n ≥2, B2 = −I2, B3 = −B, B4 = I2 a dále B4q+k = Bk pro q ∈N, k ∈{0, 1, 2, 3} Cn = \x122n 3n \x13 , D1 = \x122 \x13 a dále Dn = 8n−1 \x122 \x13 Poslední rovnost se nejlépe odvodí s pomocí asociativity maticového násobení, např. D2 = \x12\x122 \x13 \01 \x01\x13 \x12\x122 \x13 \01 \x01\x13 = \x122 \x13 \x12\01 \x01 \x122 \x13\x13 \01 \x01 = \x122 \x13 \01 \x01 = 8D a podobně i pro vyšší mocniny. Výsledky nad Z5 jsou pro A stejné a dále B4q = I2, B4q+1 = \x120 \x13 , B4q+2 = \x124 \x13 , B4q+3 = \x120 \x13 pro q ∈N C4q = I2, C4q+1 = \x122 \x13 , C4q+2 = \x124 \x13 , C4q+3 = \x123 \x13 pro q ∈N D4q+1 = \x122 \x13 , D4q+2 = \x121 \x13 , D4q+3 = \x123 \x13 , D4q+4 = \x124 \x13 pro q ∈N0."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1AggCn8JEE8sdRmZ3D3ZSgrA_-eGgZ-lh
   stovicek@w05:5.2:
-    text: "(a) n s \x10 1 2 1 \x11 | s ∈Z5 o , (b) n\x10 1 1 0 \x11 + s \x10 1 2 1 \x11 | s ∈Z5 o , (c) ∅, (d) n\x10 s 1+t 2s 1+2t s t \x11 | s, t ∈Z5 o"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a) Řešíme homogenní soustavu s maticí A. Tu posloupností elementárních úprav převedeme na odstupňovaný tvar (pro snazší výpočet ji můžeme upravit až do redukované podoby): A =    ∼    ∼    ∼     Nyní zpětnou substitucí zjistíme, že množina všech řešení homogenní soustavy s maticí A, což je právě jádro matice A, má parametrický tvar Ker A =   s    | s ∈Z5   . (b) Řešíme soustavu rovnic, jejíž homogenní variantu jsme vyřešili v úloze (a). To znamená, že stačí najít jedno řešení nebo rozhodnout, že řešení neexistuje. Stejnými úpravami jako v (a) upravujeme rozšířenou matici:   ∼    ∼    ∼     Protože víme, že každé řešení nehomogenní soustavy je tvaru jedno řešení + řešení homogenní soustavy (Věta 4.97), tvoří množinu všech řešení právě    + Ker A =       + s    | s ∈Z5   . (c) Řešíme obdobně jako v (b):    ∼    ∼     Tentokrát vidíme, že řešení soustavy neexistuje. (d) Sloupce hledané matice X, která je nutně
+      typu 3 × 2, tvoří právě řešení úloh (a) a (b), proto X řeší naši maticovou rovnici, právě když X ∈      s 1 + t 2s 1 + 2t s t  | s, t ∈Z5   .'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1AggCn8JEE8sdRmZ3D3ZSgrA_-eGgZ-lh
   stovicek@w05:5.3:
-    text: "(a) n t \x10 4 1 1 \x11 | t ∈Z5 o , (b) n\x10 3 2 0 \x11 + t \x10 4 1 1 \x11 | t ∈Z5 o , (c) n\x10 1 4 0 \x11 + t \x10 4 1 1 \x11 | t ∈Z5 o"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "Podobně jako v předchozím příkladu řešíme tři soustavy lineárních rovnic se stejnými maticemi pravých stran, z nichž první soustava je homogenní. Pro všechny tři soustavy stačí matici levých stran A upravit (a hlavně zapsat) na odstupňovaný tvar jen jednou. Proto si úlohu sepíšeme do jediné matice a upravíme stejnými řádkovými úpravami oba nenulové vektory pravých stran: \x123 \x13 ∼ \x121 \x13 ∼ \x121 \x13 . Nyní nejprve zpětnou substitucí zjistíme, že množina všech řešení homogenní soustavy (a) je tvaru {t · (4, 1, 1)T | t ∈Z5}. Nyní zbývá najít zpětnou substitucí jedno řešení pro obě pravé strany a volbu třetí složky například 0. Snadno spočteme, že v případě (b) je řešením vektor (3, 2, 0)T a v případě (c) vektor (1, 4, 0)T, proto jsou množiny všech řešení tvaru (a)   t    | t ∈Z5   , (b)       + t    | t ∈Z5   , (c)       + t    | t ∈Z5   . Ve výpočtu (c) je také možné využít skutečnosti, že pokud máme vektor v splňující fM(v) = (1, 1)T,\
+      \ pak (dle Tvrzení 4.55) platí fM(2v) = 2fM(v) = \x122 \x13 , tedy vektor 2 · (3, 2, 0)T = (1, 4, 0)T je jeden možný vzor vektoru (2, 2)T."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1AggCn8JEE8sdRmZ3D3ZSgrA_-eGgZ-lh
   stovicek@w05:5.4:
-    text: "(a) n t \x10 4 1 1 \x11 | t ∈Z5 o (b) n\x10 1 1 0 \x11 + t \x10 4 1 1 \x11 | t ∈Z5 o (c) fA není prosté ani na, fB není prosté, ale je na"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) Stačí, abychom obvyklým způsobem vyřešili homogenní soustavu rovnic s maticí B ∼ \x121 \x13 . Tedy vidíme, že vektor v splňuje fB(v) = \x120 \x13 , právě když leží v množině   t ·    | t ∈Z5   . (b) Tentokrát standardně řešíme soustavu rovnic tvaru Bx = (1, 2)T s maticovým zápisem \x121 \x13 ∼ \x121 \x13 . Spočítáme jedno partikulární řešení (1, 1, 0)T a využijeme výsledku (a), proto v splňuje fB(v) = (1, 2)T, právě když leží v množině       + t ·    | t ∈Z5   . (c) Připomeňme, že je zobrazení fA prosté, jestliže pro každé dva vektory u a v platí implikace fA(u) = fA(v) =⇒u = v. Protože fA(u) = fA(v), právě když fA(u −v) = fA(u) −fA(v) = 0, lze ekvivalentně prostotu zobrazení fA vyjádřit podmínkou fA(u) = 0 =⇒u = 0. Tedy nám stačí zjis- tit, zda mají soustavy rovnic Ax = (0, 0)T a Bx = (0, 0)T nějaké nenulové řešení. V obou případech po jediné ekvivalentní úpravě vidíme, že nenulové řešení existují, v prvním případě například fA((3, 1)T) = (0, 0)T =\
+      \ fA((0, 0)T) a v druhém příkladě například fB((4, 1, 1)T) = (0, 0)T = fB((0, 0, 0)T), proto zobrazení fA ani fB není podle definice prosté. Konečně, otázku, zda je fA či fB na, lze přeložit na otázku, zda pro každou pravou stranu daných soustav existuje řešení. V prvním případě vidíme, že nikoli, například pro pravou stranu (1, 0)T vidíme, že řešení soustavy Ax = (1, 0)T neexistuje. V druhém případě vidíme, že odstupňovaný tvar matice B nemá žádný nulový řádek, tedy pivoty každé soustavy s maticí levých stran B leží v části matice odpovídající levým stranám, proto řešení vždy existuje. Tedy fA není na, zatímco fB je zobrazení na Z2 5."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1AggCn8JEE8sdRmZ3D3ZSgrA_-eGgZ-lh
   stovicek@w05:5.5:
-    text: "(a) {0} (b) prosté je z (a), surjektivita se ukáže Gaussovou eliminací (c) \0 −4 3 3 −2 \x01 (d) B = X (e) I2"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) Jádro matice je právě množina všech řešení homogenní soustavy rovnic s danou maticí, tj. Ker A = {x ∈Q2 | Ax = 0}. Standardním postupem v jediném kroku upravíme matici A na odstupňovanou \x122 \x13 ∼ \x122 −1 \x13 a vidíme, že matice levých stran neobsahuje žádný sloupec odpovídající volné proměnné, tudíž jediné řešení soustavy je triviální a Ker A = {0}. (b) Máme dokázat, že je zobrazení dané maticí A prosté a na, tedy, že pro každý vektor v ∈Q2 existuje právě jeden vektor x ∈Q2, pro který fA(x) = Ax = v. Opět tedy řešíme soustavy rovnic. Uvědomíme-li si, že podle Věty 4.97 z přednášky je každé řešení soustavy rovnic s maticí A tvaru u+Ker A pro nějaké partikulární řešení, stačí pro ověření prostoty zobrazení zjistit, zda je jádro Ker A jednoprvkové. To jsme ovšem už spočítali v úloze (a). Navíc jsme v (a) zjistili, že odstupňovaný tvar matice A neobsahuje žádný nulový řádek, tedy pro každou pravou stranu v umíme soustavu Ax = v vyřešit. Tím máme ověřeno, že je zobrazení\
+      \ fA prosté i na. (c) Budeme řešit dvě soustavy rovnic se stejnou maticí levých stran Ax = \x121 \x13 , Ay = \x120 \x13 a hledanou maticí (existují-li obě řešení) sestavíme ze sloupců X = (x | y). Obě soustavy přitom upravujeme společně v jedné rozšířené matici. \x122 \x13 ∼ \x12−1 −1 −1 \x13 ∼ \x12−1 −1 −1 −2 \x13 ∼ ∼ \x121 −1 −2 \x13 ∼ \x121 −4 −2 \x13 . Postupně jsme odčítali druhý řádek od prvního, přičítali trojnásobek prvního řádku ke druhému, vyná- sobili první řádek hodnotou −1 a odečetli druhý řádek od prvního, abychom zjistili, že X = \x12−4 −2 \x13 . Všimněme si, že upravením levé strany matice na jednotkovou znamená, že už nemusíme dopočítávat sloupce matice X, protože se na levé straně upravené matice hledaná matice X objeví. (d) Využitím definice zobrazení fA a fB pro každý vektor v ∈Q2 dostaneme fA ◦fB(v) = fA(B · v) = A · B · v. položíme-li tedy B = X = \x12−4 −2 \x13 , tj. vezmeme matici nalezenou v úloze (c), obdržíme pro každé v ∈Q2 fA ◦fB(v) = A · (X · v) = (A ·\
+      \ X) · v = I2 · v = v. Tím jsme dokázali, že fA ◦fB = Id. Protože je fA bijekce, víme že existuje f −1 A , proto f −1 A = f −1 A ◦Id = f −1 A ◦(fA ◦fB) = (f −1 A ◦fA) ◦fB = Id ◦fB = fB, proto i fB ◦fA = Id. (e) Přímým výpočtem lze snadno zjistit, že X · A = I2. Stejný závěr ovšem plyne také z pozorování úlohy (d), že fB ◦fA = Id. Další základní příklady k počítání:"
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1AggCn8JEE8sdRmZ3D3ZSgrA_-eGgZ-lh
   stovicek@w05:5.6:
-    text: "(a) Ker fM = n s \x10 2 1 0 \x11 + t \x10 1 0 1 \x11 | s, t ∈Z5 o , fM (( 1 3 ))−1 = n\x10 2 0 0 \x11 + v | v ∈Ker fM o , (b) Ker fM = \x1A s \x12 1 1 0 0 \x13 + t \x12 2 0 1 0 \x13 | s, t ∈Z5 \e , fM \x12\x12 1 2 3 0 \x13\x13−1 = \x1A\x12 2 0 0 4 \x13 + v | v ∈Ker fM \e"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) Ker fM =   s    + t    | s, t ∈Z5   , fM \x12\x121 \x13\x13−1 =       + v | v ∈Ker fM   , (b) Ker fM =        s        + t        | s, t ∈Z5        , fM                 −1 =               + v | v ∈Ker fM       "
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1AggCn8JEE8sdRmZ3D3ZSgrA_-eGgZ-lh
   stovicek@w05:5.7:
-    text: "(a) \b\0 4c 2+4d c d \x01 | c, d ∈Z7 , (b) ( 6 3 2 4 3 6 )"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) \x1A\x124c 2 + 4d c d \x13 | c, d ∈Z7 \e , (b) \x126 \x13"
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1AggCn8JEE8sdRmZ3D3ZSgrA_-eGgZ-lh
   stovicek@w05:5.8:
-    text: "(a) n\x10 1 0 4 1 0 0 \x11 + \x10 4s 4t s t s t \x11 | s, t ∈Z5 o = n\x10 4s+1 4t s+4 t+1 s t \x11 | s, t ∈Z5 o (b) ∅"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a)       +   4s 4t s t s t  | s, t ∈Z5   =      4s + 1 4t s + 4 t + 1 s t  | s, t ∈Z5    (b) ∅ Obtížnější příklady:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1AggCn8JEE8sdRmZ3D3ZSgrA_-eGgZ-lh
   stovicek@w05:5.9:
-    text: "například A = B = C = \x10 0 1 0 0 0 1 0 0 0 \x11 nebo A = \x10 0 0 0 0 1 0 0 0 1 \x11 , B = \x10 1 0 0 0 0 0 0 0 1 \x11 , C = \x10 1 0 0 0 1 0 0 0 0 \x11 ."
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: například A = B = C =    nebo A =    , B =    , C =    .
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1AggCn8JEE8sdRmZ3D3ZSgrA_-eGgZ-lh
   stovicek@w06:6.1:
-    text: 'R : (a) např. (︁−1 1 )︁ (b) např. (︂1 −1 −1 2 0 0 )︂ (c) 1 5 · (︂ −1 2 3 −1 )︂ Z5 : (a) např. (︁4 1 )︁ (b) např. (︂1 4 4 2 0 0 )︂ (c) neexistuje'
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Pro každou z matic A řešíme maticovou rovnici AX = In pro jednotkovou matici In, kde n je počet řádků A. Tuto úlohu umíme řešit jako systém soustav rovnic se společnou maticí levých stran A. (a) Hledáme nějaké řešení rovnice 3x + 4y = 1. Snadno spočítáme nejprve nad tělesem R parametrický popis všech řešení ve tvaru {︃(︃1−4t t )︃ | t ∈R }︃ , možným pravým inverzem je tedy například vektor (︃−1 )︃ . Pro těleso Z5 dostáváme parametrický popis všech řešení ve tvaru {︃(︃2 + 2t t )︃ | t ∈Z5 }︃ a příkladem je potom vektor (︃4 )︃ . (b) Upravujeme posloupností elementárních úprav rozšířenou matici (︃2 )︃ ∼ (︃1 )︃ ∼ (︃1 −1 )︃ ∼ (︃1 −1 −1 −1 )︃ . Odtud okamžitě vidíme, že zprava inverzní maticí je například matice ⎛ ⎝ −1 −1 ⎞ ⎠nad R a ⎛ ⎝ ⎞ ⎠ nad Z5. (c) Opět upravujeme nad R rozšířenou matici: (︃1 )︃ ∼ (︃1 −5 −3 )︃ ∼ (︃1 −1 −1 )︃ Odtud vidíme, že zprava inverzní reálnou maticí je matice 1 5 · (︃−1 −1 )︃ . Nad tělesem Z5 dostáváme soustavu, která nemá řešení (︃1 )︃ ∼ (︃1 )︃ , tedy zprava
+      inverzní matici v tomto případě nenajdeme.'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Om9WSPOa2yHCFiD60x3Sl42Dv5ueW9Mn
   stovicek@w06:6.10:
-    text: (a) (︁2 2 4 9 )︁ = (︁1 0 2 1 )︁ · (︁2 2 0 5 )︁ (b) (︃ 1 1 2 −4 −1 1 2 5 −1 )︃ = (︂1 0 0 −4 1 0 2 1 1 )︂(︂1 1 2 0 3 9 0 0 −14 )︂ (c) (︂2 1 −2 −2 2 3 2 7 2 )︂ = (︂1 0 0 −1 1 0 1 2 1 )︂ · (︂2 1 −2 0 3 1 0 0 2 )︂ (d) (︃2 0 0 0 3 1 2 1 1 1 1 3 0 0 0 3 )︃ = ⎛ ⎝ 1 0 0 0 3 2 1 0 0 1 2 1 1 0 0 0 0 1 ⎞ ⎠· (︃2 0 0 0 0 1 2 1 0 0 −1 2 0 0 0 3 )︃
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a) Všimněme si, že stačí provést jedinou elementární úpravu třetího typu, abychom z matice dostali odstupňovanou matici (︃2 )︃ , což můžeme zapsat v maticové podobě pomocí násobení zleva příslušnou elementární maticí: (︃2 )︃ = (︃1 −2 )︃ · (︃2 )︃ Uvědomíme-li si, že inverzní matice (︃1 −2 )︃−1 = (︃1 )︃ je rovněž dolní trojúhelníková s jednotkami na diagonále, a přenásobíme-li výše uvedenou rovnost zleva maticí (︃1 −2 )︃−1 , dostáváme (︃1 )︃ · (︃2 )︃ = (︃1 )︃ · (︃1 −2 )︃ · (︃2 )︃ = (︃2 )︃ , odkud vidíme, že dostáváme LU rozklad (︃2 )︃ = (︃1 )︃ · (︃2 )︃ . (b) Označme si předloženou matici B. I tentokrát ji budeme upravovat elementárními úpravami, příslu- šné úpravy si budeme pamatovat a poté si je přepíšeme v maticovém zápisu jako součin elementárních matic: ⎛ ⎝ −4 −1 −1 ⎞ ⎠∼ ⎛ ⎝ −5 ⎞ ⎠∼ ⎛ ⎝ −14 ⎞ ⎠= U. Při upravování jsme nepotřebovali přehazovat řádky (ani násobit řádek nenulovým skalárem), tedy dostali jsme Lk . . . L1B = U, kde Li jsou všechno elementární transformační matice
+      odpovídající přičtení výše položeného řádku k řádku níže položenému: ⎛ ⎝ −1 ⎞ ⎠· ⎛ ⎝ −2 ⎞ ⎠· ⎛ ⎝ ⎞ ⎠· ⎛ ⎝ −4 −1 −1 ⎞ ⎠= ⎛ ⎝ −14 ⎞ ⎠. Matice Li jsou zřejmě dolní trojúhelníkové s jednotkami na diagonále a okamžitě vidíme, že součin L = L−1 1 . . . L−1 k rovněž dolní trojúhelníková matice s jednotkami na diagonále. Navíc B = LU. Tudíž jsme našli LU rozklad matice B. Vidíme, že součin matic L−1 1 . . . L−1 k obsahuje na příslušných pozicích hodnoty jednotlivých elementárních matic (tj. i-tý řádek a j-tý sloupec, i > j, obsahuje hodnotu cij, právě když jsme během Gaussovy eliminace odečítali od i-tého řádku matice B a cij-násobek jejího j-tého řádku): L = ⎛ ⎝ −4 ⎞ ⎠= ⎛ ⎝ −4 ⎞ ⎠· ⎛ ⎝ ⎞ ⎠· ⎛ ⎝ ⎞ ⎠. Našli jsme tedy (jednoznačně určený) LU rozklad ⎛ ⎝ −4 −1 −1 ⎞ ⎠= ⎛ ⎝ −4 ⎞ ⎠ ⎛ ⎝ −14 ⎞ ⎠. Všimněme si, že výsledná matice L obsahuje na i-tém řádku a j-tém sloupci právě opačnou hodnotu k násobku, jímž jsme násobili j-tý řádek při jeho přičítání k i-tému řádku během elementárních úprav (tedy během
+      Gaussovy eliminace). To, že se jedná o obecný způsob, jak nalézt dolní trojúhelníkovou matici LU rozkladu matice, ukazuje důkaz příslušné věty z přednášky a na témže místě je ukázáno, že horní trojúhelníková matice LU rozkladu je právě odstupňovaná matice, kterou získáme Gaussovou eliminací. (c) Tentokrát budeme gaussovsky upravovat matici a příslušné (opačné) hodnoty sestavovat do matice L: ⎛ ⎝ −2 −2 ⎞ ⎠∼ ⎛ ⎝ −2 ⎞ ⎠∼ ⎛ ⎝ −2 ⎞ ⎠, kde jsme postupně odečetli 1) −1-násobek 1. řádku od 2., 2) 1-násobek 1. řádku od 3. a 3) 2-násobek 2. řádku od 3. Dostáváme tedy LU rozklad ⎛ ⎝ −2 −2 ⎞ ⎠= ⎛ ⎝ −1 ⎞ ⎠· ⎛ ⎝ −2 ⎞ ⎠. (d) Opět upravujeme Gaussovou eliminací matici: ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠∼ ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠∼ ⎛ ⎜ ⎜ ⎝ −1 ⎞ ⎟ ⎟ ⎠. Provedené úpravy zaznamenáme do matice L a dostaneme hledaný LU rozklad ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠= ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠· ⎛ ⎜ ⎜ ⎝ −1 ⎞ ⎟ ⎟ ⎠.'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Om9WSPOa2yHCFiD60x3Sl42Dv5ueW9Mn
   stovicek@w06:6.11:
     text: x = (1, −1, 2)T
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Om9WSPOa2yHCFiD60x3Sl42Dv5ueW9Mn
   stovicek@w06:6.12:
-    text: např. (︃1 0 0 0 0 0 1 0 0 0 0 1 0 1 0 0 )︃(︄ 1 1 2 2 −1 −1 −2 1 2 1 0 1 2 2 −1 1 )︄ = (︃1 0 0 0 2 1 0 0 2 0 1 0 −1 0 0 1 )︃(︃1 1 2 2 0 −1 −4 −3 0 0 −5 −3 0 0 0 3 )︃ .
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: např. ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠ ⎛ ⎜ ⎜ ⎝ −1 −1 −2 −1 ⎞ ⎟ ⎟ ⎠= ⎛ ⎜ ⎜ ⎝ −1 ⎞ ⎟ ⎟ ⎠ ⎛ ⎜ ⎜ ⎝ −1 −4 −3 −5 −3 ⎞ ⎟ ⎟ ⎠.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Om9WSPOa2yHCFiD60x3Sl42Dv5ueW9Mn
+  stovicek@w06:6.14:
+    text: Jde o těleso, nulový prvek je nulová matice a jednotkový je 1 2( 1 1 1 1 ). Toto funguje pro všechna tělesa charakteristiky různé od dvou, ve kterémžto případě je součin každých dvou prvků nulový, nemůže tedy jít o těleso.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Om9WSPOa2yHCFiD60x3Sl42Dv5ueW9Mn
+  stovicek@w06:6.15:
+    text: Ano, musí. Je-li B regulární, pak je také B3 regulární. Pokud by A nebyla regulární, pak by existoval nenulový vektor v takový, že Av = o, odkud A5v = A4(Av) = A4o = o, a tedy i B3v = o, což je spor s regularitou B3.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Om9WSPOa2yHCFiD60x3Sl42Dv5ueW9Mn
   stovicek@w06:6.2:
-    text: (a) 1 5 · (︂ −1 2 3 −1 )︂ nad R, nad Z5 neexistuje (b) (︂ (1−i)/2 0 −1−i i )︂ (c) (︂2 5 5 1 3 4 1 6 2 )︂ (d) (︂2 1 1 5 3 6 5 4 2 )︂
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Potřebujeme obdobnou úvahou jako v předchozí úloze nejprve zjistit, zda odstupňovaná matice každé ze uvedených čtvercových matic obsahuje či neobsahuje nulový řádek. V prvním případě jde o singulární a v druhém o regulární matici. Inverzní matice potom počítáme standardním algoritmem. (a) Úlohu už jsme vyřešili v předchozím příkladě. Nad tělesem Z5 neexistuje zprava inverzní matice, proto neexistuje ani (oboustranně) inverzní matice. Nad tělesem reálných čísel má inverzní matice tvar 5 · (︃−1 −1 )︃ . (b) Označme D = (︃1 + i −i )︃ a postupujeme stejně jako výše s využitím aritmetiky komplexních čísel, během výpočtu přitom zjistíme, že inverz existuje: (︃1 + i −i )︃ ∼ (︃1 + i −i −1 + i )︃ ∼ (︃1 1−i −1 −i i )︃ Spočítali jsme, že D−1 = (︃ 1−i −1 −i i )︃ . (c) Položme G = ⎛ ⎝ ⎞ ⎠. Počítáme tentokrát nad Z7: ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠. Dostali jsme G−1 = ⎛ ⎝ ⎞ ⎠. (d) Stačí využít předchozí výsledek a tvrzení z přednášky, které říká, že (GT)−1 = (G−1)T = ⎛ ⎝ ⎞ ⎠ T = ⎛ ⎝ ⎞ ⎠.'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Om9WSPOa2yHCFiD60x3Sl42Dv5ueW9Mn
   stovicek@w06:6.3:
-    text: (všechny výsledky jsou např.) (a) (︁1 0 3 1 )︁ · (︁1 0 0 −5 )︁ · (︁1 2 0 1 )︁ (b) (︁ 1 0 1−i 1 )︁ · (︁1+i 0 0 1 )︁ · (︁1 0 0 −i )︁ (c) (︂0 0 1 0 1 0 1 0 0 )︂(︂1 0 0 3 1 0 0 0 1 )︂(︂1 0 0 0 1 0 1 0 1 )︂(︂1 0 0 0 1 0 0 1 1 )︂(︂1 0 0 0 1 5 0 0 1 )︂(︂1 0 5 0 1 0 0 0 1 )︂(︂1 0 0 0 2 0 0 0 1 )︂ (d) (︂1 0 0 0 2 0 0 0 1 )︂(︂1 0 0 0 1 0 5 0 1 )︂(︂1 0 0 0 1 0 0 5 1 )︂(︂1 0 0 0 1 1 0 0 1 )︂(︂1 0 1 0 1 0 0 0 1 )︂(︂1 3 0 0 1 0 0 0 1 )︂(︂0 0 1 0 1 0 1 0 0 )︂
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Stačí nám zaznamenat inverzní elementární úpravy k těm, které jsme prováděli při převodu matice na jednotkovou, do elementárních matic: Matici C = (︃1 )︃ nad tělesem reálných čísel jsme převedli na jednotkovou tak, že jsme nejprve odečetli trojnásobek prvního řádku od druhého, poté vydělili druhý řádek číslem −5 a nakonec odečetli dvojnásobek druhého řádku od prvního. To znamená, že (︃1 −2 )︃ · (︃1 −1 )︃ · (︃1 −3 )︃ · (︃1 )︃ = (︃1 )︃ , proto hledané elementární matice dostáváme přenásobením rovnosti zleva příslušnými inverzními ele- mentárními maticemi, které jsou samozřejmě také elementární: C = (︃1 −3 )︃−1 · (︃1 −1 )︃−1 · (︃1 −2 )︃−1 = (︃1 )︃ · (︃1 −5 )︃ · (︃1 )︃ , V případě matice D = (︃1 + i −i )︃ nad tělesem komplexních čísel jsme postupně upravovali: nejprve jsme (1 −i)-násobek prvního řádku odečetli od druhého a poté jsme první řádek vynásobili hodnotou 1+i a druhý řádek hodnotou i. Nyní zbývá zapsat inverzní elementární úpravy do matic a dostáváme (︃1 + i −i )︃ = (︃1 1
+      −i )︃ · (︃1 + i )︃ · (︃1 −i )︃ . Podobně pro matici G = ⎛ ⎝ ⎞ ⎠nad tělesem Z7 stačí zaznamenat provedené elementární úpravy do inverzních elementárních matic G = ⎛ ⎝ ⎞ ⎠ ⎛ ⎝ ⎞ ⎠ ⎛ ⎝ ⎞ ⎠ ⎛ ⎝ ⎞ ⎠ ⎛ ⎝ ⎞ ⎠ ⎛ ⎝ ⎞ ⎠ ⎛ ⎝ ⎞ ⎠. Konečně pro matici transponovanou ke G stačí transponovat celý součin elementárních matic, tedy GT = ⎛ ⎝ ⎞ ⎠ ⎛ ⎝ ⎞ ⎠ ⎛ ⎝ ⎞ ⎠ ⎛ ⎝ ⎞ ⎠ ⎛ ⎝ ⎞ ⎠ ⎛ ⎝ ⎞ ⎠ ⎛ ⎝ ⎞ ⎠.'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Om9WSPOa2yHCFiD60x3Sl42Dv5ueW9Mn
   stovicek@w06:6.4:
-    text: (a) (︂ 5 −3 −4 7 −3 3 3 −5 )︂ (b) (︃6 −8 −9 13 −1 2 )︃
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a) Označme A = (︃2 )︃ a B = (︃1 −1 −1 )︃ . Rozšiřme matici A o matici B a vzniklou matici (A | B) upravujme elementárními řádkovými úpravami tak, abychom vlevo obdrželi jednotkovou matici. Využijeme-li faktu, že (A | B) ∼A−1 · (A | B) = (I2 | A−1B), dostaneme vpravo hledaný součin A−1B. Počítejme: (︃2 −1 −1 )︃ ∼ (︃1 −1 −1 )︃ ∼ ∼ (︃1 −1 −3 −5 )︃ ∼ (︃1 −3 −4 −3 −5 )︃ . Spočítali jsme, že (︃2 )︃−1 · (︃1 −1 −1 )︃ = (︃5 −3 −4 −3 −5 )︃ . (b) Označme C = ⎛ ⎝ −1 ⎞ ⎠a D = (︃3 )︃ . Využijeme-li tvrzení z přednášky, dostaneme (C · D−1)T = (D−1)T · CT = (DT)−1 · CT, a proto můžeme postupovat stejným způsobem jako v bodu (a), ovšem pro součin transponovaných matic v obráceném pořadí: (︃3 −1 )︃ ∼ (︃12 −4 )︃ ∼ (︃3 −1 −8 )︃ ∼ ∼ (︃3 −27 −3 −8 )︃ ∼ (︃1 −9 −1 −8 )︃ . Zjistili jsme, že (DT)−1 · CT = (︃6 −9 −1 −8 )︃ , a proto C · D−1 = ⎛ ⎝ −8 −9 −1 ⎞ ⎠. Další základní příklady k počítání:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Om9WSPOa2yHCFiD60x3Sl42Dv5ueW9Mn
   stovicek@w06:6.5:
-    text: A−1 = (︃−2 1 1 2 −1 0 −1 1 −1 )︃ , (AT )−1 = (︃−2 2 −1 1 −1 1 1 0 −1 )︃ , (A2)−1 = (︃5 −2 −3 −6 3 2 5 −3 0 )︃ nad Q. Pro Z5, resp. Z7 stačí matice upravit modulo 5, resp. 7.
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: A−1 = ⎛ ⎝ −2 −1 −1 −1 ⎞ ⎠, (AT )−1 = ⎛ ⎝ −2 −1 −1 −1 ⎞ ⎠, (A2)−1 = ⎛ ⎝ −2 −3 −6 −3 ⎞ ⎠nad Q. Pro Z5, resp. Z7 stačí matice upravit modulo 5, resp. 7.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Om9WSPOa2yHCFiD60x3Sl42Dv5ueW9Mn
   stovicek@w06:6.6:
-    text: 1 5 (︂ 9 −10 2 −4 15 −2 )︂ nad R a (︁6 5 6 2 3 1 )︁ nad Z7.
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: (︃9 −10 −4 −2 )︃ nad R a (︃6 )︃ nad Z7.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Om9WSPOa2yHCFiD60x3Sl42Dv5ueW9Mn
   stovicek@w06:6.7:
-    text: (a) A−1 a = 1 (a−1)2 (︂ 1−2a a a −1 )︂ pro a ∈Z7 \ {1} (b) A−1 a = (︄ a−1 3a−1 2a−1 0 2 3 4 a2 a+2 a2 3 a2 )︄ pro a ∈Z5 \ {0}
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a) A−1 a = (a−1)2 (︃1 −2a a a −1 )︃ pro a ∈Z7 \ {1} (b) A−1 a = ⎛ ⎝ a−1 3a−1 2a−1 a2 a+2 a2 a2 ⎞ ⎠pro a ∈Z5 \ {0} Rozšiřující příklady:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Om9WSPOa2yHCFiD60x3Sl42Dv5ueW9Mn
+  stovicek@w06:6.8:
+    text: Prohození i-tého a j-tého řádku způsobí prohození i-tého a j-tého sloupce v inverzní matici. Vynásobíme-li i-tý řádek nenulovým prvkem tělesa, pak se v inverzní matici i-tý sloupec tímto prvkem vydělí.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Om9WSPOa2yHCFiD60x3Sl42Dv5ueW9Mn
+  stovicek@w06:6.9:
+    text: Matice je regulární právě tehdy, když aT a + 1̸ = 0, přičemž inverzní maticí pak je In −(aT a + 1)−1aaT . Pojem LU rozkladu, který představuje maticový popis Gaussovy eliminace, letos na přednášce zaveden nebyl, ale seznámíte-li se s ním ve skriptech (část 4.5.2), můžete si níže spočítat několik příkladů.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Om9WSPOa2yHCFiD60x3Sl42Dv5ueW9Mn
   stovicek@w07:7.1:
-    text: (a) ano (b) ne
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: Ptáme se, zda existují hodnoty x, y ∈Z5, které řeší vektorovou rovnici x ⎛ ⎝ ⎞ ⎠+ y ⎛ ⎝ ⎞ ⎠= v, neboli chceme zjistit, zda existuje řešení soustavy tří rovnic o dvou neznámých (pro každou souřadnici dostáváme jednu rovnici) s maticemi, které snadno upravíme na odstupňovaný tvar. (a) ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠ Vidíme, že řešení existuje, a proto je vektor ⎛ ⎝ ⎞ ⎠lineární kombinací vektorů ⎛ ⎝ ⎞ ⎠, ⎛ ⎝ ⎞ ⎠, tj. ⎛ ⎝ ⎞ ⎠∈U. (b) ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠ Tentokrát soustava zjevně řešení nemá, tudíž ⎛ ⎝ ⎞ ⎠/∈U. Mimochodem, mohli jsme si usnadnit práci tím, že bychom řešili rovnici s oběma pravými stranami současně – jako v úloze 7.4.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1yf5s4u-5s-lN5TdCCIpXhh4whRxzVkJf
   stovicek@w07:7.12:
-    text: Nad R taková matice neexistuje. Nad C jde např. o 1 i i −1 ! .
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: Nad R taková matice neexistuje. Nad C jde např. o (︃1 i i −1 )︃ .
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1yf5s4u-5s-lN5TdCCIpXhh4whRxzVkJf
   stovicek@w07:7.2:
-    text: (a) ano (b) ne (c) ne (d) ano (e) ne (f) ne (g) ano
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: Ve všech úlohách máme rozhodnout, zda daná množina je, či není uzavřená na násobení reálným skalárem a na sčítání (a je neprázdná). Negativní odpověď tedy ověříme tak, že najdeme dvojici vektorů z množiny, jejichž součet v množině neleží, nebo vektor z množiny, jehož nějaký skalární násobek v množině neleží. Pozitivní odpověď můžeme ověřit přímočaře tak, že pro dvojici vektorů u a v množiny a skalár a ukážeme, že u + v a au opět v dané množině leží. My obvykle zvolíme raději rychlejší argumentaci využívající fakt, že lineární obaly jsou podprostory, kdy ukážeme, že je daná množina lineárním obalem nějakého systému vektorů. (a) Ano, protože ⎧ ⎨ ⎩ ⎛ ⎝ x x + y 2y ⎞ ⎠| x, y ∈R ⎫ ⎬ ⎭= ⎧ ⎨ ⎩x ⎛ ⎝ ⎞ ⎠+ y ⎛ ⎝ ⎞ ⎠| x, y ∈R ⎫ ⎬ ⎭= Span ⎧ ⎨ ⎩ ⎛ ⎝ ⎞ ⎠, ⎛ ⎝ ⎞ ⎠ ⎫ ⎬ ⎭. (b) Ne, neboť vektor ⎛ ⎝ ⎞ ⎠leží, zatímco vektor ⎛ ⎝ ⎞ ⎠= 2 ⎛ ⎝ ⎞ ⎠neleží v ⎧ ⎨ ⎩ ⎛ ⎝ x x + 1 2y ⎞ ⎠| x, y ∈R ⎫ ⎬ ⎭, protože jak snadno zjistíme, rovnice ⎛ ⎝ x x + 1 2y ⎞ ⎠= ⎛ ⎝ ⎞ ⎠nemá žádné řešení. (c) Vidíme, že ⎛ ⎝ ⎞ ⎠∈ ⎧
+      ⎨ ⎩ ⎛ ⎝ x2 2x x ⎞ ⎠| x ∈R ⎫ ⎬ ⎭, ovšem kdyby rovnice 1 ⎛ ⎝ ⎞ ⎠= ⎛ ⎝ ⎞ ⎠= ⎛ ⎝ x2 2x x ⎞ ⎠měla řešení, pak by 12 = x2 = 2, což je spor. To znamená, že množina není uzavřená na násobení skalárem, a tudíž není podprostorem. (d) Ano, neboť ⎧ ⎨ ⎩ ⎛ ⎝ −x x ⎞ ⎠| x ∈R ⎫ ⎬ ⎭= Span ⎧ ⎨ ⎩ ⎛ ⎝ −1 ⎞ ⎠ ⎫ ⎬ ⎭. (e), (f) Ne, protože třeba ⎛ ⎝ π 2π 2π ⎞ ⎠= π · ⎛ ⎝ ⎞ ⎠neleží v Q3 ani v ⎧ ⎨ ⎩ ⎛ ⎝ x x + y 2y ⎞ ⎠| x, y ∈Q ⎫ ⎬ ⎭, ačkoli ⎛ ⎝ ⎞ ⎠ v obou podmnožinách leží. (g) Ano, protože ⎧ ⎨ ⎩ ⎛ ⎝ ⎞ ⎠ ⎫ ⎬ ⎭= Span ∅.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1yf5s4u-5s-lN5TdCCIpXhh4whRxzVkJf
   stovicek@w07:7.3:
-    text: (a) ne (b) ne (c) ano
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: (a) Ptáme se, zda každý vektor y vektorového prostoru Z3 5 lze napsat jako lineární kombinaci vektorů ⎧ ⎨ ⎩ ⎛ ⎝ ⎞ ⎠, ⎛ ⎝ ⎞ ⎠ ⎫ ⎬ ⎭, tedy zda má řešení soustava ⎛ ⎝ ⎞ ⎠x = y. Na to má ovšem matice příliš málo sloupců (v odstupňovaném tvaru bude totiž poslední řádek nulový), dané vektory tedy celé Z3 negenerují. (b) Obdobně jako v (a) řešíme otázku, zda má soustava ⎛ ⎝ ⎞ ⎠x = y řešení pro každý vektor y. Upravíme-li matici posloupností elementárních úprav ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠, vidíme, že odstupňo- vaný tvar matice obsahuje nulový řádek, tudíž existuje vektor pravých stran y, pro který soustava nebude mít řešení. Opět jsme zjistili, že dané vektory celé Z3 5 negenerují. (c) Obdobně jako v (b) upravujeme tentokrát matici ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠, která je zřejmě re- gulární. Ke každému y proto lze nalézt řešení soustavy ⎛ ⎝ ⎞ ⎠x = y, což znamená, že daná posloupnost vektorů generuje celé Z3 5.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1yf5s4u-5s-lN5TdCCIpXhh4whRxzVkJf
   stovicek@w07:7.4:
-    text: (a) ano (b) ano (c) ne (d) ne
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Řešíme úlohu, kterou můžeme zapsat rovnicí Ax = v pro matici A = ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠, v jejíchž sloupcích jsou právě vektory množiny X. Řešíme tedy čtyři nehomogenní soustavy rovnic se stejnou maticí levých stran A, proto celou úlohu můžeme řešit pomocí jediné rozšířené matice: ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠∼ ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠∼ ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠. Odtud vidíme, že úlohy (c) a (d) nemají řešení, příslušné vektory tedy neleží v lineárním obalu. Pro úlohy (a) a (b) zjevně existuje (právě jedno) řešení soustavy, tudíž dané vektory jsou lineární kombinací, jejíž koeficienty spočítáme z dané soustavy zpětnou substitucí: (a) ⎛ ⎝ ⎞ ⎠, (b) ⎛ ⎝ ⎞ ⎠.'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1yf5s4u-5s-lN5TdCCIpXhh4whRxzVkJf
   stovicek@w07:7.5:
-    text: (a) ano (b) ne (c) ne (d) ano (e) ano (f) ne
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a) Protože (0, 0, 0)T + (0, 0, 0)T = (0, 0, 0)T a t(0, 0, 0)T = (0, 0, 0)T pro každé t ∈T (pro jakékoliv těleso T), je množina {(0, 0, 0)T} podprostorem Z3 5 (potažmo T 3). (b) Vidíme, že (1, 2, 3)T + (1, 2, 3)T = 2(1, 2, 3)T = (2, 4, 1)T /∈U, takže U není uzavřené na sčítání vektorů (a mimochodem ani na násobení skalárem), a proto není podprostorem. (c) Je-li u = (u1, u2, u3) nenulový vektor, potom množina Span{u} = {au | a ∈Z5} obsahuje právě tolik různých vektorů, kolik prvků obsahuje těleso Z5. Proto čtyřprvkový podprostor (který by nutně obsahoval nenulový vektor) nad tělesem Z5 nemůže existovat. (d) Snadno spočítáme, že U = Span{(1, 2, 3)T}, jedná se tedy o podprostor. (e) Všimneme-li si, že 125 prvků má celý aritmetický prostor Z3 5, vidíme, že U = Z3 5. Tudíž U skutečně je podprostorem Z3 5. (f) Prázdná množina sice triviálně splňuje podmínku uzavřenosti na operace, ale za podprostor ji nepovažujeme. Další základní příklady k počítání:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1yf5s4u-5s-lN5TdCCIpXhh4whRxzVkJf
   stovicek@w07:7.6:
-    text: (a)    1 −1 2   , (b)    −3 −4 3   , (c)    0 −1 3   
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: (a) ⎛ ⎝ −1 ⎞ ⎠, (b) ⎛ ⎝ −3 −4 ⎞ ⎠, (c) ⎛ ⎝ −1 ⎞ ⎠
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1yf5s4u-5s-lN5TdCCIpXhh4whRxzVkJf
   stovicek@w07:7.7:
     text: (b) ne, ostatní ano.
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1yf5s4u-5s-lN5TdCCIpXhh4whRxzVkJf
   stovicek@w07:7.8:
-    text: (a), (c) ano, ostatní ne.
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a), (c) ano, ostatní ne. Obtížnější příklady:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1yf5s4u-5s-lN5TdCCIpXhh4whRxzVkJf
   stovicek@w07:7.9:
-    text: "(a) A = \x10 1 0 \x11 , R = 0 1 1 0 ! (b) A = I2, B = \x10 1 0 \x11 (c) A = 1 0 ! , R = 0 1 1 0 ! (d) A = I2, B = 1 0 !"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: (a) A = (︁ )︁ , R = (︃0 )︃ (b) A = I2, B = (︁ )︁ (c) A = (︃1 )︃ , R = (︃0 )︃ (d) A = I2, B = (︃1 )︃
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1yf5s4u-5s-lN5TdCCIpXhh4whRxzVkJf
   stovicek@w08:8.1:
-    text: (a) nezávislá (b) závislá (c) závislá (d) nezávislá (e) závislá (f) závíslá
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a) Stačí zjistit, zda existuje (a v takovém případě půjde o lineárně závislé vektory), či ne- existuje (což by znamenalo, že dané vektory by byly lineárně nezávislé) netriviální řešení vektorové rovnice x1 · (1, 0, 2, 1)T + x2 · (2, 0, 1, 1)T + x3 · (1, 0, 1, −1)T = (0, 0, 0, 0)T Úlohu převedeme na otázku, zda existuje jednoznačné (tedy pouze triviální) řešení homogenní soustavy rovnic s maticí A: A = ⎛ ⎜ ⎜ ⎝ −1 ⎞ ⎟ ⎟ ⎠∼ ⎛ ⎜ ⎜ ⎝ −3 −1 −1 −2 ⎞ ⎟ ⎟ ⎠∼ ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠ Z upravené soustavy dostáváme jednoznačné řešení x1 = x2 = x3 = 0, tedy vektory (1, 0, 2, 1)T, (2, 0, 1, 1)T, (1, 0, 1, −1)T jsou lineárně nezávislé. (b) Tentokrát nemusíme nic počítat, protože matice (︃1 )︃ , do níž sepíšeme vektory určuje homo- genní soustavu s alespoň jedním volným sloupcem. Proto existuje netriviální řešení homogenní soustavy s takovou maticí a posloupnost vektorů je lineárně závislá. (c) Podobně jako v (a) se ptáme, zda existuje netriviální řešení homogenní soustavy rovnic s maticí ⎛ ⎝ ⎞ ⎠. Protože
+      ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠, vidíme, že existuje netriviální řešení homogenní sou- stavy s touto maticí, a proto je posloupnost vektorů lineárně závislá. (d) Dokazujeme podle definice a předpokládáme, že 0 = a(3 −i) + b(2 + 3i) = (3a + 2b) + (−a + 3b)i, kde a, b ∈R. Potom porovnáním reálných a imaginárních částí dostáváme dvě lineární rovnice nad R: 3a + 2b = 0 −a + 3b = 0 a řešíme homogenní soustavu s maticí (︃3 −1 )︃ , která je zjevně regulární, proto má pouze triviální řešení. Tím jsme ovšem dokázali, že je dvojice 3 −i, 2 + 3i nad R lineárně nezávislá. (e) Uvažujeme posloupnost 3 −i, 2 + 3i jako vektory nad C, pak vidíme, že 2 + 3i = 2 + 3i 3 −i · (3 −i) = (︃3 10 + 11 10i )︃ · (3 −i), což znamená, že je posloupnost X lineárně závislá. (f) Podobně jako v (d) uvažujme reálnou lineární kombinaci položenou rovnu nulovému polynomu: 0 = (x2 + x + 1)a + (x2 + 2x)b + (x2 + 2)c = x2(a + b + c) + x(a + 2b) + (a + 2c) = 0. Protože polynom je nulový, jsou-li jeho koeficienty nulové, dostáváme soustavu
+      rovnic a + b + c = a + 2b = a + 2c = 0. Snadno zjistíme, že matice této homogenní soustavy ⎛ ⎝ ⎞ ⎠je singulární, tedy existuje její netri- viální řešení a posloupnost X je proto lineárně závislá.'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JRQgoMJ-hXR1JMqOHhyrKa9-kzkr7VE9
   stovicek@w08:8.2:
-    text: např. ((2, 4, 0, 1, 4)T , (1, 2, 3, 4, 0)T )
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Potřebujeme zjistit, které vektory z dané posloupnosti jsou lineární kombinací předchozích. Zapíšeme tedy vektory do řádků matice a budeme ji upravovat Gaussovou eliminací, dokud nezís- káme odstupňovaný tvar. K níže položeným řádkům přičítáme vhodné násobky výše položeného řádku, abychom pod jeho prvním nenulovým prvkem dostali nuly. Je-li potřeba zaměnit řádky, zaměňujeme pouze ty, které jsme dosud nepoužili k eliminaci níže položených řádků. Řádky původní matice si označíme římskými číslicemi a při záměnách přesouváme značky spolu s řádky. Stačí pak zjistit, které značky mají nenulové řádky výsledného odstupňovaného tvaru. Příslušné vek- tory původní posloupnosti jsou lineárně nezávislé a generují stejný podprostor jako celá posloupnost. Hledanou podposloupnost získáme jejich výběrem v původním pořadí. Přitom je podstatné, abychom řádky, které jsme již použili k eliminaci níže položených řádků, dále neupravovali ani nezaměňovali s dosud nezpracovanými řádky. Každý takový řádek
+      totiž odpovídá pů- vodnímu vektoru, který není lineární kombinací dříve vybraných vektorů. Tento postup nám umožňuje vybrat původní vektory podle připojených značek. V daném případě nejprve přičteme vhodné násobky prvního řádku k ostatním a poté přehodíme druhý a třetí řádek, jímž stejným způsobem vynulujeme čtvrtý a pátý řádek: ⎛ ⎜ ⎜ ⎜ ⎜ ⎝ i ii iii iv v ⎞ ⎟ ⎟ ⎟ ⎟ ⎠ ∼ ⎛ ⎜ ⎜ ⎜ ⎜ ⎝ i ii iii iv v ⎞ ⎟ ⎟ ⎟ ⎟ ⎠ ∼ ⎛ ⎜ ⎜ ⎜ ⎜ ⎝ i iii ii iv v ⎞ ⎟ ⎟ ⎟ ⎟ ⎠ . Ukázalo se, že řádek ii je násobkem řádku i a řádky iv a v jsou lineární kombinací řádků i a iii. Naopak řádek iii není lineární kombinací řádku i. Hledanou lineárně nezávislou podposloupnost tvoří například první a třetí vektor posloupnosti X, tedy posloupnost (︁ (2, 4, 0, 1, 4)T, (1, 2, 3, 4, 0)T)︁ . Jiný přístup k této úloze může být následující: hledáme takovou podposloupnost vektorů, která bude generovat tentýž prostor a zároveň půjde nulový vektor vyjádřit pouze jako triviální lin. kombinace prvků oné podposloupnosti. To nám nastane
+      tehdy, když po Gaussově eliminaci matice odpovídající homogenní soustavě rovnic budou všechny sloupce matice bázové. Napíšeme si tedy tuto homogenní soustavu odpovídající celé zadané posloupnosti vektorů a nakonec vynecháme nebázové sloupce; na rozdíl od předchozí metody můžeme dělat libovolné řádkové elementární úpravy: ⎛ ⎜ ⎜ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎟ ⎟ ⎠ ∼ ⎛ ⎜ ⎜ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎟ ⎟ ⎠ . Vidíme, že bázové sloupce jsou první a třetí, tím pádem je hledaná podposloupnost tvořená prvním a třetím vektorem.'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JRQgoMJ-hXR1JMqOHhyrKa9-kzkr7VE9
   stovicek@w08:8.3:
-    text: doplní se např. {(0, 1, 0, 0, 0)T , (0, 0, 0, 1, 0)T , (0, 0, 0, 0, 1)T }
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Připomeňme, že se řádkový vektorový prostor matice nezmění, upravíme-li ji posloupností elementárních řádkových úprav. Seřadíme-li vektory množiny B do řádků matice, kterou upravíme na odstupňovanou matici, vidíme, že Span B = Im (︃(︃2 )︃T)︃ = Im (︃(︃2 )︃T)︃ Nyní snadno doplníme matici na odstupňovanou čtvercovou matici, jejíž všechny řádky jsou nenulové, například vektory standardní báze (i-tý přidáme, právě když i-tý sloupec matice není bázový) a přitom si všimneme, že: ⎛ ⎜ ⎜ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎟ ⎟ ⎠ ∼ ⎛ ⎜ ⎜ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎟ ⎟ ⎠ ∼ ⎛ ⎜ ⎜ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎟ ⎟ ⎠ = A. Protože matice A v odstupňovaném tvaru neobsahuje žádný nulový řádek, tedy je hodnosti 5, generují řádky celý vektorový prostor Z5 5. Z odstupňovaného tvaru navíc vidíme, že žádný řádek není line- ární kombinací předchozích řádků, proto jsou řádky lineárně nezávislé. Tedy množina {(0, 1, 0, 0, 0)T, (0, 0, 0, 1, 0)T, (0, 0, 0, 0, 1)T} doplňuje množinu B na lineárně nezávislou posloupnost, která generuje celý Z5 5.'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JRQgoMJ-hXR1JMqOHhyrKa9-kzkr7VE9
+  stovicek@w08:8.4:
+    text: Stačí pro libovolné d, a1, a2, b1, b2, c1, c2 ∈Q nahlédnout, že (a1 + b1 3√ 2 + c1 3√ 4) + (a2 + b2 3√ 2 + c2 3√ 4) = (a1 + a2) + (b1 + b2) 3√ 2 + (c1 + c2) 3√ 4 ∈Q[ 3√ 2], a dále, že d(a1 + b1 3√ 2 + c1 3√ 4) = da1 + db1 3√ 2 + dc1 3√ 4 ∈Q[ 3√ 2], a konečně, že (a1 + b1 3√ 2 + c1 3√ 4) · (a2 + b2 3√ 2 + c2 3√ 4) = = (a1a2 + 2b1c2 + 2c1b2) + (a1b2 + b1a2 + 2c1c2) 3√ 2 + (a1c2 + c1a2 + b1b2) 3√ 4 ∈Q[ 3√ 2].
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JRQgoMJ-hXR1JMqOHhyrKa9-kzkr7VE9
   stovicek@w08:8.5:
-    text: x3 −3x2 + 3x + 1 a jeho nenulové násobky
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Uvážíme vektory (1 − 3√ 2)0 = 1, (1 − 3√ 2)1 = 1 − 3√ 2, (1 − 3√ 2)2 = 1 −2 3√ 2 + 3√ 4, (1 − 3√ 2)3 = −1 −3 3√ 2 + 3 3√ vektorového prostoru Q[ 3√ 2] nad tělesem Q a budeme v tomto prostoru hledat netriviální řešení vekto- rové rovnice a0 + a1(1 − 3√ 2) + a2(1 −2 3√ 2 + 3√ 4) + a3(−1 −3 3√ 2 + 3 3√ 4) = 0, která vede na homogenní soustavu lineárních rovnic s maticí ⎛ ⎝ −1 −1 −2 −3 ⎞ ⎠. Vidíme, že řešením je čtveřice (a0, a1, a2, a3) = (1, 3, −3, 1), tudíž je číslo 1 − 3√ 2 kořenem polynomu x3 −3x2 + 3x + 1. Poznámka: Metodami nad rámec předmětu Lineární algebra 1 lze dokázat lineární nezávislost prvků („vektorůÿ) 1, 3√ 2 a 3√ 4 nad Q; to je obsahem předmětu Algebra v 2. ročníku. S touto znalostí lze zdůvodnit, že hledaný polynom nemůže mít stupeň menší než 3. Další základní příklady k počítání:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JRQgoMJ-hXR1JMqOHhyrKa9-kzkr7VE9
   stovicek@w08:8.7:
-    text: např.                     1 0 1 1        ,        0 1 1 0        ,        1 0 1 0        ,        1 1 1 1                     .
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'např. ⎧ ⎪ ⎪ ⎨ ⎪ ⎪ ⎩ ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠, ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠, ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠, ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠ ⎫ ⎪ ⎪ ⎬ ⎪ ⎪ ⎭ . Obtížnější příklady:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JRQgoMJ-hXR1JMqOHhyrKa9-kzkr7VE9
   stovicek@w08:8.8:
-    text: LO{(4, 3, 1)T }
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: Span{(4, 3, 1)T }
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JRQgoMJ-hXR1JMqOHhyrKa9-kzkr7VE9
+  stovicek@w08:8.9:
+    text: Průniky vyjdou W1 ∩W2 = Span{(2, 0, 4, 1, 0)T , (2, 0, 0, 0, 1)T }, W3 ∩W4 = Span{(1, 3, 0, 4, 1)T }, W1 ∩W3 = Span{(0, 4, 1, 1, 0)T , (1, 3, 0, 4, 1)T }. Sjednocení je podprostorem právě tehdy, když jeden z podprostorů obsahuje druhý.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JRQgoMJ-hXR1JMqOHhyrKa9-kzkr7VE9
   stovicek@w09:9.1:
-    text: "Im A: např. \x10\x10 1 2 1 \x11 , \x10 0 2 2 \x11\x11 ; Im AT : např. \x10\x10 1 2 3 \x11 , \x10 0 1 0 \x11\x11 ; Ker A: \x10\x10 2 0 1 \x11\x11 ; Ker AT : \x10\x10 1 4 1 \x11\x11"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Z odstupňovaného tvaru matice ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠ okamžitě vidíme, že ⎛ ⎝ ⎛ ⎝ ⎞ ⎠, ⎛ ⎝ ⎞ ⎠ ⎞ ⎠je báze řádkového prostoru naší matice, tedy Im AT. Snadno z něj také spočítáme bazické řešení ⎛ ⎝ ⎞ ⎠homogenní soustavy s maticí A, tj. bázi ⎛ ⎝ ⎛ ⎝ ⎞ ⎠ ⎞ ⎠prostoru Ker A. Pro nalezení zbylých dvou bází provedeme tytéž výpočty s transponovanou maticí. Začneme řádkovou úpravou AT: ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠. Zpětnou substitucí najdeme jednoprvkovou bázi ⎛ ⎝ ⎛ ⎝ ⎞ ⎠ ⎞ ⎠prostoru Ker AT. Zároveň vidíme, že bází Im A je například posloupnost ⎛ ⎝ ⎛ ⎝ ⎞ ⎠, ⎛ ⎝ ⎞ ⎠ ⎞ ⎠– nebo kterákoli jiná dvojice lineárně nezávislých vektorů tohoto prostoru, například první dva sloupce matice A.'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=13lgYm-zNDKRvKyU8GWz6LcxQDU0PMh0_
   stovicek@w09:9.10:
-    text: pro a ∈{1, 9} je dim W = 3, pro a ∈R \ {1, 9} pak dim W = 4
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Pro a /∈{1, 9} jsou bází všechny zadané vektory; pro a = 1 první tři, pro a = 9 první, třetí a čtvrtý. V obou výjimečných případech doplníme bázi vektorem e4. Řešení: Označme zadané vektory v1, . . . , v4. Pro a /∈{1, 9} tvoří (v1, v2, v3, v4) bázi W = R4; pro a = 1 je bází W trojice (v1, v2, v3), pro a = 9 trojice (v1, v3, v4), v obou případech ji doplníme např. vektorem e4 na bázi R4. Obtížnější příklady:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=13lgYm-zNDKRvKyU8GWz6LcxQDU0PMh0_
   stovicek@w09:9.11:
     text: Bázi U + V tvoří například celá kanonická báze Z4 3 a báze U ∩V je třeba ((1, 2, 2, 1)T , (0, 1, 1, 0)T ).
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=13lgYm-zNDKRvKyU8GWz6LcxQDU0PMh0_
   stovicek@w09:9.12:
     text: např. (e3, e4)
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=13lgYm-zNDKRvKyU8GWz6LcxQDU0PMh0_
   stovicek@w09:9.13:
     text: (a) např. (xi)+∞ i=0 (b) např. (1, 3√ 2, 3√ 4)
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=13lgYm-zNDKRvKyU8GWz6LcxQDU0PMh0_
+  stovicek@w09:9.14:
+    text: Předpokládejme netriviální závislost ∑︁n i=1 ci(ai1, . . . , ain)T = 0 a zvolme j tak, aby |cj| = maxi |ci| > 0. Z j-té souřadnice dostáváme |cj| |ajj| ≤ ∑︂ i̸=j |ci| |aij| ≤|cj| ∑︂ i̸=j |aij| < |cj| |ajj|, což je spor. Zadaných n vektorů je tedy lineárně nezávislých, a proto tvoří bázi Cn.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=13lgYm-zNDKRvKyU8GWz6LcxQDU0PMh0_
   stovicek@w09:9.2:
-    text: ano, je
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Musíme ověřit, že je posloupnost lineárně nezávislá a že generuje celý prostor Q3. To nastává právě tehdy, když je matice A = ⎛ ⎝ ⎞ ⎠, která v řádcích obsahuje právě vektory posloupnosti M, regulární. Budeme tedy matici A upravovat posloupností elementárních úprav na odstupňovaný tvar: ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ −3 −1 ⎞ ⎠∼ ⎛ ⎝ −3 ⎞ ⎠. Zjistili jsme, že odstupňovaný tvar čtvercové matice A neobsahuje nulový řádek, proto je regulární a M je bází Q3. Poznamenejme ještě, že jsme stejně tak dobře mohli pracovat i s maticí AT, neboť víme, že matice A je regulární právě tehdy, když je regulární matice AT.'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=13lgYm-zNDKRvKyU8GWz6LcxQDU0PMh0_
   stovicek@w09:9.3:
-    text: (a) prázdná posloupnost (b) např. kanonická báze (c) např. ((1, 0, 2, 1)T , (2, 0, 1, 1)T , (1, 0, 1, −1)T ) (d) např. ((1, 3, 4, 2)T , (0, 0, 3, 2)T ) (e) např. ((2, 0, 3, 4)T , (0, 3, 4, 1)T , (0, 0, 1, 4)T ) (f) např. ((1, 1, 3, 6)T , (0, 0, 0, 5)T )
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a) Protože podprostor {(0, 0, 0, 0)T} je generován prázdnou posloupností, je právě prázdná posloupnost ∅bází U. (b) Snadno nahlédneme, že bázi celého aritmetického vektorového prostoru T 4 tvoří například kanonická báze, tedy posloupnost sloupcových vektorů obsažených ve sloupcích jednotkové matice. (c) Seřadíme vektory generující podprostor U do řádků matice A, čímž prostor U vyjádříme jako Im AT. Matici upravíme na odstupňovanou. Řádkové úpravy matice A nemění Im AT a v odstupňovaném tvaru jsou nenulové řádky vždy lineárně nezávislé. Proto nenulové řádky odstupňovaného tvaru tvoří hledanou bázi U: A = ⎛ ⎝ −1 ⎞ ⎠∼ ⎛ ⎝ −3 −1 −1 −2 ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠. Báze U je tedy například ((1, 0, 2, 1)T, (0, 0, 3, 1)T, (0, 0, 0, 1)T). Rovněž vidíme, že řádky matice A jsou lineárně nezávislé, proto je i původní posloupnost ((1, 0, 2, 1)T, (2, 0, 1, 1)T, (1, 0, 1, −1)T) bází U. (d) Stejně jako v (c) si podprostor U vyjádříme jako řádkový prostor jisté matice B, kterou následně upravíme na odstupňovaný
+      tvar: B = ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠∼ ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠∼ ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠∼ ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠. Zjistili jsme, že posloupnost ((1, 3, 4, 2)T, (0, 0, 3, 2)T) je báze podprostoru Im BT = U. (e) Opět upravujme matici, do jejíchž řádků jsme sepsali generující vektory podprostoru U: ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠. Tedy například posloupnost ((2, 0, 3, 4)T, (0, 3, 4, 1)T, (0, 0, 1, 4)T) tvoří bázi podprostoru U. (f) I zde upravujme matici, jejíž řádky jsou generující vektory podprostoru U: ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ ⎞ ⎠. Vidíme, že bázi U tvoří například posloupnost ((1, 1, 3, 6)T, (0, 0, 0, 5)T).'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=13lgYm-zNDKRvKyU8GWz6LcxQDU0PMh0_
   stovicek@w09:9.4:
-    text: (a) např. (1, x, x2, x3) (b) např. (x2 + x + 1, x2 + 2x) (c) např. (1, x, x2)
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a) Nejprve si uvědomíme, že podprostor U1 všech polynomů stupně nejvýše tři generuje posloupnost B = (1, x, x2, x3). Teď chceme dokázat, že B je lineárně nezávislá, aby to byla báze. Mějme nějakou lineární kombinaci prvků B, která se rovná nule: ∑︁3 i=0 aixi = 0. „Nulaÿ je v tomto případě nulový polynom (všechny koeficienty nulové). Rovnost ∑︁3 i=0 aixi = 0 tedy říká, že polynom ∑︁3 i=0 aixi má všechny koeficienty nulové, neboli a0 = · · · = a3 = 0. Z toho vidíme, že posloupnost B je lineárně nezávislá, a tudíž báze U1. (b) Připomeňme, že na minulém cvičení jsme spočítali, že je množina {x2 + x + 1, x2 + 2x, x2 + 2} lineárně závislá, protože pro lineární kombinaci položenou rovnu nulovému polynomu 0 = (x2 + x + 1)a + (x2 + 2x)b + (x2 + 2)c = x2(a + b + c) + x(a + 2b) + (a + 2c) = 0 dostáváme homogenní soustavu lineárních rovnic s maticí a ekvivalentní odstupňovanou maticí ⎛ ⎝ ⎞ ⎠∼ ⎛ ⎝ −1 ⎞ ⎠ a neznámými a, b, c. Snadno najdeme parametrický popis všech řešení soustavy, tedy (a,
+      b, c)T ∈{(−2t, t, t)T | t ∈R}. Protože je jedním řešením (−2, 1, 1)T, vidíme, že x2 + 2 = 2 · (x2 + x + 1) −(x2 + 2x). To znamená, že Span{x2 + x + 1, x2 + 2x, x2 + 2} = Span{x2 + x + 1, x2 + 2x}. Nyní už snadno stejnou úvahou zjistíme, že posloupnost (x2 + x + 1, x2 + 2x) je lineárně nezávislá, takže se jedná o bázi zkoumaného podprostoru U2. (c) Všimněme si, že U3 je také podprostor prostoru všech reálných polynomů v x stupně nejvýše 2. Pracovat v tomto prostoru bude pohodlnější než počítat v celém R[x]. Každý polynom z U3 můžeme jednoznačně napsat jako lineární kombinaci polynomů B = (1, x, x2) (to je vidět podobně jako v řešení části (a)). Pro každý ze zadaných polynomů a0 + a1x + a2x2 si zapišme do řádku matice aritmetický vektor (a0, a1, a2)T (takovému vektoru budeme brzy říkat vektor souřadnic vzhledem k bázi B) a hledejme bázi řádkového vektorového prostoru této matice: ⎛ ⎜ ⎜ ⎝ −2 −1 ⎞ ⎟ ⎟ ⎠∼ ⎛ ⎜ ⎜ ⎝ −4 −1 ⎞ ⎟ ⎟ ⎠∼ ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠. Odtud vidíme, že každý z původních polynomů
+      dostaneme lineární kombinací polynomů z {1, x, x2} a že lineární obaly splňují Span{x + 1, x −2, x2 −x + 3, x2 + 1} = Span{1, x, x2}, takže posloupnost (1, x, x2) je jedna z možných bází U3. (Možných bází U3 je ale hodně; jinou možností by byla například první trojice generátorů, tj. posloupnost (x + 1, x −2, x2 −x + 3).)'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=13lgYm-zNDKRvKyU8GWz6LcxQDU0PMh0_
   stovicek@w09:9.5:
-    text: (a) 0 (b) 10 (c) 2 (d) 4
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Podle definice stačí určit počet vektorů kterékoli báze. (a) Protože je prázdná posloupnost ∅bází U, dostáváme, že dim U = 0. (b) Protože posloupnost (xi | i = 0, . . . , 9) jistě tvoří bázi podprostoru všech polynomů stupně nejvýše devět, vidíme, že dim U = 10. (c) Obvyklým způsobem seřadíme vektory generující podprostor U do řádků matice, kterou upravíme na odstupňovanou: ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠∼ ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠∼ ⎛ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎠. Protože nenulové řádky odstupňované matice tvoří bázi U, máme dim U = 2. (d) Postupujeme obdobně jako v (c). Poslední řádek druhé matice vynulujeme tak, že k němu přičteme všechny předchozí řádky: ⎛ ⎜ ⎜ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎟ ⎟ ⎠ ∼ ⎛ ⎜ ⎜ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎟ ⎟ ⎠ ∼ ⎛ ⎜ ⎜ ⎜ ⎜ ⎝ ⎞ ⎟ ⎟ ⎟ ⎟ ⎠ . Vidíme, že dim U = 4. Další základní příklady k počítání:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=13lgYm-zNDKRvKyU8GWz6LcxQDU0PMh0_
   stovicek@w09:9.6:
     text: např. ((1, 4, −4, −1)T , (0, 1, −3, 4)T , (2, 2, 2, 2)T )
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=13lgYm-zNDKRvKyU8GWz6LcxQDU0PMh0_
   stovicek@w09:9.7:
-    text: '(a) Například množina všech (reálných) matic A typu n × n takových, které mají na diagonále právě jednu jedničku a jinak jsou všude nulové. (b) Například množina všech (reálných) matic A typu n × n, které mají jedničku na nějaké pozici (i, j) pro i ≤j a všude jinde jsou nulové. (c) Podobně jako (a), (b) je to například sjednocení dvou množin reálných matic n × n: První množinu tvoří matice, pro které existují 1 ≤i < j ≤n, že Aij = Aji = 1, a všude jinde je Akl = 0. Druhou množinu tvoří diagonální matice, pro které existuje i ∈{1, 2, . . . , n −1} takové, že Akl = 0 všude krom Aii = 1 a A(i+1),(i+1) = −1. (d) Například čtvercové reálné matice řádu n, pro které existují 1 ≤i < j ≤n, že Aij = 1, Aji = −1. (Antisymetrické matice nad tělesem charakteristiky různé od 2 mají na diagonále samé nuly.)'
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a) Například množina všech (reálných) matic A typu n × n takových, které mají na diagonále právě jednu jedničku a jinak jsou všude nulové. (b) Například množina všech (reálných) matic A typu n × n, které mají jedničku na nějaké pozici (i, j) pro i ≤j a všude jinde jsou nulové. (c) Podobně jako (a), (b) je to například sjednocení dvou množin reálných matic n × n: První množinu tvoří matice, pro které existují 1 ≤i < j ≤n, že Aij = Aji = 1, a všude jinde je Akl = 0. Druhou množinu tvoří diagonální matice, pro které existuje i ∈{1, 2, . . . , n −1} takové, že Akl = 0 všude krom Aii = 1 a A(i+1),(i+1) = −1. (d) Například čtvercové reálné matice řádu n, pro které existují 1 ≤i < j ≤n, že Aij = 1 a Aji = −1, a všude jinde jsou nulové.'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=13lgYm-zNDKRvKyU8GWz6LcxQDU0PMh0_
   stovicek@w09:9.8:
-    text: "(a) např. (x6 + 1, x9 + x3, x3) (b) např. (x3 + x2 −x + 2, x3 + 5x2 + x + 4) (c) např. (x, x2, x3, x4) (d) např. (x2 −4x + 3, x3 −4x2 + 3x, x4 −4x3 + 3x2) = \0(x −3)(x −1), (x −3)(x −1)x, (x −3)(x −1)x2) \x01"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: (a) např. (x6 + 1, x9 + x3, x3) (b) např. (x3 + x2 −x + 2, x3 + 5x2 + x + 4) (c) např. (x, x2, x3, x4) (d) např. (x2 −4x + 3, x3 −4x2 + 3x, x4 −4x3 + 3x2) = (︁ (x −3)(x −1), (x −3)(x −1)x, (x −3)(x −1)x2) )︁
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=13lgYm-zNDKRvKyU8GWz6LcxQDU0PMh0_
   stovicek@w09:9.9:
     text: Posloupnost ((3, 1, 4, 2)T , (2, 3, 5, 1)T ) je maximální LN v U a např. ((0, 1, 0, 0)T , (0, 0, 1, 0)T ) ji doplňuje na bázi Z4 7.
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=13lgYm-zNDKRvKyU8GWz6LcxQDU0PMh0_
   stovicek@w10:10.1:
-    text: "(a) \x10 0 0 0 \x11 (b) \x10 0 1 0 \x11 (c) \x10 1 2 −1 \x11"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Hledáme aritmetický vektor [v]M =   a b c  splňující v = a    + b    + c    . Budeme tedy počítat řešení nehomogenní soustavy rovnic: (a) Pro v =    vidíme bez počítání, že [v]M =    . (b) Tentokrát je vektor v jedním z bázových vektorů báze M, proto bez počítání vidíme, že [v]M =    . (c) Obvyklým postupem spočítáme (jediné) řešení nehomogenní soustavy s maticí    a zjistíme, že [v]M =   −1  .'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JT22H6__hH_044judI90ocLWydsZhhyD
   stovicek@w10:10.10:
-    text: "[id]N N′ = 1 2 \x10 10 16 8 −3 −3 −1 −5 −9 −5 \x11"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '[id]N N′ = 1   −3 −3 −1 −5 −9 −5  '
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JT22H6__hH_044judI90ocLWydsZhhyD
   stovicek@w10:10.11:
-    text: "[id]B1 B2 = \x12 1 0 0 0 −1 1 0 0 0 −1 1 0 0 0 −1 1 \x13 , [id]B2 B1 = \x12 1 0 0 0 1 1 0 0 1 1 1 0 1 1 1 1 \x13 ."
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '[id]B1 B2 =     −1 −1 −1    , [id]B2 B1 =        .'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JT22H6__hH_044judI90ocLWydsZhhyD
   stovicek@w10:10.12:
-    text: "nad R: rank A = dim Im A = dim Im AT = 3, dim Ker A = 1, dim Ker AT = 0, nad Z5 a nad Z7: rank A = dim Im A = dim Im AT = 2, dim Ker A = 2, dim Ker AT = 1. Redukovaný odstupňovaný tvar je \x10 1 0 0 1 0 1 0 0 0 0 1 0 \x11 nad R, \x10 1 2 0 1 0 0 1 0 0 0 0 0 \x11 nad Z5, \x10 1 0 5 1 0 1 3 0 0 0 0 0 \x11 nad Z7. Součet je direktní nad všemi třemi tělesy."
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'nad R: rank A = dim Im A = dim Im AT = 3, dim Ker A = 1, dim Ker AT = 0, nad Z5 a nad Z7: rank A = dim Im A = dim Im AT = 2, dim Ker A = 2, dim Ker AT = 1. Redukovaný odstupňovaný tvar je    nad R,    nad Z5,    nad Z7. Součet je direktní nad všemi třemi tělesy. Obtížnější příklady:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JT22H6__hH_044judI90ocLWydsZhhyD
   stovicek@w10:10.13:
-    text: Pro a = 1 je dimenze 1, pro a = −3 je to 3, jinak je to 4.
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: Pro a = 1 je dimenze 1, pro a = −3 je to 3, jinak je to 4. Skeletním rozkladem matice A ∈T n×m hodnosti r > 0 rozumíme rozklad tvaru A = BC, kde B ∈T n×r a C ∈T r×m
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JT22H6__hH_044judI90ocLWydsZhhyD
   stovicek@w10:10.14:
-    text: "10.5: (a) \x10 1 2 2 1 1 4 \x11 = \x10 1 2 2 1 1 4 \x11 ( 1 0 0 1 ) nad Q i Z5, (b) \x10 1 2 3 2 1 1 1 4 3 \x11 = \x10 1 2 3 2 1 1 1 4 3 \x11\x10 1 0 0 0 1 0 0 0 1 \x11 nad Q a = \x10 1 2 2 1 1 4 \x11 ( 1 0 3 0 1 0 ) nad Z5. (c) \x10 1 2 1 2 4 1 1 2 2 2 4 3 \x11 = \x10 1 2 1 4 1 1 2 2 4 \x11 1 0 0 1 4 0 1 0 3 4 0 0 1 1 4 ! nad Q a = \x10 1 2 4 1 2 2 \x11 ( 1 0 3 1 0 1 4 3 ) nad Z5. (d) Skeletní rozklad neexistuje, protože hodnost je rovna nule. 10.12: \x10 3 1 4 2 4 1 1 2 4 \x11\x10 1 0 0 1 0 1 0 0 0 0 1 0 \x11 nad R, \x10 3 4 2 1 1 4 \x11 ( 1 2 0 1 0 0 1 0 ) nad Z5, \x10 3 1 2 4 1 2 \x11 ( 1 0 5 1 0 1 3 0 ) nad Z7."
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "10.5: (a)    =     \x121 \x13 nad Q i Z5, (b)    =        nad Q a =     \x121 \x13 nad Z5. (c)    =        nad Q a =     \x121 \x13 nad Z5. (d) Skeletní rozklad neexistuje, protože hodnost je rovna nule. 10.12:        nad R,     \x121 \x13 nad Z5,     \x121 \x13 nad Z7."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JT22H6__hH_044judI90ocLWydsZhhyD
   stovicek@w10:10.2:
-    text: "[4x]B = \x10 1 1 −1 \x11"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Hledáme aritmetický vektor [4x]B =   a b c  , který splňuje rovnici a(x2 + x −1) + b(x2 + 2x + 2) + c(2x2 −x + 1) = 4x. Ta vede na nehomogenní soustavu rovnic s maticí   −1 −1  , jejíž sloupce tvoří právě souřad- nice polynomů vzhledem k bázi (x2, x, 1) podprostoru U. Zároveň si všimněme, že během jejího řešení zjistíme, zda jsou polynomy P lineárně nezávislé, což nastane právě tehdy, bude-li matice levých stran regulární:   −1 −1  ∼   −3  ∼    ∼   −1  . Zjistili jsme, že posloupnost P tvoří bázi U a že [4x]B =   −1  .'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JT22H6__hH_044judI90ocLWydsZhhyD
   stovicek@w10:10.3:
-    text: '[id]C B = ( 2 4 3 4 )'
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "Okamžitě vidíme, že vektor (1, 4, 3)T není násobkem vektoru (3, 1, 1)T a naopak, proto je posloupnost B lineárně nezávislá, a jde tudíž o bázi U. Posloupnost C je rovněž lineárně nezávislá; podaří-li se nám proto ukázat, že její vektory leží v prostoru U, půjde nutně o jeho bázi. Chceme tedy ověřit, že existují řešení obou vektorových rovnic x · (1, 4, 3)T + y · (3, 1, 1)T = (1, 1, 4)T, x · (1, 4, 3)T + y · (3, 1, 1)T = (1, 0, 1)T, a zároveň chceme najít souřadnice vektorů pravých stran vzhledem k bázi B, což jsou právě řešení těchto rovnic. Proto budeme obě vektorové vektorové rovnice řešit zároveň v obvyklém maticovém zápisu jako nehomogenní soustavy se stejnou maticí levých stran:    ∼    ∼     Spočítali jsme souřadnice [(1, 1, 4)T]B = \x122 \x13 a [(1, 0, 1)T]B = \x124 \x13 , a proto [id]C B = \x122 \x13 ."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JT22H6__hH_044judI90ocLWydsZhhyD
   stovicek@w10:10.4:
-    text: "(a) [id]B K2 = ( 1 1 2 3 ), [id]K2 B = \0 3 −1 −2 1 \x01 (b) ( 0 2 1 2 ) (c) [id]L K = \0 3 1 −5 −2 \x01 , [id]K L = \0 2 1 −5 −3 \x01"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) Postupujeme-li podle definice, vidíme, že souřadnice vektorů vzhledem ke kanonické bázi jsou vektory samotné, a protože matice [id]B K2 obsahuje ve sloupcích právě souřadnice vektorů báze B vzhledem ke kanonické bázi, stačí do sloupců přepsat bázi B. Tudíž [id]B K2 = \x121 \x13 . Dále potřebujeme najednou vyřešit dvě soustavy rovnic s maticí levých stran [id]B K2 = \x121 \x13 a s vek- tory pravých stran z báze K2. Postupujeme tedy stejně jako při hledání inverzní matice. \x121 \x13 ∼ \x121 −2 \x13 ∼ \x121 −1 −2 \x13 . Spočítali jsme, že [id]K2 B = ([id]B K2)−1 = \x12 3 −1 −2 \x13 . (b) Postupujme podle definice. Potřebujeme najít souřadnice [ni]M pro jednotlivé vektory ni báze N, v úloze (a) jsme si povšimli, že matice [id]M K2 obsahuje ve sloupcích právě vektory báze M, proto hledaný souřadnicový vektor splňuje podmínku [id]M K2[ni]M = ni. Označíme-li hledanou matici přechodu X = ([n1]M, [n2]M) = [id]N M, vidíme, že je třeba vyřešit maticovou rovnici [id]M K2 · X = [id]N\
+      \ K2. Stačí nám tedy známým způsobem spočítat [id]N M = ([id]M K2)−1 · [id]N K2 = \x122 \x13−1 · \x121 \x13 = \x120 \x13 . (c) Snadno určíme souřadnice vektorů báze L vzhledem ke K a sepíšeme je do sloupců matice [id]L K = \x12 3 −5 −2 \x13 . Nyní zbývá podobně jako v (a) a (b) dopočítat, že [id]K L = ([id]L K)−1 = \x12 2 −5 −3 \x13 ."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JT22H6__hH_044judI90ocLWydsZhhyD
   stovicek@w10:10.5:
-    text: "v prvním sloupci jsou vždy výsledky nad Q, ve druhém nad Z5. reduk. odstup. tvar rank A dim Ker A dim Ker AT Ker A ⊕Im AT (a) \x10 1 0 0 1 0 0 \x11 \x10 1 0 0 1 0 0 \x11 2 2 0 0 1 1 ✓ ✓ (b) \x10 1 0 0 0 1 0 0 0 1 \x11 \x10 1 0 3 0 1 0 0 0 0 \x11 3 2 0 1 0 1 ✓ ✗ (c) 1 0 0 1 4 0 1 0 3 4 0 0 1 1 4 ! \x10 1 0 3 1 0 1 4 3 0 0 0 0 \x11 3 2 1 2 0 1 ✓ ✓ (d) A A 0 0 m m n n ✓ ✓"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "Podle tvrzení z přednášky a definice platí, že rank A = dim Im A = dim Im AT, a tvrzení o hodnosti a nulitě matice typu n × m říká, že dim Ker A = m −rank(A), dim Ker AT = n −rank(A). Stačí nám tedy standardním postupem spočítat dimenzi řádkového vektorového prostoru matice: (a) Upravíme-li    ∼   −3  ∼   −3  , vidíme, že nad tělesem Q i Z5 je rank(A) = dim Im A = dim Im AT = 2 a dim Ker A = 2 −rank(A) = 0 a dim Ker AT = 3 −rank(A) = 1. Redukovaný odstupňovaný tvar je nad Q i Z5 roven    . Protože Ker A je nulové, je i podprostor Ker A ∩Im AT nulový, tedy Ker A + Im AT je direktní součet. Podle věty o dimenzi součtu a průniku má dimenzi 2 a protože je podprostorem Q2, musí mu být roven, tedy Ker A ⊕Im AT = Q2. (b) Upravujme matici posloupností elementárních úprav nejprve nad tělesem Q:    ∼   −3 −5  ∼   −5  . Protože nad tělesem Q platí, že rank A = 3, máme rank A = rank AT = dim Im A = dim Im AT = 3. Potom dim Ker A = 3 −rank A = 3 −3 = 0, dim Ker\
+      \ AT = 3 −rank AT = 3 −3 = 0. Podobně určíme hodnost A nad tělesem Z5:    ∼    . Tedy nad tělesem Z5 je rank A = rank AT = dim Im A = dim Im AT = 2 a Ker A = Ker AT = 3 −rank A = 3 −2 = 1. Redukovaný odstupňovaný tvar je    nad Q a    nad Z5. Protože je nad Q Ker A nulové a Im AT = Q3, je Ker A + Im AT direktní součet a Ker A ⊕Im AT = Q3. Nad tělesem Z5 je Ker A = Span((2, 0, 1)T) a snadno spočítáme, že (2, 0, 1)T = 3 · (1, 0, 3)T ∈Im AT = Span \b (1, 0, 3)T, (0, 1, 0)T , proto Ker A ⊆Im AT a součet podprostorů Ker A + Im AT v tomto případě není direktní. (c) Opět upravujme matici posloupností elementárních úprav nejprve nad tělesem Q:    ∼   −7 −3 −6 −2 −1  ∼   −2 −1  . Zjistili jsme, že nad Q platí rank A = dim Im A = dim Im AT = 3, a proto dim Ker A = 4 −rank A = 1 a dim Ker AT = 3 −rank AT = 0. Nad tělesem Z5 upravením 5 modulo dostáváme, že rank A = dim Im A = dim Im AT = 2, a proto dim Ker A = 4 −rank A = 2 a dim Ker AT = 3 −rank AT = 1. Redukovaný\
+      \ odstupňovaný tvar je    nad Q a    nad Z5. Nad Q je Ker A = Span{(1, 3, 1, −4)T} a snadno ověříme, že matice     −4     má hodnost 4. První tři řádky této matice generují Im AT, všechny čtyři dohromady tedy Im AT +Ker A, ale zároveň z hodnosti 4 plyme, že musí generovat i Q4. Z věty o dimenzi součtu a průniku máme, že dim(Im AT + Ker A) −dim Im AT −dim Ker A = 4 −1 −3 = 0 = dim(Im AT ∩Ker A), tedy Im AT ∩Ker A je nulový podprostor a součet Im AT + Ker A je direktní. Nad Z5 je Ker A = Span{(2, 1, 1, 0)T, (4, 2, 0, 1)T}. Opět sestavíme matici, jejíž řádky generují Im AT + Ker A, například         a opět nám vyjde, že má hodnost 4. Stejnou úvahou jako u racionálního případu zjistíme, že průnik je nulový a je tedy možné psát Im AT ⊕Ker A = Z4 5. (d) Protože má nulová matice hodnost nula, vidíme, že rank(A) = dim Im A = dim Im AT = 0 a dim Ker A = m a dim Ker AT = n. Redukovaným odstupňovaným tvarem je matice A. Součet je direktní, protože Im AT je nulový podprostor,\
+      \ další argumentace je analogická jako v bodě (a). Poznamenejme, že nad tělesem R bude pro každou matici A součet Im AT +Ker A direktní, protože tyto podprostory jsou navzájem ortogonálními doplňky ve smyslu podsekce 8.4.6 ze skript; tento výsledek lze snadno rozšířit i na podtělesa R (např. Q)."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JT22H6__hH_044judI90ocLWydsZhhyD
   stovicek@w10:10.6:
-    text: (a) 2, 2, 3, 1; (b) 3, 3, 4, 2
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: (a) Snadno zjistíme, že dim U = rank    = 2, dim V = rank   −1 −1  = 2, dim(U + V ) = rank   −1 −1  = 3, proto díky Větě o dimenzi součtu a průniku podprostorů dim(U ∩V ) = dim U +dim V −dim(U +V ) = 1. (b) Nejprve snadno zjistíme, že posloupnost B =            ,        ,            je lineárně nezávislá, tudíž báze U a podobně je posloupnost C =            ,        ,            lineárně nezávislá, a proto báze V . Protože 3 ≤dim(U + V ) ≤4, stačí nám rozhodnout, zda dimenze U + V je 3 nebo 4. Ukážeme, že tato dimenze je aspoň 4 (a tedy právě 4). K tomu si stačí všimnout, že vektor e4 =        =        +        leží v U +V , ale neleží v U. To znamená, že U + V obsahuje čtyřprvkovou lineárně nezávislou posloupnost B ∪(e4), a proto dim(U + V ) = 4. Nyní zbývá použít Větu o dimenzi součtu a průniku podprostorů, abychom zjistili, že dim(U ∩V ) = dim U + dim V −dim(U + V ) = 3 + 3 −4
+      = 2.
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JT22H6__hH_044judI90ocLWydsZhhyD
   stovicek@w10:10.7:
-    text: "U + V : např. kanonická báze Z4 3; U ∩V : např. \x12\x12 1 2 2 1 \x13 , \x12 0 1 1 0 \x13\x13"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "Při počítání dimenzí jsme zjistili, že například kanonická báze je bází U + V = Z4 3. Zbývá najít bázi U ∩V . Hledáme tedy všechny vektory, které leží zároveň v U i ve V , což si vyjádříme rovnicí: x1        + x2        + x3        = y1        + y2        + y3        , kterou opět upravíme na x1        + x2        + x3        + y1        + y2        + y3        =        . Znovu počítáme všechna řešení homogenní soustavy s maticí: D =        ∼        ∼        ∼        . Nyní obvyklým způsobem spočítáme bázi podprostoru Ker D; tou je například posloupnost vektorů ((1, 2, 2, 1, 0, 0)T, (0, 2, 2, 0, 1, 1)T). Zjistili jsme, že:        = 1 ·        + 2 ·        + 2 ·        = 1 ·        + 0 ·        + 0 ·        ,        = 0 ·        + 2 ·        + 2 ·        = 0\
+      \ ·        + 1 ·        + 1 ·        . Tudíž vektory (1, 2, 2, 1)T a (0, 1, 1, 0)T leží v podprostoru U ∩V . Konečně si uvědomíme, že libovolné řešení soustavy lze napsat ve tvaru a1 · (1, 2, 2, 1, 0, 0)T + a2 · (0, 2, 2, 0, 1, 1)T = (a1, 2a1 + 2a2, 2a1 + 2a2, a1, a2, a2)T, kde a1, a2 ∈Z3, proto lze každý vektor z průniku vyjádřit: a1 · (1, 1, 1, 1)T + (2a1 + 2a2) · (0, 2, 1, 1)T + (2a1 + 2a2) · (0, 0, 1, 2)T = a1 · (1, 2, 2, 1)T + a2 · (0, 1, 1, 0)T. Tím jsme zjistili, že každý vektor z podprostoru U∩V lze napsat ve tvaru a1·(1, 2, 2, 1)T +a2·(0, 1, 1, 0)T, takže posloupnost \0(1, 2, 2, 1)T, (0, 1, 1, 0)T\x01 podprostor U ∩V generuje. Zjevně se jedná o posloupnost lineárně nezávislou, tedy jde o bázi U ∩V . Není přitom těžké si uvědomit, že výsledné vektory budou jistě lineárně nezávislé, jestliže jsme hledali jejich souřadnice vzhledem k bázím prostorů U a V . Povšimněme si ještě, že jsme soustavu nemuseli dopočítávat, neboť nám stačilo najít souřadnice báze\
+      \ řešení odpovídající proměnným yi (tj. poslední 3 souřadnice) nebo xi (tj. první 3 souřadnice). K nalezení báze U ∩V můžeme ovšem přistoupit také takto: představme si, že U = Ker A a V = Ker B pro vhodné matice A, B; potom je U ∩V = Ker C, kde matice C vznikne tak, že napíšeme matice A a B „pod sebeÿ, tedy pod řádky A připojíme ještě všechny řádky B. (Vlastně jsme oba podprostory popsali pomocí určitých rovnic a jejich průnik dostaneme jako množinu vektorů splňujících současně obě tyto sady rovnic.) Hledáme-li onu matici A pro podprostor U, řešíme vlastně homogenní soustavu lineárních rovnic s maticí    , která má jednodimenzionální prostor řešení Span{(1, 1, 2, 2)T}; můžeme tedy vzít A = \01 \x01 (matice typu 1 × 4). (Jelikož dim Im A = 1, je dim Ker A = 3, a protože všechny tři vektory báze U leží v Ker A, musí být U = Ker A.) Podobně zjistíme, že B = \01 \x01 . Hledanou bázi U ∩V tak nalezneme jako bázi jádra matice C = \x121 \x13 ∼ \x121 \x13 , která je např. \0(1, 0, 0, 1)T,\
+      \ (0, 1, 1, 0)T\x01 (nebo ta dříve nalezená). Konečně ukažme ještě jeden „hybridníÿ přístup: Podprostor U si opět vyjádříme jako Ker A, kde vhod- nou matici A jsme nalezli výše, ovšem na V se budeme stále dívat jako na lineární obal. Hledáme tedy lineární kombinace vektorů báze V , které leží v Ker A, neboli taková y1, y2, y3 ∈Z3, aby platilo \01 \x01    y1        + y2        + y3            = 0 (striktně vzato je na pravé straně nulový aritmetický vektor o jedné složce), což po roznásobení dá rovnici y2 + 2y3 = 0. Bází prostoru řešení této jediné rovnice (ovšem o třech neznámých) je např. \0(1, 0, 0)T, (0, 1, 1)T\x01 , kte- réžto volby (y1, y2, y3)T nám dají hledanou bázi průniku U ∩V , a to \0(1, 2, 2, 1)T, (0, 1, 1, 0)T\x01 . Další základní příklady k počítání:"
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JT22H6__hH_044judI90ocLWydsZhhyD
   stovicek@w10:10.8:
-    text: "1 5 \0 1 −3 \x01"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "\x12 1 −3 \x13"
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JT22H6__hH_044judI90ocLWydsZhhyD
   stovicek@w10:10.9:
     text: (a) Pro důkaz lineární nezávislosti stačí uvažovat hodnoty v 0, ±π/2, π; (b) 1 = sin2 x + cos2 x, cos 2x = cos2 x −sin2 x; (c) (0, 0, 1, 1)T , (0, 0, 1, −1)T , (2, 0, 4, 2)T .
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1JT22H6__hH_044judI90ocLWydsZhhyD
   stovicek@w11:11.1:
-    text: "(a) \0 4 1 2 1 2 3 \x01 (b) \0 2 0 4 1 3 1 \x01 (c) \0 2 1 2 1 1 0 \x01"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) Podle definice nejprve potřebujeme zjistit souřadnice vektorů fA(ei) vzhledem ke kanonické bázi prostoru Z2 5: [fA(e1)]K2 = \x14\x124 \x13\x15 K2 = \x124 \x13 , [fA(e2)]K2 = \x14\x121 \x13\x15 K2 = \x121 \x13 , [fA(e3)]K2 = \x14\x122 \x13\x15 K2 = \x122 \x13 . Nyní zbývá souřadnicové vektory uspořádat do sloupců matice lineárního zobrazení vzhledem ke kano- nickým bázím [fA]K3 K2 = \x124 \x13 = A. (b) Opět postupujeme podle definice a dostáváme souřadnice  fA           K2 = \x124 \x13 ·    = \x122 \x13 ,  fA           K2 = \x124 \x13 ·    = \x120 \x13 ,  fA           K2 = \x124 \x13 ·    = \x124 \x13 . Zjistili jsme, že [fA]B K2 = \x122 \x13 . (c) Tentokrát máme najít souřadnice obrazů fA(B) vektorů báze B vzhledem k bázi C. Zapíšeme-li získané aritmetické vektory do sloupců matice, dostaneme právě hledanou matici [fA]B C. Hledáme tedy řešení tří soustav rovnic se společnou maticí levých stran \x122 \x13 , \x122 \x13 , \x122\
+      \ \x13 , které můžeme standardním postupem řešit najednou: \x122 \x13 ∼ \x123 \x13 ∼ \x121 \x13 . (Mimochodem si všimněme, že [fA]B C = \x122 \x13−1 · \x122 \x13 .) Spočítali jsme tedy, že [fA]B C = \x122 \x13 ."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1408UjnbCP8GvEvfzWEpgcDMCUo_2iaLW
   stovicek@w11:11.2:
-    text: "(a) všechny matice jsou nulové (b) [f]K2 K2 = [f]B B = I2, [f]B K2 = \0 1 1 2 3 \x01 , [f]K2 B = \x10 3 −1 −2 1 \x11 (c) [f]K2 K1 = ( 2 −1 ), [f]B K1 = ( 0 −1 ) (d) [f]K1 K2 = \0 1 −1 \x01 , [f]K1 B = \0 4 −3 \x01 (e) [f]K2 K2 = \0 1 −1 1 0 \x01 , [f]B K2 = \0 −1 −2 1 1 \x01 , [f]B B = \0 −4 −7 3 5 \x01 , [f−1]K2 K2 = \0 0 1 −1 1 \x01 , [f−1]K2 B = \0 1 2 −1 −1 \x01 (f) [f]B C = \x12 1 1 2 3 2 2 4 6 \x13"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) Podle definice jsou všechny čtyři matice rovny 02×2. (b) [f]K2 K2 = ([f(e1)]K2 | f(e2)]K2) = ([e1]K2 | [e2]K2) = (e1 | e2) = I2 a podobně i [f]B B = I2. Protože f = id, matice [f]B K2 obsahuje ve sloupcích právě souřadnice vektorů báze B vzhledem ke kanonické bázi, tudíž [f]B K2 = \x121 \x13 . Spočítali jsme tak matici přechodu od báze B k bázi K2. Matice [f]K2 B , která je maticí přechodu od báze K2 k bázi B obsahuje ve sloupcích souřadnice vektorů báze B vzhledem ke kanonické bázi, potřebujeme tedy vyřešit dvě soustavy rovnic s maticí levých stran [id]B K2 = \x121 \x13 a s vektory pravých stran z báze K2. Postupujeme tedy stejně jako při hledání inverzní matice. \x121 \x13 ∼ \x121 −2 \x13 ∼ \x121 −1 −2 \x13 . Spočítali jsme, že [id]K2 B = ([id]B K2)−1 = \x12 3 −1 −2 \x13 . (c) Protože K1 = ((1)), z definice dostáváme [f]K2 K1 = \02 −1 \x01 , [f]B K1 = \00 −1 \x01 . (d) Z f(1) = \x12 1 −1 \x13 máme, že [f]K1 K2 = \x12 1 −1 \x13 . Pro výpočet [f]K1 B potřebujeme tento vektor\
+      \ ještě vyjádřit vůči bázi B. K tomu buď vyřešíme soustavu rovnic s levou stranou \x121 \x13 , nebo využijeme matici přechodu: \x14\x12 1 −1 \x13\x15 B = [id]K2 B \x14\x12 1 −1 \x13\x15 K2 = \x12 3 −1 −2 \x13 \x12 1 −1 \x13 = \x12 4 −3 \x13 = [f]K1 B (e) Z definice a z vlastností maticového násobení dostáváme, že [f]K2 K2 = A. Další dvě matice plynou z transformační formulky: [f]B K2 = [f]K2 K2[id]B K2 = \x121 −1 \x13 \x121 \x13 = \x12−1 −2 \x13 [f]B B = [id]K2 B [f]K2 K2[id]B K2 = \x12 3 −1 −2 \x13 \x12−1 −2 \x13 = \x12−4 −7 \x13 Protože matice A je regulární, inverzní zobrazení f −1 existuje a jeho matice je inverzní k jisté matici zobrazení f: [f −1]K2 K2 = \0[f]K2 K2 \x01−1 = A−1 = \x12 0 −1 \x13 [f −1]K2 B = \0[f]B K2 \x01−1 = \x12−1 −2 \x13−1 = \x12 1 −1 −1 \x13 (f) Obrazy prvků báze B jsou f \x12\x121 \x13\x13 = \x121 \x13 , f \x12\x121 \x13\x13 = \x121 \x13 . Snadno je zapíšeme jako lineární kombinace matic z báze C a získáváme [f]B C =        "
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1408UjnbCP8GvEvfzWEpgcDMCUo_2iaLW
   stovicek@w11:11.3:
-    text: "[g]K2 K3 = \x10 1 3 4 0 2 5 \x11 , [g]A B = \x10 4 5 3 6 1 5 \x11"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "Snadno zjistíme, že lze předpis definující zobrazení g vyjádřit jako součin matice a aritme- tického vektoru: g \x12\x12x1 x2 \x13\x13 =     \x12x1 x2 \x13 . Proto jde o lineární zobrazení a jeho matice vzhle- dem ke kanonickým bázím je právě tvaru [g]K2 K3 =    . Při výpočtu postupujeme obdobně jako v úloze 11.1. Stačí tedy dosadit vektory báze A do g a najít souřadnice obrazů vzhledem k bázi B. Protože [g]A K3 =    , řešíme tři soustavy tří rovnic se společnou maticí levých stran, které můžeme zapsat do jedné rozšířené matice:    ∼    ∼    ∼    . Spočítali jsme, že [g]A B =    ."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1408UjnbCP8GvEvfzWEpgcDMCUo_2iaLW
   stovicek@w11:11.4:
-    text: "(a) [D]K K = \x12 0 1 0 0 0 0 2 0 0 0 0 3 0 0 0 0 \x13 (b) 4"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: '(a) Stačí derivovat jednotlivé polynomy báze K a určit souřadnice derivací vzhledem k této bázi: [D(x0)]K = [(x0)′]K = [0]K =        , [D(x1)]K = [(x1)′]K = [x0]K =        , [D(x2)]K = [(x2)′]K = [2x1]K =        , [D(x3)]K = [(x3)′]K = [3x2]K =        , takže [D]K K =        . (b) Všimněme si, že složením n derivací dostaneme právě n-tou derivaci, tj. (D)n(p) = p(n). Uvědomíme- li si, že polynom x3 se vynuluje teprve čtvrtou derivací, a na druhé straně čtvrtá derivace už vynuluje každý polynom stupně menšího než čtyři, pak stačí jen opakovaně využít tvrzení o matici složených zobrazení z přednášky, abychom zjistili, že ([D]B B)n = ([Dn]B B) = 0, právě když n ≥4. To ovšem znamená, že nejmenší n, pro které ([D]B B)n = 0, je n = 4. Všimněme si, že tento výsledek je nezávislý na volbě báze B.'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1408UjnbCP8GvEvfzWEpgcDMCUo_2iaLW
   stovicek@w11:11.5:
-    text: "(a) [g]K2 K3 = \x10 3 2 2 3 2 3 \x11 (b) [fg]K2 K3 = \x10 2 3 2 3 4 1 \x11"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) Potřebujeme spočítat [g]K2 K3 = [id]C K3 · [g]B C · [id]K2 B = [id]C K3 · [g]B C · ([id]B K2)−1 = =    ·    · \x124 \x13−1 =    · \x124 \x13−1 . Nyní určíme transponovaný součin ([g]K2 K3)T = \x124 \x13−1 · \x122 \x13 : \x124 \x13 ∼ \x121 \x13 ∼ \x121 \x13 . Zjistili jsme, že [g]K2 K3 =    . (b) Už známe matice obou lineárních zobrazení vzhledem ke kanonickým bázím, proto stačí díky tvrzení z přednášky obě matice vynásobit [fg]K2 K3 = [f]K3 K3 · [g]K2 K3 =    ·    =    . Další základní příklady k počítání:"
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1408UjnbCP8GvEvfzWEpgcDMCUo_2iaLW
   stovicek@w11:11.6:
-    text: "[φ]K2 K2 = \0 1 1 2 −1 \x01 , [φ−1]K2 K2 = 1 3 \0 1 1 2 −1 \x01 , [φ2]K2 K2 = \0 3 0 0 3 \x01"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "[φ]K2 K2 = \x121 −1 \x13 , [φ−1]K2 K2 = 1 \x121 −1 \x13 , [φ2]K2 K2 = \x123 \x13 Obtížnější příklady:"
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1408UjnbCP8GvEvfzWEpgcDMCUo_2iaLW
+  stovicek@w11:11.7:
+    text: "S využitím binomické věty zjistíme, že [id]N′ N má na pozici (i, j) nulu pro i > j a číslo1 \0j−1 i−1 \x01 (−a)j−i pro i ≤j. Tedy např. pro n = 3 máme [id]N′ N =     −a a2 −a3 −2a 3a2 −3a    . Pro určení [id]N N′ není potřeba používat inverzi; šikovnější je zavést substituci y = x −a a postupovat jako v první části. Ukáže se, že [id]N N′ má na pozici (i, j) nulu pro i > j a číslo \0j−1 i−1 \x01 aj−i pro i ≤j."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1408UjnbCP8GvEvfzWEpgcDMCUo_2iaLW
   stovicek@w11:11.8:
-    text: "\x10 a b c \x11 ∈ \x10 1 0 −1 \x11 + LO n\x10 −1 1 2 \x11o"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text:   a b c  ∈   −1  + LO      −1     
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1408UjnbCP8GvEvfzWEpgcDMCUo_2iaLW
   stovicek@w11:11.9:
-    text: "\x12 1 0 0 0 1 1 1 1 1 2 4 8 1 3 9 27 \x13 ; ano, jde o bijekci"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text:        ; ano, jde o bijekci
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1408UjnbCP8GvEvfzWEpgcDMCUo_2iaLW
   stovicek@w12:12.1:
-    text: "báze Ker f: např. \x10\x10 2 0 1 \x11\x11 ; báze Im f: jakákoliv báze Z2 5; jde pouze o epimorfismus"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "Připomeňme, že Ker f = {v | f(v) = 0} = {v | Av = 0}. Tedy Ker f je právě množina všech řešení homogenní soustavy s maticí A, tj. Ker f = Ker A. Snadno spočítáme, že Ker f = LO          , tudíž např.        je báze Ker f. Vezmeme-li libovolnou generující množinu G vektorového prostoru Z3 5 (například kanonickou bázi), potom f(G) tvoří generující množinu podprostoru Im f = f(Z3 5). Vidíme, že f((1, 0, 0)T) = (4, 1)T, f((0, 1, 0)T) = (1, 2)T a f((0, 0, 1)T) = (2, 3)T, tj. obrazy vektorů kanonické báze tvoří právě sloupce matice A. To znamená, že Im f = Im A = LO \x1A\x124 \x13 , \x121 \x13 , \x122 \x13\e = Z2 5. Mimo to jsme také mohli spočíst, že dimenze Im f je podle Věty o dimenzi jádra a obrazu rovna 3 −dim Ker A = 2 a bází Im f je tudíž libovolná báze Z2 5, například kanonická báze. Protože je jádro netriviální, zobrazení není monomorfismus ani izomorfismus, a protože je na, jedná se o epimorfismus."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Vu-C46vx_8_EcyMoB_LNQtE2haa9N_Wj
   stovicek@w12:12.2:
-    text: "[f]K3 K3 = \x10 1 1 1 1 2 0 1 3 0 \x11 , [f−1]K3 K3 = \x10 0 3 3 0 4 1 1 3 1 \x11"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Protože platí f = f ◦id, lze pomocí tvrzení o matici složeného zobrazení vyjádřit hledanou matici [f]K3 K3 jako součin matic: [f]K3 K3 = [f]M K3 · [id]K3 M = [f]M K3 · ([Id]M K3)−1 =    ·     −1 . Transponovaný součin spočítáme standardním algoritmem pomocí rozšířené matice:    ∼· · · ∼    . Spočítali jsme, že [f]K3 K3 =    . Nyní využijeme faktu, že [f −1]K3 K3 = ([f]K3 K3)−1 =     −1 , a úlohu dopočítáme známým postupem:    ∼· · · ∼    , tedy [f −1]K3 K3 =    .'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Vu-C46vx_8_EcyMoB_LNQtE2haa9N_Wj
   stovicek@w12:12.3:
-    text: "[φ]K3 K2 = \0 0 2 2 0 3 3 \x01 , dim Ker φ = 2, dim Im φ = 1, nejde ani o monomorfismus, ani o epimorfismus"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "Nejprve si všimněme, že posloupnost M =      ,    ,      je báze prostoru Z3 7 a že je ze zadání zjevná matice [φ]M K2 = \x125 \x13 . Užijeme-li větu z přednášky, zjistíme, že [φ]K3 K2 = [φ]M K2 · [Id]K3 M = [φ]M K2 · ([Id]M K3)−1 = \x125 \x13 ·     −1 Nyní spočítáme transponovaný součin ([φ]K3 K2)T =     −1 ·    :    ∼    ∼     Zjistili jsme, že [φ]K3 K2 = \x120 \x13 . Odtud okamžitě vidíme, že rank[φ]K3 K2 = 1, proto dim Ker φ = 3 −1 = 2 a dim Im φ = 1. Proto φ není ani prosté ani na, tedy se nejedná ani o monomorfismus ani o epimorfismus."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Vu-C46vx_8_EcyMoB_LNQtE2haa9N_Wj
   stovicek@w12:12.4:
-    text: (a) lin. nezávislá (b) lin. závislá (c) lin. nezávislá
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "Uvědomíme-li si, že zobrazení φ →[φ]K3 K2 vektorového prostoru Hom(R3, R2) do vektorového prostoru matic R2×3 je lineární bijekce, tedy izomorfismus, stačí nám najít například bázi M = \x12\x121 \x13 , \x120 \x13 , \x120 \x13 , \x120 \x13 , \x120 \x13 , \x120 \x13\x13 , vektorového prostoru R2×3. Odpovídající bázi (b1, . . . , b6) prostoru Hom(R3, R2) můžeme vyjádřit pro v = (x, y, z)T předpisy b1(v) = \x12x \x13 , b2(v) = \x12y \x13 , b3(v) = \x12z \x13 , b4(v) = \x120 x \x13 , b5(v) = \x120 y \x13 , b6(v) = \x120 z \x13 . (a) Úlohu můžeme vyřešit buď v izomorfním vektorovém prostoru R2×3, tj. rozhodnout, zda je lineárně nezávislá posloupnost matic ([f]K3 K2, [g]K3 K2, [h]K3 K2), nebo ji vyřešit v souřadnicích vzhledem k bázi (bi) prostoru Hom(R3, R2):   [f]T (bi) [g]T (bi) [h]T (bi)  =    ∼   −1   Vidíme, že souřadnicové vektory [f](bi), [g](bi), [h](bi) jsou lineárně nezávislé, tedy je posloupnost f, g, h lineárně nezávislá. (b) Tentokrát standardním postupem zjistíme,\
+      \ že 2 · \x121 \x13 − \x121 −2 \x13 = \x121 \x13 , a proto 2f −g = h, tudíž posloupnost f, g, h je lineárně závislá. (c) Protože také zobrazení φ →[φ]B C je izomorfismus reálných vektorových prostorů Hom(R3, R2) a R2×3, stačí obdobně jako v předchozích bodech nahlédnout, že je posloupnost matic \x121 \x13 , \x120 \x13 , \x121 \x13 a tedy i lineárních zobrazení f, g, h lineárně nezávislá."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Vu-C46vx_8_EcyMoB_LNQtE2haa9N_Wj
   stovicek@w12:12.5:
-    text: "(b) [g]B = \x10 3 3 2 \x11 (c) např. \x10\x10 3 4 1 \x11\x11 (d) např. (h1, h2), kde h1((x, y, z)T ) = 4x + y, h2((x, y, z)T ) = 3x + z"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) Protože víme, že dim V d = dim V = 3, stačí podobně jako v předchozí úloze ukázat, že je posloupnost (f1, f2, f3) lineárně nezávislá. K tomuto účelu stačí prozkoumat hodnost rank   [f1]K3 [f2]K3 [f3]K3  = rank    = rank    = 3. Tím jsme ověřili, že je posloupnost B lineárně nezávislá, a proto i báze dim V d. (b) Příklad spočítáme v souřadnicích matic lineárních forem vzhledem ke kanonické bázi, tedy najdeme souřadnice řádkového aritmetického vektoru [g]K3 = (0, 0, 4) vzhledem k bázi ([f1]K3, [f2]K3, [f3]K3) = \0(1, 0, 2), (3, 1, 2), (4, 1, 1) \x01 Snadno najdeme řešení soustavy rovnic s maticí    , které je hledaný souřadnicový vektor [g]B =    . (c) Volbami a = 1, b = 0 a a = 0, b = 1 shledáváme, že zadaný podprostor je obsažen v podprostoru Ker f1 ∩Ker f2. Na druhou stranu, je-li x ∈Ker f1 ∩Ker f2, pak f1(x) = f2(x) = 0, takže také (af1 + bf2)(x) = af1(x) + bf2(x) = 0 + 0 = 0 pro jakoukoliv volbu a, b ∈Z5. Tím jsme dokázali, že zadaný podprostor je roven\
+      \ podprostoru Ker f1 ∩ Ker f2. Hledané vektory jsou tedy přesně všechna řešení homogenní soustavy lineárních rovnic s maticí \x121 \x13 , jejíž bázi zřejmě tvoří například vektor    . (d) Řešíme úlohu duální k předchozí: hledáme podprostor řešení homogenní soustavy rovnic s maticí \01 \x01 , který reprezentuje souřadnice hledaného podprostoru lineárních forem. Zpětnou substitucí okamžitě dostáváme například bázi      ,      souřadnicového podprostoru, proto například li- neární formy h1     x y z    = 4x + y, h2     x y z    = 3x + z tvoří bázi podprostoru forem s jádrem obsahujícím vektor (1, 1, 2)T. Další základní příklady k počítání:"
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Vu-C46vx_8_EcyMoB_LNQtE2haa9N_Wj
   stovicek@w12:12.6:
     text: (a) 2, 1 (b) 1, 2 (c) 1, 2 (d) 3, 2
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Vu-C46vx_8_EcyMoB_LNQtE2haa9N_Wj
   stovicek@w12:12.7:
-    text: "Báze Ker φ je např. \x10\x10 1 0 0 \x11 , \x10 0 6 1 \x11\x11 a báze Im φ je \0\0 2 3 \x01\x01 ."
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "Báze Ker φ je např.      ,      a báze Im φ je \x12\x122 \x13\x13 ."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Vu-C46vx_8_EcyMoB_LNQtE2haa9N_Wj
   stovicek@w12:12.8:
-    text: "dim(Im f) = rank([f]M N ) = 2 a dim(Ker f) = 4 −dim(Im f) = 2. Báze Ker f je například \0(2, 5, 4, 1)T , (4, 2, 6, 0)T \x01 a báze Im f je například \0(6, 5, 6)T , (5, 2, 3)T \x01 ."
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "dim(Im f) = rank([f]M N ) = 2 a dim(Ker f) = 4 −dim(Im f) = 2. Báze Ker f je například \0(2, 5, 4, 1)T , (4, 2, 6, 0)T \x01 a báze Im f je například \0(6, 5, 6)T , (5, 2, 3)T \x01 . Obtížnější příklady:"
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Vu-C46vx_8_EcyMoB_LNQtE2haa9N_Wj
   stovicek@w12:12.9:
     text: 2k(n−k)
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1Vu-C46vx_8_EcyMoB_LNQtE2haa9N_Wj
   stovicek@w13:13.1:
-    text: p ◦q = (1495)(27)(368), q ◦p = (129)(3587)(46), p−1 = (62)(8974)(531), q−1 = (18)(239674)
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Nejprve přímo použitím definice snadno zjistíme hodnoty (skládáme zprava doleva): p ◦q = (1495)(27)(368), q ◦p = (129)(3587)(46). Dále snadno nahlédneme, že inverzní permutací je právě „zrcadlový obrazÿ permutace, tedy p−1 = (62)(8974)(531), q−1 = (18)(239674).'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1DQpgfRQfNGjC0yf2vjjncJ5JrJPe02Wc
   stovicek@w13:13.10:
     text: 2n + 1
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1DQpgfRQfNGjC0yf2vjjncJ5JrJPe02Wc
   stovicek@w13:13.2:
-    text: sgn p = −1 = sgn p−1, sgn q = −1, sgn r = 1, sgn(p ◦q ◦r) = 1, sgn(q−1 ◦r ◦p−1 ◦q) = −1.
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Nejprve spočítáme cykly sudé délky, abychom zjistili, že sgn p = sgn((17)(36)(2458)) = (−1)3 = −1, sgn q = sgn((1)(245)(3687)) = (−1)1 = −1, sgn r = sgn((13)(2675)(4)(8)) = (−1)2 = 1. V předchozí úloze jsme si mohli všimnout, že inverzní permutace má stejně cyklů jako permutace původní, proto sgn p−1 = sgn p = −1. Konečně tvrzení z přednášky nám říká, že znaménko složení permutací se rovná součinu znamének, proto sgn(p ◦q ◦r) = sgn p · sgn q · sgn r = (−1) · (−1) · 1 = 1. Spojením posledních dvou pozorování dostáváme: sgn(q−1 ◦r ◦p−1 ◦q) = sgn q · sgn r · sgn p · sgn q = sgn r · sgn p = −1.'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1DQpgfRQfNGjC0yf2vjjncJ5JrJPe02Wc
   stovicek@w13:13.3:
-    text: např. p = (13) ◦(34) ◦(47) ◦(75), q = (19) ◦(26) ◦(67) ◦(35) ◦(54) ◦(48)
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: Připomeňme, že transpozice je permutace, která vyměňuje právě dva prvky, tj. můžeme ji v redukovaném cyklickém zápisu zapsat ve tvaru (ab). Snadno spočítáme, že (13475) = (15) ◦(17) ◦(14) ◦(13) = (13) ◦(34) ◦(47) ◦(75). Přímo z definice cyklického zápisu vidíme, že (19)(267)(3548) = (19) ◦(267) ◦(3548), proto nejprve úlohu vyřešíme pro každý z cyklů (19), (267) a (3548) a poté nalezené transpozice složíme. Dostaneme (19)(267)(3548) = (19) ◦(267) ◦(3548) = = (19) ◦(27) ◦(26) ◦(38) ◦(34) ◦(35) = (19) ◦(26) ◦(67) ◦(35) ◦(54) ◦(48).
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1DQpgfRQfNGjC0yf2vjjncJ5JrJPe02Wc
   stovicek@w13:13.4:
-    text: 'nad Q: (a) 5 (b) −5 (c) −30 (d) 5; nad Z5 a Z7 jen upravíme modulo 5 a 7.'
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: "(a) Postupujeme přímo podle definice. Rozmyslíme si, že S2 = {Id, (12)}, proto det(A) = 3 · 2 −1 · 1 = 5 nad tělesy Q, R. Obvyklá úvaha o počítání v tělesech Zp nám umožní využít výsledku spočítaného v tělese racionálních čísel, který nakonec stačí upravit modulo p. To znamená, že det(A) = 5 mod 5 = 0 nad tělesem Z5 a det(A) = 5 mod 7 = 5 nad tělesem Z7. (b) I tentokrát můžeme fakticky postupovat podle definice. Sudým permutacím Id, (123) a (132) z S3 odpovídají po řadě součiny 1 · 1 · 4, 2 · 0 · 1 a 1 · 2 · 4 (vždy bereme nejprve hodnotu z prvního řádku, poté z druhého a nakonec z třetího) a lichým permutacím (12), (13) a (23) odpovídají součiny 2 · 2 · 4, 1 · 1 · 1 a 1 · 0 · 4, proto det A = det    = 1 · 1 · 4 + 1 · 2 · 4 −2 · 2 · 4 −1 · 1 · 1 = −5. To znamená, že det(A) = −5 nad tělesem Q, det(A) = 0 nad tělesem Z5 a det(A) = 2 nad tělesem Z7. (c) Použijeme větu, která říká, že det(A·B) = det(A)·det(B). Už máme spočítaný determinant matice A =    . Nyní spočítáme determinant\
+      \ det B = det    = det    = 2 · det \x122 \x13 = 6 nad Q, det B = 1 nad Z5 a det B = 6 nad Z7. To znamená, že hledaný det(A · B) je −30 nad tělesem Q, 0 nad tělesem Z5 a 5 nad tělesem Z7. (d) Připomeňme, že tvrzení z přednášky nám říkají, jak se změní determinant matice, provedeme-li některou z řádkových úprav. Snadno si navíc uvědomíme, že determinantem trojúhelníkové matice je součin hodnot na hlavní diagonále. Budeme-li tedy pomocí elementárních úprav řádků převádět matici D do odstupňovaného tvaru, víme v každém kroku, jak jsme původní determinant změnili. Upravujme a počítejme tedy: det(D) = = −2 = −2 −2 −1 = −2 −2 = 1 · 1 · 5 · 1 = 5. Zjistili jsme tedy, že det(D) = 5 nad tělesy Q, R, det(D) = 0 nad tělesem Z5 a det(D) = 5 nad tělesem Z7."
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1DQpgfRQfNGjC0yf2vjjncJ5JrJPe02Wc
   stovicek@w13:13.5:
-    text: "P(a): a ∈R \\ {0, 1}; Q(a): a ∈R \\ \b 1 2 ; P(a) · Q(a): a ∈R \\ \b 0, 1 2, 1 ; P(a)257 · Q(a)374: a ∈R \\ \b 0, 1 2, 1"
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Nejprve spočítáme determinanty det(P(a)) = det   a a a  = a −a2, a det(Q(a)) = det   a −1 −1 a −1 a + 1  = det   2a −1 a −1 a + 1  = 1 −2a. Věta 7.22 z přednášky říká, že je matice regulární, právě když je její determinant nenulový. Determinanty matic P(a) a Q(a) už jsme spočítali, zbývá nám s využitím Věty 7.26 spočítat det(P(a) · Q(a)) = det(P(a))·det(Q(a)) = a(1−a)(1−2a). Vidíme, že je matice P(a) regulární, právě když a ∈R\{0, 1}, matice Q(a) je regulární, právě když a ∈R \ {1 2} a součin P(a) · Q(a) je regulární, právě když a ∈ R \ {0, 1 2, 1}. Konečně indukční aplikací Věty 7.26 dostáváme, že det(P(a)257 · Q(a)374) = det(P(a))257 · det(Q(a))374 = a257(1 −a)257(1 −2a)374. Protože polynom a257(1 −a)257(1 −2a)374 v proměnné a nemá jiné kořeny než 0, 1 2, 1, vidíme, že je matice P(a)257 · Q(a)374 regulární opět právě tehdy, když a ∈R \ {0, 1 2, 1}. Další základní příklady k počítání:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1DQpgfRQfNGjC0yf2vjjncJ5JrJPe02Wc
   stovicek@w13:13.6:
     text: Vyjde −344. Práci si výrazně usnadníme, odečteme-li první sloupec od čtvrtého.
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1DQpgfRQfNGjC0yf2vjjncJ5JrJPe02Wc
   stovicek@w13:13.7:
     text: pro x = 3
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1DQpgfRQfNGjC0yf2vjjncJ5JrJPe02Wc
   stovicek@w13:13.8:
-    text: '6'
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    text: 'Obtížnější příklady:'
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1DQpgfRQfNGjC0yf2vjjncJ5JrJPe02Wc
   stovicek@w13:13.9:
     text: 1 pro všechna n ∈N.
-    provenance: official-answer
-    source: https://www.karlin.mff.cuni.cz/~stovicek/index.php/cs/2627zs-nmag111
+    provenance: official
+    source: https://drive.google.com/uc?export=download&id=1DQpgfRQfNGjC0yf2vjjncJ5JrJPe02Wc

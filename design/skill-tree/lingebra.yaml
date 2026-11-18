@@ -89,8 +89,8 @@ nodes:
       - { id: "stovicek@w03:3.9", stars: 1 }
       - { id: "stovicek@w03:3.10", stars: 1 }
       - { id: "stovicek@w03:3.11", stars: 1 }
-      - { id: "stovicek@du2:1.1", stars: 2 }
-      - { id: "stovicek@du2:1.2", stars: 2 }
+      - { id: "stovicek@du2:2.1", stars: 2 }
+      - { id: "stovicek@du2:2.2", stars: 2 }
     gate: { min-solved: 4, min-stars: 2 }
     unlock: [la-f000, la-x001]
     evidence: []
@@ -112,8 +112,8 @@ nodes:
       - { id: "stovicek@w04:4.6", stars: 0 }
       - { id: "stovicek@w04:4.7", stars: 1 }
       - { id: "stovicek@w04:4.8", stars: 1 }
-      - { id: "stovicek@du3:1.1", stars: 2 }
-      - { id: "stovicek@du3:1.2", stars: 2 }
+      - { id: "stovicek@du3:3.1", stars: 2 }
+      - { id: "stovicek@du3:3.2", stars: 2 }
     gate: { min-solved: 4, min-stars: 2 }
     unlock: [la-m005, la-x001]
     evidence: []
@@ -139,8 +139,8 @@ nodes:
       - { id: "stovicek@w05:5.10", stars: 1 }
       - { id: "stovicek@w05:5.11", stars: 1 }
       - { id: "stovicek@w05:5.12", stars: 1 }
-      - { id: "stovicek@du4:1.1", stars: 2 }
-      - { id: "stovicek@du4:1.2", stars: 2 }
+      - { id: "stovicek@du4:4.1", stars: 2 }
+      - { id: "stovicek@du4:4.2", stars: 2 }
     gate: { min-solved: 5, min-stars: 2 }
     unlock: [la-r005, la-x001]
     evidence: []
@@ -169,8 +169,8 @@ nodes:
       - { id: "stovicek@w06:6.13", stars: 1 }
       - { id: "stovicek@w06:6.14", stars: 1 }
       - { id: "stovicek@w06:6.15", stars: 1 }
-      - { id: "stovicek@du5:1.1", stars: 2 }
-      - { id: "stovicek@du5:1.2", stars: 2 }
+      - { id: "stovicek@du5:5.1", stars: 2 }
+      - { id: "stovicek@du5:5.2", stars: 2 }
     gate: { min-solved: 5, min-stars: 2 }
     unlock: [la-v005, la-x001]
     evidence: []

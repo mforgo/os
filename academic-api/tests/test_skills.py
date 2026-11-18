@@ -49,9 +49,9 @@ def test_tree_loads_real_datasets_and_derives_statuses(api_client: FlaskClient):
         "discrete",
         "lingebra",
     ]
-    assert tree["summary"]["nodes"] == 55
+    assert tree["summary"]["nodes"] == 57
     assert tree["summary"]["branches"] == 5
-    assert tree["summary"]["edges"] == 85
+    assert tree["summary"]["edges"] == 88
     assert tree["summary"]["solved_problems"] == 0
 
     # Exactly one root is available; everything else starts locked.
@@ -327,13 +327,16 @@ def test_generated_statements_are_imported(api_client: FlaskClient):
     for node in tree["nodes"]:
         for problem in node["problems"]:
             assert isinstance(problem["statement"], str)
-    du = [
-        problem
+    # The published Stovíček DÚ PDFs now provide homework statements too, using
+    # their printed labels (du2:2.1, du3:3.1, ...). Only Hencl 17:8 is missing.
+    problems = {
+        problem["id"]: problem
         for node in tree["nodes"]
         for problem in node["problems"]
-        if problem["id"].startswith("stovicek@du")
-    ]
-    assert du and all(problem["statement"] == "" for problem in du)
+    }
+    assert "Pro která a" in problems["stovicek@du1:1.1"]["statement"]
+    assert "matice" in problems["stovicek@du3:3.2"]["statement"].lower()
+    assert problems["hencl@17:8"]["statement"] == ""
 
 
 def test_statements_are_available_on_node_detail(api_client: FlaskClient):
@@ -358,8 +361,11 @@ def test_generated_solutions_are_imported(api_client: FlaskClient):
 
     assert problems["hencl@01:1"]["solution_provenance"] == "official-hint"
     assert problems["hencl@01:1"]["solution"]
-    assert problems["stovicek@w01:1.1"]["solution_provenance"] == "official-answer"
+    # Stovíček weekly results were upgraded to full worked solutions from the
+    # separate řešení PDFs; only text after the Řešení marker is stored.
+    assert problems["stovicek@w01:1.1"]["solution_provenance"] == "official"
     assert problems["stovicek@w01:1.1"]["solution"]
+    assert "Úloha" not in problems["stovicek@w01:1.1"]["solution"]
     assert problems["resitel@S1-2026:C1"]["solution_provenance"] == "official"
     assert problems["resitel@S1-2026:C1"]["solution"]
 

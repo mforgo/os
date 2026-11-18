@@ -11,7 +11,9 @@ flowchart TD
   N3["dm-c005<br/>Počítání, binomická čísla a inkluze–exkluze"]:::locked
   N4["dm-p000<br/>Uspořádání, permutace a multimomické koeficienty"]:::locked
   N5["dm-e000<br/>Úvod do pravděpodobnosti"]:::locked
-  N6["dm-x000<br/>Zápočet NMIN105"]:::locked
+  N6["dm-g100<br/>Grafy: stupně, regularita, souvislost a mosty"]:::locked
+  N7["dm-g200<br/>Stromy, eulerovské grafy a orientace"]:::locked
+  N8["dm-x000<br/>Zápočet NMIN105"]:::locked
   N0 --> N1
   N0 --> N2
   N0 --> N3
@@ -19,11 +21,14 @@ flowchart TD
   N3 --> N4
   N3 --> N5
   N1 --> N5
-  N1 --> N6
   N2 --> N6
   N3 --> N6
-  N4 --> N6
-  N5 --> N6
+  N6 --> N7
+  N1 --> N8
+  N2 --> N8
+  N3 --> N8
+  N4 --> N8
+  N5 --> N8
 ```
 
 ## Progress
@@ -36,4 +41,6 @@ flowchart TD
 | `dm-c005` | Počítání, binomická čísla a inkluze–exkluze | locked | 0/14 solved, 0★ (need 5/2★) |
 | `dm-p000` | Uspořádání, permutace a multimomické koeficienty | locked | 0/5 solved, 0★ (need 3/2★) |
 | `dm-e000` | Úvod do pravděpodobnosti | locked | 0/4 solved, 0★ (need 2/2★) |
+| `dm-g100` | Grafy: stupně, regularita, souvislost a mosty | locked | 0/6 solved, 0★ (need 3/2★) |
+| `dm-g200` | Stromy, eulerovské grafy a orientace | locked | 0/3 solved, 0★ (need 2/2★) |
 | `dm-x000` | Zápočet NMIN105 | locked | Zápočet NMIN105: průběžné písemky (plán 10×10 b + 2 opravné), 4 DÚ sady a aktivita; cíl ≈ 2/3 plánu. Aktuální body viz vysledky.pdf (mforgo). Zapiš výsledek mezi checkpoints. |

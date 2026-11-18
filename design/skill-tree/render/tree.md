@@ -36,32 +36,34 @@ flowchart TD
   N28["dm-c005<br/>Počítání, binomická čísla a inkluze–exkluze"]:::locked
   N29["dm-p000<br/>Uspořádání, permutace a multimomické koeficienty"]:::locked
   N30["dm-e000<br/>Úvod do pravděpodobnosti"]:::locked
-  N31["dm-x000<br/>Zápočet NMIN105"]:::locked
-  N32["t000-school-algebra<br/>Školská algebra: nerovnice, odmocniny, absolutní hodnota, inverze"]:::available
-  N33["t000-logic<br/>Výroky, kvantifikátory a negace"]:::locked
-  N34["t000-induction<br/>Matematická indukce"]:::locked
-  N35["t000-proof-techniques<br/>Metody důkazů: přímý, protipříklad, množiny a vzory"]:::locked
-  N36["t000-trig-sums<br/>Součty goniometrických řad (Moivre)"]:::locked
-  N37["t000-supremum<br/>Supremum a infimum"]:::locked
-  N38["t000-cardinality<br/>Mohutnosti množin (volitelná hloubka)"]:::locked
-  N39["la-g000<br/>Analytická geometrie: přímky, roviny a soustavy"]:::locked
-  N40["la-z000<br/>Zobrazení: vlastnosti a skládání"]:::locked
-  N41["la-s005<br/>Soustavy lineárních rovnic a Gaussova eliminace"]:::locked
-  N42["la-f000<br/>Tělesa a matice"]:::locked
-  N43["la-m005<br/>Matice soustavy a zobrazení daná maticí"]:::locked
-  N44["la-r005<br/>Regulární matice a jednostranné inverze"]:::locked
-  N45["la-v005<br/>Vektorové prostory, podprostory a lineární obal"]:::locked
-  N46["la-v007<br/>Lineární (ne)závislost"]:::locked
-  N47["la-v010<br/>Báze a dimenze"]:::locked
-  N48["la-v015<br/>Souřadnice vzhledem k bázi a matice přechodu"]:::locked
-  N49["la-l000<br/>Lineární zobrazení a jejich matice"]:::locked
-  N50["la-l005<br/>Typy lineárních zobrazení, jádro a obraz"]:::locked
-  N51["la-d000<br/>Permutace a determinanty"]:::locked
-  N52["la-x001<br/>1. midterm (kapitoly 2–4)"]:::locked
-  N53["la-x002<br/>2. midterm (kapitoly 2–5)"]:::locked
-  N54["la-x003<br/>Zápočtový test / zkoušková písemka"]:::locked
-  N35 --> N0
+  N31["dm-g100<br/>Grafy: stupně, regularita, souvislost a mosty"]:::locked
+  N32["dm-g200<br/>Stromy, eulerovské grafy a orientace"]:::locked
+  N33["dm-x000<br/>Zápočet NMIN105"]:::locked
+  N34["t000-school-algebra<br/>Školská algebra: nerovnice, odmocniny, absolutní hodnota, inverze"]:::available
+  N35["t000-logic<br/>Výroky, kvantifikátory a negace"]:::locked
+  N36["t000-induction<br/>Matematická indukce"]:::locked
+  N37["t000-proof-techniques<br/>Metody důkazů: přímý, protipříklad, množiny a vzory"]:::locked
+  N38["t000-trig-sums<br/>Součty goniometrických řad (Moivre)"]:::locked
+  N39["t000-supremum<br/>Supremum a infimum"]:::locked
+  N40["t000-cardinality<br/>Mohutnosti množin (volitelná hloubka)"]:::locked
+  N41["la-g000<br/>Analytická geometrie: přímky, roviny a soustavy"]:::locked
+  N42["la-z000<br/>Zobrazení: vlastnosti a skládání"]:::locked
+  N43["la-s005<br/>Soustavy lineárních rovnic a Gaussova eliminace"]:::locked
+  N44["la-f000<br/>Tělesa a matice"]:::locked
+  N45["la-m005<br/>Matice soustavy a zobrazení daná maticí"]:::locked
+  N46["la-r005<br/>Regulární matice a jednostranné inverze"]:::locked
+  N47["la-v005<br/>Vektorové prostory, podprostory a lineární obal"]:::locked
+  N48["la-v007<br/>Lineární (ne)závislost"]:::locked
+  N49["la-v010<br/>Báze a dimenze"]:::locked
+  N50["la-v015<br/>Souřadnice vzhledem k bázi a matice přechodu"]:::locked
+  N51["la-l000<br/>Lineární zobrazení a jejich matice"]:::locked
+  N52["la-l005<br/>Typy lineárních zobrazení, jádro a obraz"]:::locked
+  N53["la-d000<br/>Permutace a determinanty"]:::locked
+  N54["la-x001<br/>1. midterm (kapitoly 2–4)"]:::locked
+  N55["la-x002<br/>2. midterm (kapitoly 2–5)"]:::locked
+  N56["la-x003<br/>Zápočtový test / zkoušková písemka"]:::locked
   N37 --> N0
+  N39 --> N0
   N0 --> N1
   N1 --> N2
   N2 --> N3
@@ -88,42 +90,43 @@ flowchart TD
   N15 --> N18
   N17 --> N18
   N14 --> N18
-  N39 --> N19
-  N40 --> N19
+  N41 --> N19
+  N42 --> N19
   N0 --> N20
   N1 --> N20
   N28 --> N21
-  N35 --> N22
-  N34 --> N23
+  N37 --> N22
+  N36 --> N23
   N19 --> N24
   N20 --> N24
   N21 --> N24
-  N33 --> N25
   N35 --> N25
+  N37 --> N25
   N25 --> N26
-  N34 --> N26
+  N36 --> N26
   N25 --> N27
-  N34 --> N27
+  N36 --> N27
   N25 --> N28
   N27 --> N28
   N28 --> N29
   N28 --> N30
   N26 --> N30
-  N26 --> N31
   N27 --> N31
   N28 --> N31
-  N29 --> N31
-  N30 --> N31
-  N32 --> N33
-  N32 --> N34
+  N31 --> N32
+  N26 --> N33
+  N27 --> N33
+  N28 --> N33
+  N29 --> N33
+  N30 --> N33
   N34 --> N35
-  N33 --> N35
   N34 --> N36
+  N36 --> N37
   N35 --> N37
-  N37 --> N38
-  N32 --> N39
+  N36 --> N38
+  N37 --> N39
   N39 --> N40
-  N40 --> N41
+  N34 --> N41
   N41 --> N42
   N42 --> N43
   N43 --> N44
@@ -134,17 +137,19 @@ flowchart TD
   N48 --> N49
   N49 --> N50
   N50 --> N51
-  N41 --> N52
-  N42 --> N52
-  N43 --> N52
-  N44 --> N52
-  N45 --> N53
-  N46 --> N53
-  N47 --> N53
-  N48 --> N53
-  N51 --> N54
-  N52 --> N54
-  N53 --> N54
+  N51 --> N52
+  N52 --> N53
+  N43 --> N54
+  N44 --> N54
+  N45 --> N54
+  N46 --> N54
+  N47 --> N55
+  N48 --> N55
+  N49 --> N55
+  N50 --> N55
+  N53 --> N56
+  N54 --> N56
+  N55 --> N56
 ```
 
 ## Progress
@@ -182,6 +187,8 @@ flowchart TD
 | `dm-c005` | Počítání, binomická čísla a inkluze–exkluze | locked | 0/14 solved, 0★ (need 5/2★) |
 | `dm-p000` | Uspořádání, permutace a multimomické koeficienty | locked | 0/5 solved, 0★ (need 3/2★) |
 | `dm-e000` | Úvod do pravděpodobnosti | locked | 0/4 solved, 0★ (need 2/2★) |
+| `dm-g100` | Grafy: stupně, regularita, souvislost a mosty | locked | 0/6 solved, 0★ (need 3/2★) |
+| `dm-g200` | Stromy, eulerovské grafy a orientace | locked | 0/3 solved, 0★ (need 2/2★) |
 | `dm-x000` | Zápočet NMIN105 | locked | Zápočet NMIN105: průběžné písemky (plán 10×10 b + 2 opravné), 4 DÚ sady a aktivita; cíl ≈ 2/3 plánu. Aktuální body viz vysledky.pdf (mforgo). Zapiš výsledek mezi checkpoints. |
 | `t000-school-algebra` | Školská algebra: nerovnice, odmocniny, absolutní hodnota, inverze | available | 0/5 solved, 0★ (need 3/0★) |
 | `t000-logic` | Výroky, kvantifikátory a negace | locked | 0/3 solved, 0★ (need 2/0★) |

@@ -50,8 +50,9 @@ The v0 implementation lives in [`skill-tree/`](./skill-tree/README.md): plain YA
 | `skill-tree/statements.yaml` | **Generated** problem text (`problem_id → statement`) imported from the public PDFs; not edited by hand |
 | `skill-tree/solutions.yaml` | **Generated** published answers/solutions (`problem_id → {text, provenance, source}`) plus the authored Fiala fallback; not edited by hand |
 | `skill-tree/authored-solutions.yaml` | Hand-written Czech solutions for Fiala NMIN105 (the source publishes no key); merged into `solutions.yaml` with `provenance: authored` |
-| `skill-tree/build_statements.py` | Downloads/caches the public sources and regenerates `statements.yaml` (currently 424 of 431 cited ids) |
-| `skill-tree/build_solutions.py` | Downloads/caches the public sources and regenerates `solutions.yaml` (currently 325 of 431 cited ids) |
+| `skill-tree/build_statements.py` | Downloads/caches the public sources and regenerates `statements.yaml` (currently 439 of 440 cited ids) |
+| `skill-tree/build_solutions.py` | Downloads/caches the public sources and regenerates `solutions.yaml` (currently 334 of 440 cited ids) |
+| `skill-tree/test_extractors.py` | Offline fixture tests for the PDF/HTML parsing rules (no network) |
 | `skill-tree/foundations.yaml` | Tier 0 school foundations (Hencl sessions 01–04) |
 | `skill-tree/analysis.yaml` | Tier 1 Analysis 1, mirroring Hencl cvičení 05–26 |
 | `skill-tree/lingebra.yaml` | Tier 1 Linear algebra 1, mirroring Stovíček's sheets w01–w13, DÚ 1–5, midterms and exam |
@@ -163,7 +164,7 @@ Tier-0 foundations (`foundations.yaml`, 7 nodes, Hencl sessions 01–04) sit abo
 
 Note: the midterms are *side* checkpoints (they improve the exam grade, they do not gate the course), so they hang off the weekly chain rather than blocking it — only `la-x003` (zápočet/exam) requires both of them.
 
-**Discrete math (NMIN105)** — implemented in `skill-tree/discrete.yaml` (published cvičení 01–04 + DÚ 1–4). Graph nodes are deferred until Fiala publishes the graph cvičení:
+**Discrete math (NMIN105)** — implemented in `skill-tree/discrete.yaml` (published cvičení 01–07 + DÚ 1–4). Fiala has now published the graph-theory cvičení 07, so the reserved graph nodes are active:
 
 | Node | Prereq | Guiding problems |
 |---|---|---|
@@ -173,9 +174,13 @@ Note: the midterms are *side* checkpoints (they improve the exam grade, they do 
 | `dm-c005` Counting, binomials, inclusion–exclusion | `dm-l000`, `dm-i000` | cvičení 02: 5, 8–12; 03: 2–6; DÚ 2, DÚ 3:1 |
 | `dm-p000` Arrangements, permutations, multinomials | `dm-c005` | cvičení 03:7; 04: 1–3; DÚ 4:1 |
 | `dm-e000` Intro probability | `dm-c005`, `dm-n000` | cvičení 04: 5, 6; DÚ 3:2; DÚ 4:2 |
+| `dm-g100` Graphs: degrees, regularity, connectivity | `dm-i000`, `dm-c005` | cvičení 07: 1, 2, 3, 4, 6, 9 |
+| `dm-g200` Trees, Euler tours, orientation | `dm-g100` | cvičení 07: 5, 7, 8 |
 | `dm-x000` Zápočet gate (písemky + DÚ) | all DM above | course rules + `vysledky.pdf` |
 
-`dm-g100`/`dm-g200` (graphs/trees, reserved above) remain deferred; adding them later needs only a new node block with the reserved ids.
+All nine graph-theory problems come from the published cvičení 07 zadaní. Fiala publishes no worked
+key for them, so they keep the "not published" solution fallback (the tree is problem-based; a
+missing solution does not block solving).
 
 ### Tier 2 — Competition track (Řešitelský seminář)
 
@@ -212,7 +217,7 @@ Expansion contract: any future node only needs (a) a source, (b) problems, (c) p
 
 | Phase | Deliverable | Notes |
 |---|---|---|
-| **v0** (implemented) | `design/skill-tree/*.yaml` datasets, `validate.py`, `render.py` | 55 nodes across foundations + analysis + lingebra + discrete + competition; pure files, no runtime dependency on the OS |
+| **v0** (implemented) | `design/skill-tree/*.yaml` datasets, `validate.py`, `render.py` | 57 nodes across foundations + analysis + lingebra + discrete + competition; pure files, no runtime dependency on the OS |
 | **v1a** (implemented) | Skill-tree tables in **`meta.db`** + `/api/v1/skills*` endpoints | Not a fifth database: `DB_NAMES` is pinned to `cards/grades/jobs/meta` (design/01 §1.4). Definition snapshot + ledger live in `meta.db`. Progress written manually (checkbox or API) — manual-first, matching the repo's ethics notes |
 | **v1b** (implemented) | Skills page in academic-web | Branch tabs, scrollable DAG, gate progress, problem checklist, checkpoint form; reuses `PageHeader` / `.panel` / `.btn` / `.badge` / `toasts` |
 | **v2** (optional) | `fsrsx` session-planner hook: today's slot proposal becomes *"review backlog vs. next gate-critical problem"* | Never forces reviews over solving; solves may also mint *concept* flashcards into `cards.db` (one-way flow tree→deck) |
@@ -231,22 +236,27 @@ Expansion contract: any future node only needs (a) a source, (b) problems, (c) p
 
 ## 9. Validation & acceptance criteria (v0 definition of done)
 
-**Implementation status (v0 + v1, 2026-10-31):** foundations, analysis, lingebra, discrete and competition are written and green —
-`python3 skill-tree/validate.py` reports 55 nodes / 85 edges / 1 root, valid DAG, all gates satisfiable;
+**Implementation status (v0 + v1, content refreshed 2026-11-18):** foundations, analysis,
+lingebra, discrete (now including the graph nodes) and competition are written and green —
+`python3 skill-tree/validate.py` reports 57 nodes / 88 edges / 1 root, valid DAG, all gates satisfiable;
 `render.py` emits `render/tree.md` plus per-branch maps. The v1a API and v1b Skills page are implemented and their
 tests green (API: `tests/test_skills.py`; web: `src/lib/skills.test.ts` plus the e2e smoke navigation).
+Offline parser tests live in `skill-tree/test_extractors.py`.
 Criteria 2 and 5 hold for all implemented branches; criterion 1 now covers Hencl, Stovíček, Fiala and Řešitel;
-criterion 3 covers Analysis, LA and Discrete (graph nodes deferred until the graph cvičení are published);
+criterion 3 covers Analysis, LA and Discrete including the graph-theory cvičení 07;
 criterion 4 is met by the competition branch (offline PDFs cached into the vault).
-`python3 design/skill-tree/build_statements.py` imports 424 of the 431 cited problem
-statements from the public sources; the remaining 11 (Stovíček DÚ 1–5 and one missing
-Hencl item) keep the source-reference fallback. `python3 design/skill-tree/build_solutions.py`
-imports 325 of the 431 cited solutions/answers: 149 official Hencl answers/hints, 125 official
-Stovíček weekly results, 8 full Řešitel contest solutions, and 43 Fiala solutions written for
-this app because that source publishes no key (the authored file has four extra Fiala items not
-yet cited). The remaining 106 cited ids keep the "not published" fallback (notably Hencl sessions
-2/19/22/23/25 and exercises whose result blocks only repeat the statement, all Řešitel D-series
-homework, and Stovíček DÚ/homework items).
+`python3 design/skill-tree/build_statements.py` imports 439 of the 440 cited problem
+statements from the public sources; the only gap is `hencl@17:8` (that PDF prints items 1–7),
+which keeps the source-reference fallback. Stovíček DÚ 1–5 now come from the published `N. DÚ`
+PDFs, and the nine graph statements from Fiala cvičení 07.
+`python3 design/skill-tree/build_solutions.py` imports 334 of the 440 cited solutions/answers:
+142 full official solutions (134 Stovíček weekly `řešení` + 8 Řešitel contest), 149 official
+Hencl answers/hints, and 43 Fiala solutions written for this app because that source publishes
+no key (the authored file has four extra Fiala items not yet cited). The Stovíček weekly result
+blocks were upgraded to the full worked solutions; only text after the `Řešení` marker is stored.
+The remaining 106 cited ids keep the "not published" fallback: Hencl 52 (sessions 2/19/22/23/25
+and result blocks that only repeat the statement), Stovíček 34 (DÚ sets and weekly items with no
+worked answer), Řešitel 11 (all D-series homework), and Fiala 9 (graph cvičení 07).
 
 1. All four §3 sources referenced with concrete item-level identifiers inside ≥ 25 nodes.
 2. `design/skill-tree/*.yaml` parse under a fixed schema; DAG acyclic; `unlock`/`prereq` edges agree; every gate's `min-solved ≤ len(problems)` and `stars` values resolvable to a source's own grading.

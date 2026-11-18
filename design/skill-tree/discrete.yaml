@@ -1,8 +1,7 @@
 # Tier 1 — Discrete mathematics (NMIN105, Fiala).
-# Mirrors the published cvičení weeks 1–4 and DÚ sets 1–4 of ZS 26/27.
-# Graph nodes (dm-g100/dm-g200, reserved in design/09 §6) are deferred until
-# Fiala publishes the graph-theory cvičení; adding them later needs no code
-# change, only a new node block with the reserved ids.
+# Mirrors the published cvičení weeks 1–7 and DÚ sets 1–4 of ZS 26/27.
+# Graph nodes (dm-g100/dm-g200, reserved in design/09 §6) now use the published
+# graph-theory cvičení 07 (degrees, connectivity, trees, Euler tours).
 version: 1
 branch: discrete
 title: "Tier 1 — Diskrétní matematika (NMIN105)"
@@ -70,7 +69,7 @@ nodes:
       - { id: "fiala-dm1@02:7", stars: 1 }
       - { id: "fiala-dm1@03:1", stars: 0 }
     gate: { min-solved: 4, min-stars: 2 }
-    unlock: [dm-c005, dm-x000]
+    unlock: [dm-c005, dm-x000, dm-g100]
     evidence: []
 
   dm-c005:
@@ -99,7 +98,7 @@ nodes:
       - { id: "fiala-dm1@du2:2", stars: 2 }
       - { id: "fiala-dm1@du3:1", stars: 2 }
     gate: { min-solved: 5, min-stars: 2 }
-    unlock: [dm-p000, dm-e000, dm-x000, comp-C]
+    unlock: [dm-p000, dm-e000, dm-x000, dm-g100, comp-C]
     evidence: []
 
   dm-p000:
@@ -137,6 +136,39 @@ nodes:
       - { id: "fiala-dm1@du4:2", stars: 2 }
     gate: { min-solved: 2, min-stars: 2 }
     unlock: [dm-x000]
+    evidence: []
+
+  dm-g100:
+    name: "Grafy: stupně, regularita, souvislost a mosty"
+    tags: [diskretni, grafy, souvislost]
+    kind: skill
+    prereq: [dm-i000, dm-c005]
+    sources:
+      - { ref: fiala-dm1, lecture: 7, items: ["1", "2", "3", "4", "6", "9"] }
+    problems:
+      - { id: "fiala-dm1@07:1", stars: 1 }
+      - { id: "fiala-dm1@07:2", stars: 1 }
+      - { id: "fiala-dm1@07:3", stars: 1 }
+      - { id: "fiala-dm1@07:4", stars: 2 }
+      - { id: "fiala-dm1@07:6", stars: 1 }
+      - { id: "fiala-dm1@07:9", stars: 2 }
+    gate: { min-solved: 3, min-stars: 2 }
+    unlock: [dm-g200]
+    evidence: []
+
+  dm-g200:
+    name: "Stromy, eulerovské grafy a orientace"
+    tags: [diskretni, grafy, stromy, euler]
+    kind: skill
+    prereq: [dm-g100]
+    sources:
+      - { ref: fiala-dm1, lecture: 7, items: ["5", "7", "8"] }
+    problems:
+      - { id: "fiala-dm1@07:5", stars: 2 }
+      - { id: "fiala-dm1@07:7", stars: 1 }
+      - { id: "fiala-dm1@07:8", stars: 1 }
+    gate: { min-solved: 2, min-stars: 2 }
+    unlock: []
     evidence: []
 
   dm-x000:

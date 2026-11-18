@@ -300,13 +300,19 @@ FIALA_SPECIAL = {
 
 def extract_fiala() -> dict[str, str]:
     statements: dict[str, str] = dict(FIALA_SPECIAL)
-    for number in range(1, 5):
+    # Cvičení 07 is the graph-theory sheet that unblocks dm-g100/dm-g200.
+    for number in range(1, 8):
         path = download(
             f'https://kam.mff.cuni.cz/~fiala/DM.CV/{number:02d}-zadani.pdf',
             f'fiala{number:02d}.pdf',
         )
-        for label, body in split_numbered(pdf_text(path)).items():
+        try:
+            sheet = pdf_text(path)
+        except Exception:  # an unpublished week should not abort the build
+            continue
+        for label, body in split_numbered(sheet).items():
             statements.setdefault(f'fiala-dm1@{number:02d}:{label}', body)
+    for number in range(1, 5):
         du = download(
             f'https://kam.mff.cuni.cz/~fiala/DM.CV/{number:02d}-du.pdf',
             f'fialadu{number}.pdf',
@@ -366,6 +372,79 @@ def _stovicek_material() -> str:
             'stovicek.html',
         )
     return path.read_text(encoding='utf-8', errors='ignore')
+
+
+def stovicek_week_links() -> dict[int, list[tuple[str, str]]]:
+    """Map each Stovíček course row (week 1–13) to its Drive links.
+
+    Returns ``{week: [(label, href), ...]}``.  Both the weekly sheets and the
+    five homework sets (``1. DÚ`` … ``5. DÚ``) live in those rows; the old
+    extractors only ever looked at links labelled ``zadání``.  Used by
+    :mod:`build_solutions` too, so the page is parsed the same way twice.
+    """
+    try:
+        from bs4 import BeautifulSoup
+    except Exception:  # pragma: no cover - optional dependency
+        return {}
+    soup = BeautifulSoup(_stovicek_material(), 'html.parser')
+    weeks: dict[int, list[tuple[str, str]]] = {}
+    week = 0
+    for row in soup.find_all('tr'):
+        cells = row.find_all(['td', 'th'])
+        if not cells or len(cells) < 4:
+            continue
+        text = row.get_text(' ', strip=True)
+        if 'Týden od' in text:
+            continue
+        if not re.match(r'^\d{1,2}\.\s*\d{1,2}\.', text):
+            continue
+        week += 1
+        if week > 13:
+            break
+        weeks[week] = [
+            (a.get_text(' ', strip=True), a.get('href', ''))
+            for a in row.find_all('a')
+            if _drive_id(a.get('href', ''))
+        ]
+    return weeks
+
+
+def extract_stovicek_du() -> dict[str, str]:
+    """Recover ``stovicek@duN:X.Y`` statements from the five DÚ PDFs.
+
+    Stovíček publishes each homework set as ``N. DÚ`` in the weekly table.
+    The files print their tasks as ``(N.1)`` / ``(N.2)`` (homework number plus
+    task number) and carry no answer key, so only the statement is extracted.
+    """
+    out: dict[str, str] = {}
+    for links in stovicek_week_links().values():
+        for label, href in links:
+            match = re.fullmatch(r'(\d+)\.\s*DÚ', label.strip(), re.I)
+            if not match:
+                continue
+            number = int(match.group(1))
+            drive = _drive_id(href)
+            if not drive:
+                continue
+            url = f'https://drive.google.com/uc?export=download&id={drive}'
+            path = download(url, f'stovicek-du{number}.pdf')
+            try:
+                text = pdf_text(path)
+            except Exception:
+                continue
+            # Skip the "Upozornění" preamble; only numbered tasks are wanted.
+            first = re.search(r'\(\d+\.\d+\)', text)
+            if not first:
+                continue
+            body_text = text[first.start():]
+            matches = list(re.finditer(r'\((\d+\.\d+)\)\s*', body_text))
+            for index, task in enumerate(matches):
+                end = matches[index + 1].start() if index + 1 < len(matches) else len(body_text)
+                body = tidy(body_text[task.end():end])
+                body = cut_at(body, ('Poznámka',)).replace('ÿ', '"').strip()
+                if body:
+                    out[f'stovicek@du{number}:{task.group(1)}'] = body
+    return out
 
 
 def extract_stovicek() -> dict[str, str]:
@@ -431,7 +510,13 @@ def extract_stovicek() -> dict[str, str]:
 
 def main() -> int:
     all_statements: dict[str, str] = {}
-    for extractor in (extract_hencl, extract_fiala, extract_resitel, extract_stovicek):
+    for extractor in (
+        extract_hencl,
+        extract_fiala,
+        extract_resitel,
+        extract_stovicek,
+        extract_stovicek_du,
+    ):
         try:
             all_statements.update(extractor())
         except Exception as exc:  # keep going; report the failure

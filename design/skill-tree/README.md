@@ -14,6 +14,7 @@ python3 validate.py        # DAG/schema/gate check — must stay green
 python3 render.py          # writes render/tree.md + per-branch maps
 python3 build_statements.py  # refresh statements.yaml from the public PDFs
 python3 build_solutions.py   # refresh solutions.yaml (published answers + authored Fiala)
+python3 -m pytest test_extractors.py -q   # offline parsing tests (from repo root: -m pytest design/skill-tree/test_extractors.py)
 ```
 
 Open `render/tree.md` (or the per-branch maps `render/foundations.md`, `render/analysis.md`,
@@ -106,9 +107,11 @@ snapshots that file into `skill_problems.statement` (migration v3); the solving 
 text, or the source reference when no text could be extracted. Generated text wins over an inline
 `statement:`/`text:` on a problem, which in turn is the fallback for ids missing from the file.
 
-Current coverage is **424 of 431 cited ids**. Missing: Stovíček DÚ 1–5 items (1.1/1.2 each — the
-homework sets have no located public source) and `hencl@17:8` (the PDF prints items 1–7 for that
-session). They keep `statement = ''` rather than showing invented text.
+Current coverage is **439 of 440 cited ids**. Stovíček DÚ 1–5 were recovered from the `N. DÚ`
+PDFs linked in the course table (items keep their printed labels, e.g. `stovicek@du2:2.1`);
+Fiala cvičení 07 supplies the nine graph-theory statements. The only gap is `hencl@17:8` — that
+PDF prints items 1–7 for session 17 — so it keeps `statement = ''` rather than showing invented
+text.
 
 Extraction is best-effort: formulas come out as linearized PDF text (e.g. `lim n→∞`), not LaTeX.
 Re-run the script after a source PDF changes, then restart the API (or hit any `/api/v1/skills`
@@ -121,10 +124,15 @@ came from. `build_solutions.py` extracts what the sources actually publish:
 
 | Provenance | Meaning | Coverage |
 |---|---|---|
-| `official` | Full official solution | Řešitel contest S-series (8) |
+| `official` | Full official worked solution | Stovíček weekly `řešení` sheets (134) + Řešitel contest S-series (8) |
 | `official-hint` | Official final answers and/or hints | Hencl cvičení (149) |
-| `official-answer` | Official final results only | Stovíček weekly sheets (125) |
 | `authored` | Written for this app; **not** official | Fiala NMIN105 (43 cited, 47 in the authored file) |
+
+Stovíček's weekly table also links separate `řešení` PDFs. `extract_stovicek_full_solutions`
+parses the worked answers (`Úloha X.Y. … Řešení.: …`) and upgrades the old short
+`official-answer` result blocks; only the text after the marker is stored, so a solution is
+never confused with its statement. Tasks without a published answer (e.g. `Návodná otázka`
+items) stay absent.
 
 Fiala's NMIN105 pages publish assignments only (the `vysledky` files are points tables), so all
 Fiala solutions live in `authored-solutions.yaml` as Czech worked solutions and are labelled
@@ -133,10 +141,11 @@ Fiala solutions live in `authored-solutions.yaml` as Czech worked solutions and 
 The API snapshots `solutions.yaml` into `skill_problems.solution`,
 `skill_problems.solution_provenance` and `skill_problems.solution_source` (migration v4).
 Generated text wins over inline `solution:`/`answer:` on a problem, which is the fallback for ids
-missing from the file. Current coverage is **325 of 431 cited ids**; the remaining 106 (Hencl
-sessions 2/19/22/23/25 and exercises whose result block only repeats the statement, all Řešitel
-D-series homework, Stovíček DÚ/homework items and `hencl@17:8`) have no located public solution
-and keep `solution = ''` — the modal shows "not published", never invented material.
+missing from the file. Current coverage is **334 of 440 cited ids**. The remaining 106 have no
+located public solution and keep `solution = ''` — the modal shows "not published", never
+invented material. Breakdown: Hencl 52 (sessions 2/19/22/23/25 and result blocks that only repeat
+the statement), Stovíček 34 (DÚ sets and weekly items with no worked answer), Řešitel 11 (all
+D-series homework), Fiala 9 (the new graph cvičení — Fiala publishes assignments only).
 
 ## How mastery works
 
@@ -157,9 +166,8 @@ behind each tier.
 4. Run `python3 validate.py && python3 render.py`.
 
 Implemented branches: `foundations`, `analysis`, `lingebra`, `discrete`, `competition`.
-Deferred: `dm-g100`/`dm-g200` (graphs/trees in NMIN105) until Fiala publishes the graph
-cvičení; the ids are reserved in [design/09 §6](../09-math-skill-tree.md) and adding them
-needs only a new node block with the reserved ids.
+The reserved graph nodes `dm-g100`/`dm-g200` are now active: Fiala published graph-theory
+cvičení 07, so both nodes use its nine problems (see [design/09 §6](../09-math-skill-tree.md)).
 
 ## CI hook
 
@@ -167,6 +175,7 @@ Add to the repo's docs/test job:
 
 ```bash
 python3 design/skill-tree/validate.py
+python3 -m pytest design/skill-tree/test_extractors.py -q
 ```
 
 `render.py` writes files, so run it manually (or in a docs job) rather than on every test.

@@ -364,6 +364,65 @@ def _stovicek_week_texts() -> dict[int, str]:
     return weeks
 
 
+def _stovicek_solution_texts() -> dict[int, tuple[str, str]]:
+    """Fetch the separate ``řešení`` PDFs: ``{week: (text, source_url)}``.
+
+    The weekly ``zadání`` PDFs only print final results.  Stovíček also links a
+    full worked-solution PDF per week; both kinds of link live in the same
+    table row.  Pick the one that actually contains ``Úloha N.1.``.
+    """
+    out: dict[int, tuple[str, str]] = {}
+    for week, links in statements.stovicek_week_links().items():
+        for label, href in links:
+            if label.strip().lower() not in {'řešení', 'reseni'}:
+                continue
+            drive = statements._drive_id(href)
+            if not drive:
+                continue
+            url = f'https://drive.google.com/uc?export=download&id={drive}'
+            path = statements.download(url, f'stovicek-reseni-w{week:02d}-{drive[:6]}.pdf')
+            try:
+                candidate = statements.pdf_text(path)
+            except Exception:
+                continue
+            if re.search(r'Úloha\s+' + str(week) + r'\.1\.', candidate):
+                out[week] = (candidate, url)
+                break
+    return out
+
+
+def extract_stovicek_full_solutions(cited: set[str]) -> dict[str, dict[str, str]]:
+    """Full official solutions from the weekly ``řešení`` PDFs.
+
+    Each task reads ``Úloha X.Y. <statement> Řešení.: <worked answer>``
+    (both punctuation forms occur).  Only the text after the marker is kept,
+    so a solution can never be confused with its statement.  These overwrite
+    the weaker ``official-answer`` entries extracted from result blocks in
+    ``zadání``.  Tasks with no published answer are deliberately skipped.
+    """
+    out: dict[str, dict[str, str]] = {}
+    for week, (text, url) in _stovicek_solution_texts().items():
+        starts = list(re.finditer(r'(?m)^[ \t]*Úloha\s+(\d+\.\d+)\.\s*', text))
+        for index, match in enumerate(starts):
+            label = match.group(1)
+            problem_id = f'stovicek@w{week:02d}:{label}'
+            if problem_id not in cited:
+                continue
+            end = starts[index + 1].start() if index + 1 < len(starts) else len(text)
+            chunk = text[match.end():end]
+            # The PDFs alternate between ``Řešení.`` and ``Řešení:``.
+            solved = re.search(r'\bŘešení\s*[.:]\s*', chunk)
+            if not solved:
+                continue
+            body = chunk[solved.end():]
+            # PDF page numbers sit on their own line between tasks.
+            body = re.sub(r'(?m)^\s*\d{1,3}\s*$', ' ', body)
+            body = statements.tidy(body)
+            if body:
+                out[problem_id] = entry(body, 'official', url)
+    return out
+
+
 def extract_stovicek_solutions(cited: set[str]) -> dict[str, dict[str, str]]:
     out: dict[str, dict[str, str]] = {}
     for week, text in _stovicek_week_texts().items():
@@ -437,6 +496,7 @@ def main() -> int:
     extractors = (
         extract_hencl_solutions,
         extract_stovicek_solutions,
+        extract_stovicek_full_solutions,
         extract_resitel_solutions,
     )
     for extractor in extractors:

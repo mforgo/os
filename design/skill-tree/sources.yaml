@@ -34,9 +34,9 @@ sources:
     subject: diskretni
     star-scale: [0, 1, 2]
     note: >-
-      Item ids: `NN` cvičení sessions (01–04) and problem number from the weekly
-      zadaní (`fiala-dm1@03:6`), DÚ sets (`fiala-dm1@du2:1`), and `vysledky`
-      for the checkpoint. 0★ = standard cvičení, 1★ = harder/non-routine
+      Item ids: `NN` cvičení sessions (01–07; 07 = graph theory) and problem
+      number from the weekly zadaní (`fiala-dm1@03:6`, `fiala-dm1@07:1`), DÚ
+      sets (`fiala-dm1@du2:1`), and `vysledky` for the checkpoint. 0★ = standard cvičení, 1★ = harder/non-routine
       cvičení, 2★ = DÚ (written solution).
 
   resitel:
