@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+- web: added System → Hledání · Search view over the existing diacritic-folding `/system/search` endpoint (entity badges, routable commitment results, graceful empty/error states); API client `search()` + unit tests
+- qa: closed design/10 §10.25 "capture → complete → search" with a second Playwright E2E spec — captures through the Plan UI, completes, verifies `done` via API, finds via Search, cleans up in `finally`. Both E2E specs pass (2 tests); smoke now covers all 30 primary views
 - Phase 7 (OSS release readiness): audited all four public candidates (`fsrsx`, `apkg2fsrs`, `mffkit`, `sync-ops`) against exit criteria — MIT LICENSE, README with usage example, CI test job all present; benchmarks/migration guides/SIS ethics notes confirmed. Added the missing `fsrsx` quick-start usage example (Python schedule → review, verified against the PyO3 signatures). The `origin` remote exists but nothing has been pushed — publishing remains an operator decision.
 - qa: Playwright E2E smoke now passes across all 29 primary views. Fixed a strict-mode regression from the new nav (`Review` vs `Týdenní review · Weekly`) with exact link matching, expanded coverage to every Life OS domain + Integrace · Sources + Týdenní review, and documented the Docker-based E2E invocation for this server. First real browser run: 1 passed.
 - life-os Phase H hardening: fixed stale `%h/mffuk/os` paths in sync-ops systemd units to `%h/os`; added `idx_commitments_deleted_due` (life migration v7) to remove the Today/weekly deadline full-scan; read-only Týdenní review · Weekly view over `/review/weekly` closes the D14 cadence

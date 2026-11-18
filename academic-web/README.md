@@ -86,9 +86,13 @@ docker run --rm --network host \
   sh -c 'mkdir -p /app && cd /src && tar --exclude=node_modules --exclude=.git -cf - . | (cd /app && tar -xf -) && cd /app && npm ci --no-audit --no-fund && npm run e2e'
 ```
 
-The smoke navigates every primary view (including the Life OS domains and
-Integrace · Sources + Týdenní review), uses exact link names so `Review` is not
-ambiguous with `Týdenní review · Weekly`, and asserts no page errors or HTTP 5xx.
+The smoke navigates every primary view (including the Life OS domains,
+Integrace · Sources, Týdenní review and Hledání · Search), uses exact link names
+so `Review` is not ambiguous with `Týdenní review · Weekly`, and asserts no page
+errors or HTTP 5xx. A second spec covers design/10 §10.25 capture → complete →
+search: it captures a task through the Plan UI, completes it, verifies `done`
+via the API, finds it through Hledání · Search, and deletes the test task in
+`finally`.
 
 ## Production container
 

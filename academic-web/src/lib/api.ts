@@ -95,6 +95,7 @@ import type {
   RuntimeConfig,
   ScholarshipRequest,
   ScholarshipResult,
+  SearchResponse,
   SessionPlan,
   SisGrade,
   SisGradePage,
@@ -722,6 +723,13 @@ export class ApiClient {
       {},
       { timeoutMs: 120_000 },
     );
+  }
+
+  // -- System: search --------------------------------------------------------
+
+  /** Diacritic-insensitive full-text search over indexed captured items. */
+  search(q: string, limit = 50): Promise<SearchResponse> {
+    return this.get<SearchResponse>('/system/search', { q, limit });
   }
 
   // -- Life OS: Today / weekly review ---------------------------------------

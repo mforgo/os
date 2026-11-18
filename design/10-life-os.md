@@ -876,8 +876,11 @@ beyond what it captures automatically.
   passes `PRAGMA integrity_check`. CouchDB stays localhost-bound: recreating it
   from `secrets/obsidian-sync.env` remains an operator action before any exposure
   beyond localhost/Tailscale (credentials are never handled in chat). The
-  Playwright smoke passed in a real Chromium across all 29 primary views; exact
+  Playwright smoke passed in a real Chromium across all 30 primary views; exact
   link matching resolves the `Review` / `Týdenní review · Weekly` ambiguity.
+  Added a System → Hledání · Search view over the existing diacritic-folding
+  `/system/search` endpoint and a second E2E spec for the §10.25
+  capture → complete → search flow (captured task deleted in `finally`).
 
 - 2026-11-17: v2.1 — `why` dropped from commitments (O2); Fitbit Air replaces Aria Air
   in Body and integrations (O7).

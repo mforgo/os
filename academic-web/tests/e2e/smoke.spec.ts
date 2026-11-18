@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('opens the workspace and navigates every primary view', async ({ page }) => {
-  test.setTimeout(180_000); // 29 views × API loads over the proxy.
+  test.setTimeout(180_000); // 30 views × API loads over the proxy.
   const pageErrors: string[] = [];
   const serverErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -56,6 +56,7 @@ test('opens the workspace and navigates every primary view', async ({ page }) =>
     ['Import', 'Import.'],
     ['Export', 'Export.'],
     ['Integrace · Sources', 'Integrace · Sources.'],
+    ['Hledání · Search', 'Hledání · Search.'],
     ['Admin', 'Admin.'],
   ] as const;
 

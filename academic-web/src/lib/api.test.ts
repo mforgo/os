@@ -851,6 +851,50 @@ describe('System sources API', () => {
   });
 });
 
+describe('System search API', () => {
+  function clientFor(fetchMock: ReturnType<typeof vi.fn>): ApiClient {
+    return new ApiClient({
+      baseUrl: '/api/v1',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+  }
+
+  it('searches /system/search with q and the default limit of 50', async () => {
+    const payload = {
+      query: 'naucit se',
+      results: [
+        {
+          entity_type: 'commitment',
+          entity_id: 7,
+          title: 'Naučit se FTS',
+          body: 'Pátý týden',
+        },
+      ],
+    };
+    const fetchMock = vi.fn().mockResolvedValue(json(payload));
+    const client = clientFor(fetchMock);
+
+    expect(await client.search('naucit se')).toEqual(payload);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const url = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(url.pathname).toBe('/api/v1/system/search');
+    expect(url.searchParams.get('q')).toBe('naucit se');
+    expect(url.searchParams.get('limit')).toBe('50');
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('GET');
+  });
+
+  it('passes an explicit limit through to the search endpoint', async () => {
+    const payload = { query: 'x', results: [] };
+    const fetchMock = vi.fn().mockResolvedValue(json(payload));
+    const client = clientFor(fetchMock);
+
+    expect(await client.search('x', 10)).toEqual(payload);
+    const url = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(url.searchParams.get('q')).toBe('x');
+    expect(url.searchParams.get('limit')).toBe('10');
+  });
+});
+
 describe('Life OS weekly review API', () => {
   it('requests /review/weekly with the chosen week as a query param', async () => {
     const payload = {

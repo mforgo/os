@@ -34,6 +34,7 @@ export type RouteName =
   | 'export'
   | 'admin'
   | 'sources'
+  | 'search'
   | 'not-found';
 
 export interface Route {
@@ -81,6 +82,7 @@ const ROUTES: Record<string, RouteName> = {
   '/export': 'export',
   '/admin': 'admin',
   '/sources': 'sources',
+  '/search': 'search',
 };
 
 function parseHash(hash: string): Route {
@@ -202,6 +204,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { path: '/import', label: 'Import', route: 'import', icon: 'upload' },
       { path: '/export', label: 'Export', route: 'export', icon: 'archive' },
+      { path: '/search', label: 'Hledání · Search', route: 'search', icon: 'search' },
       { path: '/sources', label: 'Integrace · Sources', route: 'sources', icon: 'link' },
       { path: '/admin', label: 'Admin', route: 'admin', icon: 'settings' },
     ],

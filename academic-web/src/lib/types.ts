@@ -263,6 +263,20 @@ export interface IntegrationSourceInput {
   enabled: boolean;
 }
 
+/** One hit from GET /system/search (design/10 §10.25). */
+export interface SearchResult {
+  entity_type: string;
+  entity_id: number;
+  title: string;
+  body: string;
+}
+
+/** Response from GET /system/search?q=... — journal bodies are not indexed. */
+export interface SearchResponse {
+  query: string;
+  results: SearchResult[];
+}
+
 export interface RecodexStatus {
   status: string;
   last_synced: string | null;

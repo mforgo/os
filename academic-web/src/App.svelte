@@ -36,6 +36,7 @@
   import NotFound from './views/NotFound.svelte';
   import Plan from './views/Plan.svelte';
   import Review from './views/Review.svelte';
+  import Search from './views/Search.svelte';
   import Skills from './views/Skills.svelte';
   import Sources from './views/Sources.svelte';
   import Study from './views/Study.svelte';
@@ -138,6 +139,8 @@
       <Export />
     {:else if route.name === 'sources'}
       <Sources />
+    {:else if route.name === 'search'}
+      <Search />
     {:else if route.name === 'admin'}
       <Admin />
     {:else}
