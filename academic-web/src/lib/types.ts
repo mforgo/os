@@ -96,6 +96,46 @@ export interface SessionPlan {
   easy_day_factor: number;
   cooldown_seconds: number;
   sibling_key: string | null;
+  tags?: string[];
+  tag_match?: 'all' | 'any';
+}
+
+/** Read-only "review backlog vs. next gate-critical problem" proposal. */
+export interface DayPlanEntry {
+  kind: 'solve' | 'review';
+  position?: number;
+  card_id?: number;
+  node_id?: string;
+  node_name?: string;
+  problem_id?: string;
+  statement?: string;
+  stars?: number;
+  unlocks?: string[];
+  descendants?: number;
+}
+
+export interface DayPlan {
+  generated_at: string;
+  reviews: { backlog: number; queue: DayPlanEntry[] };
+  skills: {
+    available_nodes: number;
+    next: DayPlanEntry[];
+  };
+  proposal: DayPlanEntry[];
+  policy: {
+    solve_first: boolean;
+    reviews_required_before_solving: boolean;
+    note: string;
+  };
+  max_cards: number;
+  deck_id: number | null;
+  tags?: string[];
+  tag_match?: 'all' | 'any';
+}
+
+export interface MintedCard extends Card {
+  created: boolean;
+  created_at?: string;
 }
 
 export interface ImportJob {

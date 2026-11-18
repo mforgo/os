@@ -18,6 +18,10 @@ Contract (all routes under ``/api/v1``, JSON):
   ``{status: passed|failed|not-attempted, score?, max_score?, note?}`` → the
   updated checkpoint node. ``not-attempted`` clears the attempt. Non-checkpoint
   nodes → 400.
+- ``POST /skills/progress/<problem_id>/mint``
+  ``{deck_id?, deck_name?, front?, back?, tags?}`` → mint a concept problem
+  into ``cards.db`` as a fresh flashcard (one-way tree→deck, idempotent via a
+  ``skill-problem:<id>`` tag). 200 on an existing mint, 201 on a new card.
 
 Statuses are computed, never stored: ``mastered`` (gate met / checkpoint
 passed), ``available`` (all prerequisites mastered), ``locked``.
@@ -32,10 +36,11 @@ from flask import Blueprint, request
 from app.errors import ApiError, UnavailableError, ValidationProblem, error_response
 
 try:
-    from app import skills
+    from app import skills, skills_plan
     from app.db import get_db
 except ImportError:  # pragma: no cover - defensive, mirrors sibling modules
     skills = None  # type: ignore[assignment]
+    skills_plan = None  # type: ignore[assignment]
     get_db = None  # type: ignore[assignment]
 
 skills_bp = Blueprint("skills", __name__)
@@ -124,3 +129,26 @@ def record_checkpoint(node_id: str):
         note=note,
     )
     return service.get_node(db, node_id)
+
+
+@skills_bp.route("/skills/progress/<problem_id>/mint", methods=["POST"])
+def mint_problem_card(problem_id: str):
+    """Mint a solved concept problem into cards.db (design/09 §8 v2)."""
+    if skills is None or skills_plan is None or get_db is None:
+        raise UnavailableError("Skill tree or cards database is unavailable")
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        raise ValidationProblem("A JSON object body is required")
+    card, created = skills_plan.mint_concept_card(
+        _require_db(),
+        get_db("cards"),
+        problem_id,
+        deck_id=data.get("deck_id"),
+        deck_name=str(data.get("deck_name") or ""),
+        front=data.get("front"),
+        back=data.get("back"),
+        tags=str(data.get("tags") or ""),
+    )
+    return {**card, "created": created}, 201 if created else 200
+
+

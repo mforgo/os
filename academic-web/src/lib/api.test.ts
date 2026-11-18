@@ -96,6 +96,58 @@ describe('ApiClient', () => {
     expect((createCall[1]?.headers as Headers).get('content-type')).toBe('application/json');
   });
 
+  it('sends tag filters to the session planner', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+      json({ session_id: 's1', queue: [], max_cards: 5, easy_day_factor: 1, cooldown_seconds: 0, sibling_key: null }),
+    );
+    const client = new ApiClient({
+      baseUrl: '/api/v1',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    await client.createSession({ tags: 'judo tachi-waza', tagMatch: 'all', max_cards: 5 });
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const call = fetchMock.mock.calls[0];
+    expect(call[0]).toBe('/api/v1/scheduler/session');
+    expect(JSON.parse(String(call[1]?.body))).toEqual({
+      max_cards: 5,
+      tags: 'judo tachi-waza',
+      tag_match: 'all',
+    });
+  });
+
+  it('encodes day-plan tag filters as query parameters', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+      json({
+        generated_at: '2026-11-18T00:00:00Z',
+        reviews: { backlog: 0, queue: [] },
+        skills: { available_nodes: 1, next: [] },
+        proposal: [],
+        policy: { solve_first: true, reviews_required_before_solving: false, note: '' },
+        max_cards: 20,
+        deck_id: null,
+        tags: ['tachi waza', 'judo'],
+        tag_match: 'all',
+      }),
+    );
+    const client = new ApiClient({
+      baseUrl: '/api/v1',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const plan = await client.getDayPlan({
+      tags: ['tachi waza', 'judo'],
+      tagMatch: 'all',
+      maxCards: 20,
+    });
+
+    expect(plan.tags).toEqual(['tachi waza', 'judo']);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      '/api/v1/scheduler/plan?max_cards=20&tags=tachi+waza%2Cjudo&tag_match=all',
+    );
+  });
+
   it('wraps network failures as ApiError values', async () => {
     const fetchMock = vi.fn(async () => {
       throw new TypeError('offline');

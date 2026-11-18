@@ -16,6 +16,8 @@
 
   let phase = $state<Phase>('setup');
   let deckId = $state<number | null>(null);
+  let tagFilter = $state('');
+  let tagMatch = $state<'all' | 'any'>('all');
   let maxCards = $state(20);
   let easyDayFactor = $state(0.6);
   let cards = $state<Card[]>([]);
@@ -74,6 +76,8 @@
         max_cards: maxCards,
         easy_day_factor: easyDayFactor,
         cooldown_seconds: 0,
+        tags: tagFilter.trim() || undefined,
+        tagMatch,
       });
       if (created.queue.length === 0) {
         phase = 'empty';
@@ -195,6 +199,27 @@
             {/each}
           </select>
           <span class="hint">Leave on all decks for a mixed, interleaved session.</span>
+        </label>
+
+        <label class="field">
+          <span class="label">Topic tags (optional)</span>
+          <input
+            class="input"
+            bind:value={tagFilter}
+            placeholder="judo tachi-waza  ·  math analysis limits"
+          />
+          <span class="hint">
+            Space separates tags; use a comma for a name with spaces, e.g. “tachi waza,judo”.
+            Blank means every card in the selected deck(s).
+          </span>
+        </label>
+
+        <label class="field">
+          <span class="label">Tag match</span>
+          <select class="select" bind:value={tagMatch}>
+            <option value="all">All listed tags</option>
+            <option value="any">Any listed tag</option>
+          </select>
         </label>
 
         <div class="form-grid">

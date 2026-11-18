@@ -5,6 +5,7 @@ import type {
   AuthStatus,
   Card,
   CardPage,
+  DayPlan,
   Deck,
   DeckPage,
   ExportCreated,
@@ -15,6 +16,7 @@ import type {
   JobDetail,
   JobList,
   JobRunResult,
+  MintedCard,
   Readiness,
   RecodexStatus,
   RecodexSyncResult,
@@ -72,6 +74,12 @@ function buildQuery(query?: Record<string, QueryValue>): string {
   }
   const encoded = params.toString();
   return encoded ? `?${encoded}` : '';
+}
+
+/** Comma-joins tag names for the query string; a name may itself contain spaces. */
+function tagParam(value?: string | string[]): string | undefined {
+  if (value === undefined) return undefined;
+  return Array.isArray(value) ? value.join(',') : value;
 }
 
 function isJsonBody(body: unknown): body is Record<string, unknown> | unknown[] {
@@ -390,12 +398,55 @@ export class ApiClient {
     max_cards?: number;
     easy_day_factor?: number;
     cooldown_seconds?: number;
+    sibling_key?: string | null;
+    tags?: string | string[];
+    tagMatch?: 'all' | 'any';
   }): Promise<SessionPlan> {
-    return this.post<SessionPlan>('/scheduler/session', input);
+    const { tagMatch, ...rest } = input;
+    return this.post<SessionPlan>('/scheduler/session', {
+      ...rest,
+      tag_match: tagMatch,
+    });
   }
 
   getSession(sessionId: string): Promise<SessionPlan> {
     return this.get<SessionPlan>(`/scheduler/session/${encodeURIComponent(sessionId)}`);
+  }
+
+  /** Read-only proposal: review backlog vs. next gate-critical skill problem. */
+  getDayPlan(
+    options: {
+      maxCards?: number;
+      maxSolve?: number;
+      deckId?: number | null;
+      tags?: string | string[];
+      tagMatch?: 'all' | 'any';
+    } = {},
+  ): Promise<DayPlan> {
+    return this.get<DayPlan>('/scheduler/plan', {
+      max_cards: options.maxCards,
+      max_solve: options.maxSolve,
+      deck_id: options.deckId,
+      tags: tagParam(options.tags),
+      tag_match: options.tagMatch,
+    });
+  }
+
+  /** One-way tree→deck mint; repeated calls return the existing card. */
+  mintSkillCard(
+    problemId: string,
+    input: {
+      deck_id?: number | null;
+      deck_name?: string;
+      front?: string;
+      back?: string;
+      tags?: string;
+    } = {},
+  ): Promise<MintedCard> {
+    return this.post<MintedCard>(
+      `/skills/progress/${encodeURIComponent(problemId)}/mint`,
+      input,
+    );
   }
 
   // -- imports/attachments ------------------------------------------------

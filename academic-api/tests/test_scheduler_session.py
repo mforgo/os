@@ -149,6 +149,84 @@ def test_scheduler_session_prioritizes_three_wrong_tagged_cards():
         assert ids[:2] == [1, 2]
 
 
+def test_scheduler_session_filters_by_tags_inside_one_deck():
+    """One large deck can be sliced by topic tags (judo, math, ...)."""
+    with tempfile.TemporaryDirectory() as td:
+        app = create_app({"TESTING": True, "DATA_DIR": td})
+        init_db(app)
+        client = app.test_client()
+
+        with app.app_context():
+            db = get_db("cards")
+            deck_id = db.execute("INSERT INTO decks (name) VALUES (?)", ("Everything",)).lastrowid
+
+            def add_card(label: str, tags: str) -> int:
+                note_id = db.execute(
+                    "INSERT INTO notes (model_id, flds, sfld, tags, source) VALUES (?, ?, ?, ?, ?)",
+                    (1, f"{label}\x1fA", label, tags, "manual"),
+                ).lastrowid
+                card_id = db.execute(
+                    "INSERT INTO cards (note_id, deck_id, ord, due, source) VALUES (?, ?, ?, ?, ?)",
+                    (note_id, deck_id, 0, None, "manual"),
+                ).lastrowid
+                db.execute(
+                    "INSERT INTO card_states (card_id, difficulty, stability, state, lapses, reps, last_review, migration_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (card_id, 5.0, 1.0, 0, 0, 0, 0, "new"),
+                )
+                return card_id
+
+            judo_tachi = add_card("J1", "judo tachi-waza competition")
+            judo_ne = add_card("J2", "judo ne_waza")
+            math_limits = add_card("M1", "math analysis limits")
+            db.commit()
+
+        def queue_ids(**payload: Any) -> list[int]:
+            response = client.post(
+                "/api/v1/scheduler/session",
+                json={"deck_id": deck_id, "max_cards": 10, **payload},
+            )
+            assert response.status_code == 201, response.get_json()
+            return [card["id"] for card in response.get_json()["queue"]]
+
+        assert sorted(queue_ids()) == sorted([judo_tachi, judo_ne, math_limits])
+        assert sorted(queue_ids(tags="judo")) == sorted([judo_tachi, judo_ne])
+        assert queue_ids(tags="tachi waza,judo") == [judo_tachi]
+        assert queue_ids(tags="tachi-waza") == [judo_tachi]
+        assert queue_ids(tags="math analysis limits") == [math_limits]
+        assert sorted(queue_ids(tags=["analysis", "limits"])) == [math_limits]
+        assert sorted(queue_ids(tags="judo", tag_match="any")) == sorted([judo_tachi, judo_ne])
+        assert queue_ids(tags="nothing-here") == []
+
+        bad = client.post(
+            "/api/v1/scheduler/session",
+            json={"deck_id": deck_id, "tag_match": "sometimes"},
+        )
+        assert bad.status_code == 400
+        assert bad.get_json()["error"]["code"] == "validation_error"
+
+
+def test_scheduler_session_tag_filter_applies_to_explicit_cards():
+    with tempfile.TemporaryDirectory() as td:
+        app = create_app({"TESTING": True, "DATA_DIR": td})
+        init_db(app)
+        client = app.test_client()
+
+        response = client.post(
+            "/api/v1/scheduler/session",
+            json={
+                "cards": [
+                    {"id": 1, "tags": "judo tachi-waza"},
+                    {"id": 2, "tags": "math analysis limits"},
+                ],
+                "tags": "judo",
+            },
+        )
+        assert response.status_code == 201
+        assert [card["id"] for card in response.get_json()["queue"]] == [1]
+        assert response.get_json()["tags"] == ["judo"]
+        assert response.get_json()["tag_match"] == "all"
+
+
 def test_scheduler_session_surfaces_database_failure():
     with tempfile.TemporaryDirectory() as td:
         app = create_app({"TESTING": True, "DATA_DIR": td})

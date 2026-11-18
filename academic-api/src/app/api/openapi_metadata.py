@@ -551,11 +551,16 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
             "easy_day_factor": {"type": "number"},
             "cooldown_seconds": {"type": "integer"},
             "sibling_key": {"type": ["string", "null"]},
+            "tags": {"type": "array", "items": {"type": "string"}},
+            "tag_match": {"type": "string", "enum": ["all", "any"]},
         },
     },
     "SessionRequest": {
         "type": "object",
-        "description": "Session planner inputs — an explicit card list or a deck filter.",
+        "description": (
+            "Session planner inputs — an explicit card list or a deck filter, optionally sliced "
+            "by note tags so one large deck can serve many topics (e.g. `judo`, `math analysis`)."
+        ),
         "properties": {
             "cards": {"type": "array", "items": {"type": "object", "additionalProperties": True}},
             "deck_id": {"type": ["integer", "null"], "description": "Used when `cards` is empty."},
@@ -563,6 +568,13 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
             "easy_day_factor": {"type": "number", "default": 1.0},
             "cooldown_seconds": {"type": "integer", "default": 0},
             "sibling_key": {"type": ["string", "null"]},
+            "tags": {
+                "oneOf": [
+                    {"type": "string", "description": "Space-separated tags, or comma-separated tag names that may contain spaces."},
+                    {"type": "array", "items": {"type": "string"}},
+                ]
+            },
+            "tag_match": {"type": "string", "enum": ["all", "any"], "default": "all"},
         },
     },
     "ScholarshipRequest": {
@@ -1977,14 +1989,45 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
     ("/api/v1/scheduler/session", "POST"): RouteDoc(
         summary="Build a study session queue",
         description=(
-            "Plans a deterministic study queue from an explicit card list or from a deck filter. "
-            "Applies sibling cooldown and easy-day load balancing (design/02 §2.5)."
+            "Plans a deterministic study queue from an explicit card list or from a deck filter, "
+            "optionally sliced by note tags so one large deck can serve many topics. Applies "
+            "sibling cooldown and easy-day load balancing (design/02 §2.5)."
         ),
         tags=("scheduler",),
         request_body=_json_body(_ref("SessionRequest"), required=False),
         responses={
             "201": _json_response("The planned session.", _ref("SessionPlan")),
+            "400": _error_response("Invalid tag filter."),
             "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/scheduler/plan", "GET"): RouteDoc(
+        summary="Plan today's slots: reviews vs. next problem",
+        description=(
+            "Read-only proposal built from the FSRS review backlog and the skill DAG. "
+            "Solve slots are listed first and reviews are never required before solving "
+            "(design/09 §8 v2). No session is created."
+        ),
+        tags=("scheduler",),
+        parameters=(
+            _query("max_cards", {"type": "integer", "default": 20}, "Maximum review slots."),
+            _query("max_solve", {"type": "integer", "default": 3}, "Maximum solve suggestions."),
+            _query("deck_id", {"type": "integer"}, "Limit the review backlog to one deck."),
+            _query(
+                "tags",
+                {"type": "string"},
+                "Topic tags for the review slice. Space-separated tags, or comma-separated names containing spaces (e.g. `tachi waza,judo`).",
+            ),
+            _query(
+                "tag_match",
+                {"type": "string", "enum": ["all", "any"], "default": "all"},
+                "Require all listed tags or any of them.",
+            ),
+        ),
+        responses={
+            "200": _json_response("The proposed slots and non-coercive policy.", {"type": "object"}),
+            "400": _error_response("Invalid query parameter."),
+            "503": _error_response("The planner is unavailable."),
         },
     ),
     ("/api/v1/scheduler/session/<session_id>", "GET"): RouteDoc(
@@ -2183,6 +2226,23 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
             "400": _error_response("Missing body, invalid status, or not a checkpoint node."),
             "404": _error_response("No node with this id."),
             "503": _error_response("The datasets or the database are unavailable."),
+        },
+    ),
+    ("/api/v1/skills/progress/<problem_id>/mint", "POST"): RouteDoc(
+        summary="Mint a concept flashcard from the skill tree",
+        description=(
+            "Copies one concept problem into cards.db as a fresh FSRS card (one-way "
+            "tree→deck). Repeating the call returns the existing card; the skill "
+            "ledger is not changed by minting."
+        ),
+        tags=("skills",),
+        request_body=_json_body({"type": "object"}, required=False),
+        responses={
+            "200": _json_response("The previously minted card.", {"type": "object"}),
+            "201": _json_response("The newly minted card.", {"type": "object"}),
+            "400": _error_response("Problem is not a concept or body is malformed."),
+            "404": _error_response("No problem with this id."),
+            "503": _error_response("The skill tree or cards database is unavailable."),
         },
     ),
 }
