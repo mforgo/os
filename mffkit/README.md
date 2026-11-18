@@ -47,6 +47,12 @@
     (EN/CZ), corrupt rows rejected with row index + reason.
   - `SisGrade` carries provenance (`source`, SHA-256 `checksum`, `parsed_at`)
     targeting the `sis_grades` table.
+- **`mffkit.selfscore`** — own-data-only self-scored row importer for the math
+  skill tree (design/09 §8 v3). Pure offline parsers for pasted CSV/TSV/semicolon
+  tables (wide or long layout) covering Řešitel items, Sovička DÚ items and LA
+  midterm/zápočet scores. Only the caller's identity row is read; the checksum
+  ignores every other row, no network is used, and unknown columns never become
+  credit. Stars remain authoritative in the skill-tree dataset.
 - **`mffkit.calc`** — deterministic scholarship calculator per SZŘ UK
   čl. 32 + Dean's measure 17/2026: weighted average including failures,
   excluding recognized + plain zápočty, groups Ia/Ib/II/III with versioned
@@ -91,13 +97,22 @@ with OwlClient(OwlConfig.from_env()) as client:
 ```
 
 ```python
+from mffkit.selfscore import parse_selfscore_table
+
+# text is a table the user pasted/exported — no fetch, no other rows retained
+result = parse_selfscore_table(text, identity="mforgo")
+for row in result.rows:
+    print(row.problem_id or row.node_id, row.points, row.evidence)
+```
+
+```python
 from mffkit.calc import calculate, ScholarshipRequest  # see tests for schema
 ```
 
 ## Development
 
-- Test: `python -m pytest -q` (from this directory). Currently **107 tests**
-  green (24 calc + 10 sis + 12 course sources + 25 recodex + 36 owl).
+- Test: `python -m pytest -q` (from this directory). Currently **115 tests**
+  green (24 calc + 10 sis + 12 course sources + 8 selfscore + 25 recodex + 36 owl).
 - Dev extra: `pip install -e ".[dev]"` (pytest, pytest-httpx).
 - XLSX import extra: `pip install -e ".[xlsx]"` (openpyxl).
 - No real network calls in tests — ReCodEx HTTP is mocked with

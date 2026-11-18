@@ -22,6 +22,11 @@ Contract (all routes under ``/api/v1``, JSON):
   ``{deck_id?, deck_name?, front?, back?, tags?}`` → mint a concept problem
   into ``cards.db`` as a fresh flashcard (one-way tree→deck, idempotent via a
   ``skill-problem:<id>`` tag). 200 on an existing mint, 201 on a new card.
+- ``POST /skills/selfscore/import``
+  ``{text, identity, source?, dry_run?, min_points?, default_year?, ...}`` →
+  parse ONLY the caller's own pasted rows via ``mffkit.selfscore`` and credit
+  matching problems / checkpoint scores. No network, no other students' data.
+  Set ``dry_run: true`` for a preview; manual entry routes remain available.
 
 Statuses are computed, never stored: ``mastered`` (gate met / checkpoint
 passed), ``available`` (all prerequisites mastered), ``locked``.
@@ -36,9 +41,10 @@ from flask import Blueprint, request
 from app.errors import ApiError, UnavailableError, ValidationProblem, error_response
 
 try:
-    from app import skills, skills_plan
+    from app import selfscore, skills, skills_plan
     from app.db import get_db
 except ImportError:  # pragma: no cover - defensive, mirrors sibling modules
+    selfscore = None  # type: ignore[assignment]
     skills = None  # type: ignore[assignment]
     skills_plan = None  # type: ignore[assignment]
     get_db = None  # type: ignore[assignment]
@@ -152,3 +158,44 @@ def mint_problem_card(problem_id: str):
     return {**card, "created": created}, 201 if created else 200
 
 
+@skills_bp.route("/skills/selfscore/import", methods=["POST"])
+def import_selfscore_rows():
+    """Import the caller's own self-scored rows (design/09 §8 v3)."""
+    if selfscore is None or skills is None or get_db is None:
+        raise UnavailableError("Self-scored import is unavailable")
+    data = _json_object()
+    text = data.get("text")
+    identity = data.get("identity")
+    if not isinstance(text, str):
+        raise ValidationProblem("text must be a string")
+    if not isinstance(identity, str) or not identity.strip():
+        raise ValidationProblem("identity is required")
+
+    dry_run = data.get("dry_run", False)
+    if not isinstance(dry_run, bool):
+        raise ValidationProblem("dry_run must be a boolean")
+    min_points = data.get("min_points")
+    if min_points is not None and (
+        isinstance(min_points, bool) or not isinstance(min_points, (int, float))
+    ):
+        raise ValidationProblem("min_points must be a number or null")
+    default_year = data.get("default_year", 2026)
+    if isinstance(default_year, bool) or not isinstance(default_year, int):
+        raise ValidationProblem("default_year must be an integer")
+    default_du = data.get("default_du")
+    if default_du is not None and (
+        isinstance(default_du, bool) or not isinstance(default_du, int)
+    ):
+        raise ValidationProblem("default_du must be an integer or null")
+
+    return selfscore.import_selfscore(
+        _require_db(),
+        text=text,
+        identity=identity.strip(),
+        source=str(data.get("source") or "auto"),
+        dry_run=dry_run,
+        min_points=float(min_points) if min_points is not None else None,
+        default_year=default_year,
+        default_set=data.get("default_set"),
+        default_du=default_du,
+    )

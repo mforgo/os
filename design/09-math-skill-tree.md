@@ -221,7 +221,7 @@ Expansion contract: any future node only needs (a) a source, (b) problems, (c) p
 | **v1a** (implemented) | Skill-tree tables in **`meta.db`** + `/api/v1/skills*` endpoints | Not a fifth database: `DB_NAMES` is pinned to `cards/grades/jobs/meta` (design/01 §1.4). Definition snapshot + ledger live in `meta.db`. Progress written manually (checkbox or API) — manual-first, matching the repo's ethics notes |
 | **v1b** (implemented) | Skills page in academic-web | Branch tabs, scrollable DAG, gate progress, problem checklist, checkpoint form; reuses `PageHeader` / `.panel` / `.btn` / `.badge` / `toasts` |
 | **v2** (implemented) | `fsrsx` session-planner hook: `GET /api/v1/scheduler/plan` proposes *"review backlog vs. next gate-critical problem"* using the FSRS session queue plus the skill DAG; sessions/plans can be sliced by note tags inside one large deck | Never forces reviews over solving: solve slots come first and `policy.reviews_required_before_solving` is false; `POST /skills/progress/<id>/mint` mints *concept* flashcards into `cards.db` (one-way tree→deck, idempotent via a `skill-problem:<id>` tag) |
-| **v3** (optional, own-data only) | `mffkit` add-on importing **self-scored** Řešitel grades (own rows from public tables) and Sovička DÚ results, auto-crediting the matching seminar/`la-x` gates | Own data or manual entry only; no other people's data scraped — consistent with the approved SIS-automation caveats |
+| **v3** (implemented, own-data only) | `mffkit.selfscore` parses **pasted self-scored rows** for Řešitel / Sovička DÚ / LA checkpoints; `POST /api/v1/skills/selfscore/import` credits matching problems and score-shaped checkpoints | No network and no other students' rows: only rows whose identity matches are read; `dry_run: true` previews; manual entry routes remain first-class — consistent with the approved SIS-automation caveats |
 
 ### v1a data flow (implemented)
 
@@ -240,6 +240,12 @@ Expansion contract: any future node only needs (a) a source, (b) problems, (c) p
 - A single large deck is intentionally enough: note tags are topic slices (`judo`, `tachi waza`, `math analysis limits`, or the `skill-node:*` / `skill-problem:*` tags added by minting). Both `/scheduler/session` and `/scheduler/plan` accept `tags` (space-separated tags, or comma-separated tag names that contain spaces) and `tag_match=all|any`, so a session can train only `tachi waza` judo or only `analysis`+`limits` maths without creating more decks. `PATCH /cards/<id>` edits tags; the Review setup exposes the same filter.
 - `POST /api/v1/skills/progress/<problem_id>/mint` copies a **concept** problem into `cards.db` via `app.skills_plan.mint_concept_card`: a note (`source='skill-tree'`), a fresh-new card and its FSRS state. Tags carry `skill-node:<id>` and `skill-problem:<id>`; a repeated mint returns the existing card. Flow is one-way — no deck write mutates the skill ledger. The web client exposes `getDayPlan()` / `mintSkillCard()`.
 
+### v3 data flow (implemented)
+
+- `mffkit.selfscore` provides pure offline parsers for CSV/TSV/semicolon tables: wide (one column per problem/checkpoint) or long (`set`/`item`/`points`). Identity matching is case/diacritic insensitive; the result checksum covers only the matched row(s), and a changed other student's row cannot change it.
+- `POST /api/v1/skills/selfscore/import` accepts the pasted `text` plus `identity`, optional `source` filter, `dry_run`, `min_points`, `default_year`, `default_set` and `default_du`. It maps rows to known `skill_problems` ids or `la-x*` checkpoint nodes, credits problem solves through `skills.mark_problem_solved` (dataset stars win) and records pass/fail through `skills.record_checkpoint` using the checkpoint gate's published percentage/ratio threshold.
+- Unknown ids and below-threshold scores are reported in `skipped`; nothing is inferred. Direct manual entry (`POST /skills/progress`, `POST /skills/checkpoints/<id>`) remains available at all times.
+
 ## 9. Validation & acceptance criteria (v0 definition of done)
 
 **Implementation status (v0 + v1, content refreshed 2026-11-18):** foundations, analysis,
@@ -248,7 +254,8 @@ lingebra, discrete (now including the graph nodes) and competition are written a
 `render.py` emits `render/tree.md` plus per-branch maps. The v1a API and v1b Skills page are implemented and their
 tests green (API: `tests/test_skills.py`; web: `src/lib/skills.test.ts` plus the e2e smoke navigation).
 Offline parser tests live in `skill-tree/test_extractors.py`. The v2 integration is covered by
-`academic-api/tests/test_skills_plan.py` and `academic-api/tests/test_scheduler_session.py`.
+`academic-api/tests/test_skills_plan.py`; v3 by `mffkit/tests/test_selfscore.py` (privacy/purity)
+and `academic-api/tests/test_selfscore.py` (crediting, dry-run and manual fallback).
 Criteria 2 and 5 hold for all implemented branches; criterion 1 now covers Hencl, Stovíček, Fiala and Řešitel;
 criterion 3 covers Analysis, LA and Discrete including the graph-theory cvičení 07;
 criterion 4 is met by the competition branch (offline PDFs cached into the vault).

@@ -2245,4 +2245,19 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
             "503": _error_response("The skill tree or cards database is unavailable."),
         },
     ),
+    ("/api/v1/skills/selfscore/import", "POST"): RouteDoc(
+        summary="Import the caller's own self-scored rows",
+        description=(
+            "Parses pasted Řešitel / Sovička DÚ / LA-checkpoint rows via mffkit.selfscore "
+            "and credits matching problems and checkpoints. Only the caller's identity "
+            "rows are read; no network access. `dry_run: true` previews without writing."
+        ),
+        tags=("skills",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Parsed, credited and skipped rows.", {"type": "object"}),
+            "400": _error_response("Malformed text, identity or options."),
+            "503": _error_response("mffkit.selfscore or the database is unavailable."),
+        },
+    ),
 }
