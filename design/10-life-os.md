@@ -145,6 +145,19 @@ Inherited constraints: single user, multiple devices, self-hosted, Flask + SQLit
 - A feature that adds > 1 tap to a daily flow must ship behind a toggle.
 - Every phase includes one "remove friction" item; if none exists, the phase is not done.
 
+**Per-phase friction item (retrospective record, §10.24 DoD):**
+
+| Phase | Item removed |
+|---|---|
+| A | Global quick capture: one required field (title), ≤ 10 s from any screen; curated Today needs no configuration. |
+| B | Remote calendars read-only + local one-way push — no double entry; one active manual timer. |
+| C | Integer minor units + CSV / George `.eml` import — transactions are not typed by hand. |
+| D | Device → form → journal capture priority; one measurement form with remembered last values. |
+| E | Obsidian stays canonical for the journal (no second write); learning tracks reference decks softly — no `cards.db` schema change. |
+| F | 14-day derived windows for birthdays / expiries / maintenance — no manual scanning; `next_due_on` advances itself. |
+| G | Kill switch + documented manual fallback per source; a failed source degrades Today instead of breaking it. |
+| H | Indexed deadline window (no full scan) + read-only weekly aggregation — no manual cross-domain review. |
+
 ## 10.4 Module map
 
 | Module | Domains | Owns |
