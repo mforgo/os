@@ -259,7 +259,10 @@ def build_spec() -> dict[str, Any]:
             "description": (
                 "Flask REST API of the Unified Academic OS. Every route lives under "
                 "`/api/v1`; errors use the structured envelope "
-                "`{\"error\": {\"code\": ..., \"message\": ...}}` (design/05 §5.3, §5.8)."
+                "`{\"error\": {\"code\": ..., \"message\": ...}}` (design/05 §5.3, §5.8). "
+                "When `OS_REAUTH_MINUTES` is enabled in gate mode, `/api/v1/money/*` and "
+                "`/api/v1/body/medical*` additionally return `401 reauth_required` if the "
+                "session login is older than that many minutes (design/10 §10.21)."
             ),
             "version": str(version),
         },

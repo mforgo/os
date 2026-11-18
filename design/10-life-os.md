@@ -894,6 +894,14 @@ beyond what it captures automatically.
   Added a System → Hledání · Search view over the existing diacritic-folding
   `/system/search` endpoint and a second E2E spec for the §10.25
   capture → complete → search flow (captured task deleted in `finally`).
+- 2026-11-18: §10.21 optional re-auth implemented as `OS_REAUTH_MINUTES`
+  (default `0` = off; `1..1440` minutes, `15` suggested). In gate mode only,
+  `/api/v1/money/*` and `/api/v1/body/medical*` require a login within N minutes
+  or return `401 reauth_required` — already surfaced by the Sources view and
+  routed to the web client's normal login prompt. Presence mode ignores the
+  flag. Every successful login records the timestamp; the non-secret flag is
+  exposed in `/admin/config` and the OpenAPI posture schema. Off by default,
+  so live behavior is unchanged.
 
 - 2026-11-17: v2.1 — `why` dropped from commitments (O2); Fitbit Air replaces Aria Air
   in Body and integrations (O7).

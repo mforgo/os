@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- api: opt-in step-up re-auth for sensitive data (design/10 §10.21) — `OS_REAUTH_MINUTES` (default `0` = off, `1..1440` min). In gate mode, `/api/v1/money/*` and `/api/v1/body/medical*` return `401 reauth_required` when the session login is older than N minutes; every successful login refreshes the timestamp, presence mode ignores the flag, and the non-secret flag is exposed in `/admin/config` + OpenAPI. Documented in `.env.example` and passed through to both compose services. Auth suite extended with 13 step-up cases; off-by-default leaves live behavior unchanged
 - web: added System → Hledání · Search view over the existing diacritic-folding `/system/search` endpoint (entity badges, routable commitment results, graceful empty/error states); API client `search()` + unit tests
 - qa: closed design/10 §10.25 "capture → complete → search" with a second Playwright E2E spec — captures through the Plan UI, completes, verifies `done` via API, finds via Search, cleans up in `finally`. Both E2E specs pass (2 tests); smoke now covers all 30 primary views
 - Phase 7 (OSS release readiness): audited all four public candidates (`fsrsx`, `apkg2fsrs`, `mffkit`, `sync-ops`) against exit criteria — MIT LICENSE, README with usage example, CI test job all present; benchmarks/migration guides/SIS ethics notes confirmed. Added the missing `fsrsx` quick-start usage example (Python schedule → review, verified against the PyO3 signatures). The `origin` remote exists but nothing has been pushed — publishing remains an operator decision.

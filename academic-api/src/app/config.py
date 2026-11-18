@@ -129,6 +129,11 @@ class AppConfig:
     # Medical records stay hidden by default (design/10 D8): encrypted export
     # delivery is not implemented yet, so the API 404s unless this flag is on.
     medical_enabled: bool = False
+    # Optional step-up re-auth for sensitive endpoints (design/10 §10.27):
+    # 0 (default) = off, N > 0 = money/body-medical requests need a login within
+    # the last N minutes. Only meaningful in gate mode (PIN/TOTP configured);
+    # presence mode has no app-level factor to step up and ignores this value.
+    reauth_minutes: int = 0
 
     def __post_init__(self) -> None:
         """Medical records need an age recipient before they can be enabled (D8).
@@ -141,6 +146,8 @@ class AppConfig:
             raise ValueError(
                 "OS_MEDICAL_ENABLED=1 requires OS_AGE_RECIPIENT for encrypted backups"
             )
+        if self.reauth_minutes < 0 or self.reauth_minutes > 1440:
+            raise ValueError("OS_REAUTH_MINUTES must be 0 (off) or 1..1440")
 
     @classmethod
     def from_env(cls) -> AppConfig:
@@ -188,6 +195,7 @@ class AppConfig:
             smtp_password=os.environ.get("OS_SMTP_PASSWORD", ""),
             notify_email=os.environ.get("OS_NOTIFY_EMAIL", "").strip(),
             medical_enabled=_env_bool("OS_MEDICAL_ENABLED", False),
+            reauth_minutes=int(os.environ.get("OS_REAUTH_MINUTES") or "0"),
         )
 
     @classmethod
@@ -221,4 +229,5 @@ class AppConfig:
             "sis_enabled": self.sis_enabled,
             "sis_automation": self.sis_automation,
             "medical_enabled": self.medical_enabled,
+            "reauth_minutes": self.reauth_minutes,
         }

@@ -18,6 +18,13 @@ Modes (exact documented behavior):
   otherwise the guard raises ``ApiError(401, "unauthorized")`` →
   ``{"error": {"code": "unauthorized", "message": ...}}``.
 
+- **Step-up re-auth** — ``OS_REAUTH_MINUTES=N`` (default 0 = off): in gate
+  mode only, requests to ``/api/v1/money/*`` and ``/api/v1/body/medical*``
+  require a login within the last N minutes, otherwise ``ApiError(401,
+  "reauth_required")`` (design/10 §10.21). Presence mode has no app-level
+  factor to step up and ignores the flag. ``POST /auth/login`` records the
+  timestamp; the web client's existing 401 handler shows the login prompt.
+
 Exempt paths (never gated): ``/api/v1/auth/*`` (login/status/logout),
 ``/api/v1/admin/health`` + ``/ready`` (probes must not require auth), and
 ``/api/v1/admin/config`` (non-secret posture flags, design/05 §5.3 — kept
@@ -103,11 +110,23 @@ def _is_exempt(path: str) -> bool:
     )
 
 
+def _is_step_up_path(path: str) -> bool:
+    """Sensitive endpoints subject to opt-in re-auth (design/10 §10.27)."""
+    return (
+        path == "/api/v1/money"
+        or path.startswith("/api/v1/money/")
+        or path.startswith("/api/v1/body/medical")
+    )
+
+
 def check_request_auth() -> None:
     """Raise ``ApiError(401)`` unless the current request may proceed.
 
     Core of both the ``before_request`` guard and the :func:`require_auth`
-    decorator; see the module docstring for the mode semantics.
+    decorator; see the module docstring for the mode semantics. When
+    ``OS_REAUTH_MINUTES`` is set, an authenticated session that is older than
+    that many minutes must re-login before touching money/medical endpoints;
+    the web client turns the resulting 401 into its normal re-login prompt.
     """
     path = request.path
     if path != "/api/v1" and not path.startswith("/api/v1/"):
@@ -116,13 +135,25 @@ def check_request_auth() -> None:
         return
     if not gate_enabled():
         return  # presence mode: the Tailscale boundary is the factor
-    if is_authenticated():
-        return
-    raise ApiError(
-        "Authentication required: POST /api/v1/auth/login to obtain a session cookie (design/05 §5.2).",
-        code="unauthorized",
-        status_code=401,
-    )
+    if not is_authenticated():
+        raise ApiError(
+            "Authentication required: POST /api/v1/auth/login to obtain a session cookie (design/05 §5.2).",
+            code="unauthorized",
+            status_code=401,
+        )
+    cfg = get_config()
+    if cfg.reauth_minutes > 0 and _is_step_up_path(path):
+        authenticated_at = session.get("authenticated_at")
+        now = time.time()
+        if (
+            not isinstance(authenticated_at, (int, float))
+            or now - float(authenticated_at) > cfg.reauth_minutes * 60
+        ):
+            raise ApiError(
+                f"Sensitive data requires a recent login (within {cfg.reauth_minutes} min).",
+                code="reauth_required",
+                status_code=401,
+            )
 
 
 def require_auth(view: Callable[_P, _R]) -> Callable[_P, _R]:

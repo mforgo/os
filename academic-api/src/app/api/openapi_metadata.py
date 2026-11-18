@@ -135,11 +135,19 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
     "FeatureFlags": {
         "type": "object",
         "description": "Non-secret feature flags and posture (secrets are never exposed).",
-        "required": ["tailscale_only", "sis_enabled", "sis_automation"],
+        "required": [
+            "tailscale_only", "sis_enabled", "sis_automation", "medical_enabled",
+            "reauth_minutes",
+        ],
         "properties": {
             "tailscale_only": {"type": "boolean"},
             "sis_enabled": {"type": "boolean"},
             "sis_automation": {"type": "boolean"},
+            "medical_enabled": {"type": "boolean", "description": "Medical endpoints enabled (design/10 D8)."},
+            "reauth_minutes": {
+                "type": "integer", "minimum": 0, "maximum": 1440,
+                "description": "0 = step-up re-auth off; N = money/medical need a login within N minutes (design/10 §10.21).",
+            },
         },
     },
     "ConfigResponse": {
@@ -1392,7 +1400,8 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
         summary="Read runtime posture and feature flags",
         description=(
             "Returns the non-secret runtime posture (bind address, port, debug mode) and the "
-            "public feature flags. Secrets (session secret, PIN, TOTP secret) are never included — "
+            "public feature flags (including `medical_enabled` and `reauth_minutes`). "
+            "Secrets (session secret, PIN, TOTP secret) are never included — "
             "flags are changed through the environment only (design/05 §5.3, design/06 §6.6)."
         ),
         tags=("admin",),
@@ -1483,7 +1492,8 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
             "Validates the PIN (constant-time comparison) and, when enabled, the TOTP code, then "
             "issues the signed `session` cookie (Secure, HttpOnly, SameSite=Lax). In presence "
             "mode — no PIN and no TOTP configured — the call succeeds without credentials and "
-            "still issues the cookie (design/05 §5.2)."
+            "still issues the cookie (design/05 §5.2). Every successful login refreshes the "
+            "step-up timestamp used when `OS_REAUTH_MINUTES` is enabled (design/10 §10.21)."
         ),
         tags=("auth",),
         request_body=_json_body(_ref("LoginRequest"), required=False),
