@@ -94,7 +94,10 @@ search: it captures a task through the Plan UI, completes it, verifies `done`
 via the API, finds it through Hledání · Search, and deletes the test task in
 `finally`. A third spec covers the T3/P7 month views: it opens Time → Měsíc ·
 Month, steps to the next month and drills into a day, then opens Plan →
-Kalendar · Calendar and asserts both 42-cell grids render.
+Kalendar · Calendar and asserts both 42-cell grids render. A fourth spec covers
+T7: it creates a due task through the API, opens Čas · Time, clicks Suggest in
+the daily-plan panel, schedules the task with one click and verifies
+`scheduled_date` before deleting the task.
 
 ## Production container
 

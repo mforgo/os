@@ -135,6 +135,12 @@ def get_free_slots():
     )
 
 
+@time_bp.get("/time/plan/suggest")
+def get_plan_suggestion():
+    require_module("time")
+    return service.suggest_day(_db(), request.args.get("date") or "")
+
+
 # --- Timer / entries --------------------------------------------------------
 
 

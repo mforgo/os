@@ -909,6 +909,13 @@ beyond what it captures automatically.
   in a Monday-anchored 6×7 grid; month navigation clamps the day key across
   month lengths and leap years. Playwright now runs three specs (30-view
   smoke, capture → complete → search, month views).
+- 2026-11-18: Closed T7 (daily plan). `GET /time/plan/suggest?date=` is a
+  read-only suggestion: it ranks due/overdue commitments by priority and fits
+  their estimates into free work slots without mutating anything. Čas · Time
+  gained a "Naplánovat den · Plan my day" panel — the user accepts a suggestion
+  with one click, which writes `scheduled_date`/`scheduled_time` (manual edit).
+  Four Playwright specs now run; the daily-plan spec creates and deletes its
+  own test commitment through the API.
 
 - 2026-11-17: v2.1 — `why` dropped from commitments (O2); Fitbit Air replaces Aria Air
   in Body and integrations (O7).

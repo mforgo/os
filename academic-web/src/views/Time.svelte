@@ -3,8 +3,14 @@
   import PageHeader from '../lib/components/PageHeader.svelte';
   import { api, errorMessage } from '../lib/api';
   import { formatDate, formatDateTime, toDayKey } from '../lib/format';
-  import { addDays, elapsedClock, entryMinutes, formatMinutes } from '../lib/time';
-  import type { SummaryGroup, TimeEntry, TimeSummary } from '../lib/types';
+  import { addDays, elapsedClock, entryMinutes, formatClock, formatMinutes } from '../lib/time';
+  import type {
+    PlanSuggestion,
+    PlanSuggestionResponse,
+    SummaryGroup,
+    TimeEntry,
+    TimeSummary,
+  } from '../lib/types';
 
   const today = toDayKey(new Date());
   let entries = $state<TimeEntry[]>([]);
@@ -22,6 +28,10 @@
   let groupBy = $state<SummaryGroup>('day');
   let from = $state(addDays(today, -6));
   let to = $state(today);
+  let planDay = $state(today);
+  let plan = $state<PlanSuggestionResponse | null>(null);
+  let planBusy = $state(false);
+  let planError = $state('');
 
   const active = $derived(entries.find((entry) => !entry.ended_at) ?? null);
   const elapsedMs = $derived(
@@ -70,6 +80,36 @@
     const interval = window.setInterval(() => (tick = Date.now()), 1000);
     return () => window.clearInterval(interval);
   });
+
+  async function loadPlan(): Promise<void> {
+    planBusy = true;
+    planError = '';
+    try {
+      plan = await api.suggestPlan(planDay);
+    } catch (failure) {
+      plan = null;
+      planError = errorMessage(failure);
+    } finally {
+      planBusy = false;
+    }
+  }
+
+  /** Manual edit: accepting a suggestion writes scheduled_date/time on the task. */
+  async function acceptSuggestion(item: PlanSuggestion): Promise<void> {
+    busy = `plan-${item.commitment_id}`;
+    planError = '';
+    try {
+      await api.updateCommitment(item.commitment_id, {
+        scheduled_date: planDay,
+        ...(item.slot ? { scheduled_time: item.slot.start_at.slice(11, 16) } : {}),
+      });
+      await loadPlan();
+    } catch (failure) {
+      planError = errorMessage(failure);
+    } finally {
+      busy = null;
+    }
+  }
 
   async function startTimer(): Promise<void> {
     busy = 'start';
@@ -281,6 +321,58 @@
     </div>
   </section>
 
+  <section class="panel" aria-label="Daily plan">
+    <div class="panel-header">
+      <div>
+        <div class="eyebrow">T7 · Auto suggestion</div>
+        <h2 style="margin-top:.3rem">Naplánovat den · Plan my day</h2>
+      </div>
+      <span class="badge badge-sage">{plan?.suggestions.length ?? 0} suggestions</span>
+    </div>
+    <div class="panel-body">
+      <div class="inline-form">
+        <input class="input small" type="date" aria-label="Plan day" bind:value={planDay} />
+        <button class="btn btn-secondary btn-sm" type="button" disabled={planBusy} onclick={loadPlan}>
+          <Icon name="spark" size={14} />
+          {planBusy ? 'Planning…' : 'Suggest · Navrhnout'}
+        </button>
+      </div>
+      {#if planError}
+        <p class="alert alert-error" role="alert" style="margin-top:.6rem">{planError}</p>
+      {/if}
+      {#if plan}
+        <p class="hint">
+          {plan.slots.length} free slots · {plan.suggestions.length} candidates for {plan.date}
+        </p>
+        <div class="plan-list">
+          {#each plan.suggestions as item (item.commitment_id)}
+            <div class="plan-row">
+              <div class="task-copy">
+                <strong>{item.title}</strong>
+                <span class="muted">
+                  {item.reason} · {formatMinutes(item.estimate_minutes)} · priority {item.priority_score}
+                  {item.slot
+                    ? ` · ${formatClock(item.slot.start_at)}–${formatClock(item.slot.end_at)}`
+                    : ' · no free slot'}
+                </span>
+              </div>
+              <button
+                class="btn btn-primary btn-sm"
+                type="button"
+                disabled={busy === `plan-${item.commitment_id}` || !item.slot}
+                onclick={() => void acceptSuggestion(item)}
+              >
+                Schedule
+              </button>
+            </div>
+          {:else}
+            <p class="muted">Nothing due — enjoy the day.</p>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  </section>
+
   <section class="panel" aria-label="Time summary">
     <div class="panel-header">
       <div>
@@ -423,6 +515,32 @@
 
   .stat .muted {
     font-size: 0.68rem;
+  }
+
+  .plan-list {
+    margin-top: 0.5rem;
+  }
+
+  .plan-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid rgb(var(--line) / 0.55);
+  }
+
+  .plan-row:last-child {
+    border-bottom: 0;
+  }
+
+  .plan-row .task-copy strong {
+    font-size: 0.75rem;
+    font-weight: 550;
+  }
+
+  .plan-row .task-copy .muted {
+    font-size: 0.64rem;
   }
 
   .time-grid {

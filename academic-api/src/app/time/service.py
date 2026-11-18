@@ -38,6 +38,7 @@ __all__ = [
     "event",
     "events",
     "free_slots",
+    "suggest_day",
     "start_timer",
     "stop_timer",
     "summary",
@@ -663,6 +664,60 @@ def free_slots(
                           "minutes": int((limit - cursor).total_seconds() // 60)})
         day += timedelta(days=1)
     return {"from": from_, "to": to, "minutes": duration, "slots": slots}
+
+
+def suggest_day(conn: sqlite3.Connection, day: str) -> dict[str, Any]:
+    """Read-only "plan my day" suggestion (design/10 §10.8 T7).
+
+    Ranks due/overdue commitments by priority and fits their estimates into
+    the first free work slots. Nothing is mutated: the client decides whether
+    to accept a suggestion by setting ``scheduled_date`` on the commitment.
+    """
+    key = date.fromisoformat(_iso_date(day, "date") or date.today().isoformat()).isoformat()
+    rows = conn.execute(
+        "SELECT id, title, estimate_minutes, due_date, importance * urgency AS priority_score "
+        "FROM commitments WHERE deleted_at IS NULL "
+        "AND status NOT IN ('done', 'cancelled') AND kind != 'habit' "
+        "AND (scheduled_date = ? OR (scheduled_date IS NULL AND due_date <= ?)) "
+        "ORDER BY priority_score DESC, (due_date IS NULL), due_date ASC LIMIT 10",
+        (key, key),
+    ).fetchall()
+    slots = free_slots(conn, key, key, 30)["slots"]
+    remaining = [dict(slot) for slot in slots]
+    suggestions: list[dict[str, Any]] = []
+    for row in rows:
+        estimate = max(15, min(int(row["estimate_minutes"] or 30), 480))
+        chosen: dict[str, Any] | None = None
+        for index, candidate in enumerate(remaining):
+            if candidate["minutes"] < estimate:
+                continue
+            chosen = {
+                "start_at": candidate["start_at"],
+                "end_at": candidate["end_at"],
+                "minutes": estimate,
+            }
+            start = datetime.fromisoformat(candidate["start_at"].replace("Z", "+00:00"))
+            candidate["start_at"] = (start + timedelta(minutes=estimate)).strftime(
+                "%Y-%m-%dT%H:%M:%SZ"
+            )
+            candidate["minutes"] -= estimate
+            if candidate["minutes"] < 15:
+                remaining.pop(index)
+            break
+        due = row["due_date"]
+        reason = "overdue" if due and due < key else "due today" if due == key else "scheduled"
+        suggestions.append(
+            {
+                "commitment_id": row["id"],
+                "title": row["title"],
+                "estimate_minutes": estimate,
+                "due_date": due,
+                "priority_score": row["priority_score"],
+                "slot": chosen,
+                "reason": reason,
+            }
+        )
+    return {"date": key, "slots": slots, "suggestions": suggestions}
 
 
 # ---------------------------------------------------------------------------

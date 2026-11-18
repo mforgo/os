@@ -1013,6 +1013,23 @@ export interface CalendarEvent {
   updated_at: string;
 }
 
+/** Read-only T7 daily-plan suggestion (design/10 §10.8). */
+export interface PlanSuggestion {
+  commitment_id: number;
+  title: string;
+  estimate_minutes: number;
+  due_date: string | null;
+  priority_score: number;
+  slot: { start_at: string; end_at: string; minutes: number } | null;
+  reason: 'overdue' | 'due today' | 'scheduled' | string;
+}
+
+export interface PlanSuggestionResponse {
+  date: string;
+  slots: { start_at: string; end_at: string; minutes: number }[];
+  suggestions: PlanSuggestion[];
+}
+
 /** One entry in a shared month-grid cell (a calendar event or a commitment). */
 export interface MonthGridItem {
   id: string | number;

@@ -10,6 +10,7 @@ from flask import Flask
 
 from app.db import get_db
 from app.errors import ConflictError, ValidationProblem
+from app.plan import service as plan_service
 from app.time import service
 
 
@@ -98,6 +99,63 @@ def test_agenda_and_free_slots(app: Flask) -> None:
     assert "2026-11-20T08:00:00Z" in starts
     assert "2026-11-20T10:30:00Z" in starts
     assert not any(slot["start_at"] == "2026-11-20T09:00:00Z" for slot in slots["slots"])
+
+
+def test_suggest_day_ranks_due_work_and_fits_free_slots(app: Flask) -> None:
+    cal = _calendar(app)
+    service.create_event(_life(app), {
+        "calendar_id": cal["id"], "title": "Busy",
+        "start_at": "2026-11-20T09:00:00Z", "end_at": "2026-11-20T10:30:00Z",
+    })
+    low = plan_service.create_commitment(_life(app), {
+        "title": "Low priority", "due_date": "2026-11-20",
+        "estimate_minutes": 30, "importance": 1, "urgency": 1,
+    })
+    high = plan_service.create_commitment(_life(app), {
+        "title": "High priority", "due_date": "2026-11-19",
+        "estimate_minutes": 60, "importance": 4, "urgency": 4,
+    })
+    suggestion = service.suggest_day(_life(app), "2026-11-20")
+    assert suggestion["date"] == "2026-11-20"
+    assert [item["commitment_id"] for item in suggestion["suggestions"]] == [high["id"], low["id"]]
+    first, second = suggestion["suggestions"]
+    assert first["reason"] == "overdue"
+    assert first["slot"]["start_at"] == "2026-11-20T08:00:00Z"
+    assert first["slot"]["minutes"] == 60
+    # The 08:00 slot was consumed; the next suggestion after the busy event.
+    assert second["reason"] == "due today"
+    assert second["slot"]["start_at"] == "2026-11-20T10:30:00Z"
+    assert second["slot"]["minutes"] == 30
+    # Read-only: no commitment was scheduled as a side effect.
+    assert all(row["scheduled_date"] is None for row in _life(app).execute("SELECT scheduled_date FROM commitments"))
+
+
+def test_suggest_day_ignores_done_habits_and_future_dates(app: Flask) -> None:
+    day = "2026-11-21"
+    done = plan_service.create_commitment(_life(app), {
+        "title": "Done", "due_date": day, "estimate_minutes": 30,
+        "importance": 4, "urgency": 4, "status": "done",
+    })
+    habit = plan_service.create_commitment(_life(app), {
+        "title": "Habit", "kind": "habit", "estimate_minutes": 30,
+        "importance": 4, "urgency": 4,
+    })
+    future = plan_service.create_commitment(_life(app), {
+        "title": "Future", "due_date": "2026-12-01", "estimate_minutes": 30,
+        "importance": 4, "urgency": 4,
+    })
+    titles = [item["title"] for item in service.suggest_day(_life(app), day)["suggestions"]]
+    assert titles == []
+    assert all(item["id"] > 0 for item in (done, habit, future))
+
+
+def test_suggest_day_endpoint_and_validation(app: Flask) -> None:
+    resp = app.test_client().get("/api/v1/time/plan/suggest?date=2026-11-20")
+    assert resp.status_code == 200
+    assert resp.get_json()["date"] == "2026-11-20"
+    bad = app.test_client().get("/api/v1/time/plan/suggest?date=not-a-date")
+    assert bad.status_code == 400
+    assert bad.get_json()["error"]["code"] == "validation_error"
 
 
 def test_ics_sync_is_idempotent_and_replaces_window(app: Flask, tmp_path: Path) -> None:

@@ -2966,6 +2966,17 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
         tags=("time",),
         responses={"200": _json_response("Free slots.", {"type": "object"})},
     ),
+    ("/api/v1/time/plan/suggest", "GET"): RouteDoc(
+        summary="Suggest a daily plan",
+        description=(
+            "Read-only T7 suggestion (design/10 §10.8): ranks due/overdue commitments by "
+            "priority and fits their estimates into free work slots for `date` "
+            "(default today). Nothing is scheduled — the client sets `scheduled_date` "
+            "to accept a suggestion."
+        ),
+        tags=("time",),
+        responses={"200": _json_response("Day slots and commitment suggestions.", {"type": "object"})},
+    ),
     ("/api/v1/time/entries", "GET"): RouteDoc(
         summary="List time entries",
         description="Manual timer entries; `active=1` returns the running timer.",

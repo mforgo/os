@@ -39,6 +39,7 @@ import type {
   ExportList,
   ExpiringDocument,
   FreeSlot,
+  PlanSuggestionResponse,
   Goal,
   HabitAdherenceReport,
   Health,
@@ -953,6 +954,11 @@ export class ApiClient {
 
   getFreeSlots(from: string, to: string, minutes = 30): Promise<{ slots: FreeSlot[] }> {
     return this.get<{ slots: FreeSlot[] }>('/time/free-slots', { from, to, minutes });
+  }
+
+  /** T7 read-only "plan my day" suggestion (design/10 §10.8). */
+  suggestPlan(date: string): Promise<PlanSuggestionResponse> {
+    return this.get<PlanSuggestionResponse>('/time/plan/suggest', { date });
   }
 
   listEntries(query: { from?: string; to?: string; limit?: number } = {}): Promise<{

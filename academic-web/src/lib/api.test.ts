@@ -851,6 +851,39 @@ describe('System sources API', () => {
   });
 });
 
+describe('Daily plan suggestion API', () => {
+  function clientFor(fetchMock: ReturnType<typeof vi.fn>): ApiClient {
+    return new ApiClient({
+      baseUrl: '/api/v1',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+  }
+
+  it('requests /time/plan/suggest with the given date and returns the payload', async () => {
+    const payload = {
+      date: '2026-11-20',
+      slots: [{ start_at: '2026-11-20T08:00:00Z', end_at: '2026-11-20T10:00:00Z', minutes: 120 }],
+      suggestions: [
+        {
+          commitment_id: 7,
+          title: 'Write report',
+          estimate_minutes: 60,
+          due_date: '2026-11-20',
+          priority_score: 16,
+          slot: { start_at: '2026-11-20T08:00:00Z', end_at: '2026-11-20T09:00:00Z', minutes: 60 },
+          reason: 'due today',
+        },
+      ],
+    };
+    const fetchMock = vi.fn().mockResolvedValue(json(payload));
+    expect(await clientFor(fetchMock).suggestPlan('2026-11-20')).toEqual(payload);
+    const url = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(url.pathname).toBe('/api/v1/time/plan/suggest');
+    expect(url.searchParams.get('date')).toBe('2026-11-20');
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('GET');
+  });
+});
+
 describe('System search API', () => {
   function clientFor(fetchMock: ReturnType<typeof vi.fn>): ApiClient {
     return new ApiClient({
