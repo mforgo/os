@@ -92,7 +92,9 @@ so `Review` is not ambiguous with `Týdenní review · Weekly`, and asserts no p
 errors or HTTP 5xx. A second spec covers design/10 §10.25 capture → complete →
 search: it captures a task through the Plan UI, completes it, verifies `done`
 via the API, finds it through Hledání · Search, and deletes the test task in
-`finally`.
+`finally`. A third spec covers the T3/P7 month views: it opens Time → Měsíc ·
+Month, steps to the next month and drills into a day, then opens Plan →
+Kalendar · Calendar and asserts both 42-cell grids render.
 
 ## Production container
 

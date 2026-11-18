@@ -50,6 +50,7 @@ const ROUTES: Record<string, RouteName> = {
   '/plan': 'plan',
   '/calendar': 'calendar',
   '/calendar/week': 'calendar',
+  '/calendar/month': 'calendar',
   '/calendar/day': 'calendar',
   '/time': 'time',
   '/money': 'money',

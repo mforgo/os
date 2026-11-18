@@ -1013,6 +1013,15 @@ export interface CalendarEvent {
   updated_at: string;
 }
 
+/** One entry in a shared month-grid cell (a calendar event or a commitment). */
+export interface MonthGridItem {
+  id: string | number;
+  day: string;
+  label: string;
+  meta?: string;
+  accent?: string;
+}
+
 export interface CalendarEventInput {
   calendar_id: number;
   title: string;

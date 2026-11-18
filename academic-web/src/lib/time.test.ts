@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, elapsedClock, entryMinutes, eventDay, eventTime, formatClock, formatMinutes, weekStart } from './time';
+import { addDays, addMonths, elapsedClock, entryMinutes, eventDay, eventTime, formatClock, formatMinutes, monthGrid, monthKey, weekStart } from './time';
 import type { CalendarEvent, TimeEntry } from './types';
 
 function event(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
@@ -58,6 +58,34 @@ describe('calendar day helpers', () => {
   it('resolves the day key for all-day and timed events', () => {
     expect(eventDay(event())).toBe('2026-11-17');
     expect(eventDay(event({ all_day: true, start_date: '2026-11-20', start_at: null }))).toBe('2026-11-20');
+  });
+
+  it('builds a Monday-anchored 6×7 grid that covers the whole month', () => {
+    const cells = monthGrid('2026-11-18');
+    expect(cells).toHaveLength(42);
+    expect(cells[0]?.day).toBe('2026-10-26'); // Monday before 1 Nov
+    expect(cells[0]?.inMonth).toBe(false);
+    expect(cells.at(-1)?.day).toBe('2026-12-06');
+    expect(cells.filter((cell) => cell.inMonth)).toHaveLength(30); // November 2026
+    expect(cells.find((cell) => cell.day === '2026-11-01')?.inMonth).toBe(true);
+    expect(cells.find((cell) => cell.day === '2026-11-30')?.inMonth).toBe(true);
+    expect(monthKey('2026-11-18')).toBe('2026-11');
+  });
+
+  it('covers February in a leap year and rejects malformed anchors', () => {
+    const cells = monthGrid('2024-02-14');
+    expect(cells.filter((cell) => cell.inMonth)).toHaveLength(29);
+    expect(cells.find((cell) => cell.day === '2024-02-29')?.inMonth).toBe(true);
+    expect(monthGrid('not-a-day')).toEqual([]);
+  });
+
+  it('shifts whole months, clamping the day to the target month', () => {
+    expect(addMonths('2026-11-18', 1)).toBe('2026-12-18');
+    expect(addMonths('2026-11-18', -1)).toBe('2026-10-18');
+    expect(addMonths('2026-01-31', 1)).toBe('2026-02-28');
+    expect(addMonths('2024-01-31', 1)).toBe('2024-02-29');
+    expect(addMonths('2026-12-15', 2)).toBe('2027-02-15');
+    expect(addMonths('bad', 1)).toBe('bad');
   });
 });
 

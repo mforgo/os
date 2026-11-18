@@ -902,6 +902,13 @@ beyond what it captures automatically.
   flag. Every successful login records the timestamp; the non-secret flag is
   exposed in `/admin/config` and the OpenAPI posture schema. Off by default,
   so live behavior is unchanged.
+- 2026-11-18: Closed the last declared UI view gaps — Time now has all four
+  T3 views (agenda / week / month / day) and Plan has all three P7 views
+  (list / board / calendar). A shared, tested `monthGrid()` helper and
+  `MonthGrid.svelte` render committed due/scheduled dates and calendar events
+  in a Monday-anchored 6×7 grid; month navigation clamps the day key across
+  month lengths and leap years. Playwright now runs three specs (30-view
+  smoke, capture → complete → search, month views).
 
 - 2026-11-17: v2.1 — `why` dropped from commitments (O2); Fitbit Air replaces Aria Air
   in Body and integrations (O7).

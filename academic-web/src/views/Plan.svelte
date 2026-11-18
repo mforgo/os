@@ -2,19 +2,23 @@
   import type { ComponentProps } from 'svelte';
   import { onMount } from 'svelte';
   import Icon from '../lib/components/Icon.svelte';
+  import MonthGrid from '../lib/components/MonthGrid.svelte';
   import PageHeader from '../lib/components/PageHeader.svelte';
   import { api, errorMessage } from '../lib/api';
+  import { toDayKey } from '../lib/format';
+  import { addMonths } from '../lib/time';
   import type {
     Area,
     BoardView,
     Commitment,
     Goal,
     HabitAdherence,
+    MonthGridItem,
     Project,
     Quadrant,
   } from '../lib/types';
 
-  type Tab = 'tasks' | 'inbox' | 'habits' | 'goals' | 'projects' | 'board';
+  type Tab = 'tasks' | 'inbox' | 'habits' | 'goals' | 'projects' | 'board' | 'calendar';
   const tabs: { id: Tab; label: string; icon: ComponentProps<typeof Icon>['name'] }[] = [
     { id: 'tasks', label: 'Úkoly · Tasks', icon: 'check' },
     { id: 'inbox', label: 'Inbox', icon: 'archive' },
@@ -22,6 +26,7 @@
     { id: 'goals', label: 'Cíle', icon: 'award' },
     { id: 'projects', label: 'Projekty', icon: 'layers' },
     { id: 'board', label: 'Board', icon: 'stack' },
+    { id: 'calendar', label: 'Kalendar · Calendar', icon: 'calendar' },
   ];
   const quadrantOrder: Quadrant[] = ['do', 'schedule', 'delegate', 'eliminate'];
   const quadrantLabels: Record<Quadrant, string> = {
@@ -48,6 +53,7 @@
   let goals = $state<Goal[]>([]);
   let projects = $state<Project[]>([]);
   let board = $state<BoardView | null>(null);
+  let calendarAnchor = $state(toDayKey(new Date()));
   let busy = $state<string | null>(null);
 
   let captureTitle = $state('');
@@ -65,6 +71,28 @@
     for (const item of commitments) columns[item.quadrant]?.push(item);
     return columns;
   });
+  // Scheduled slots win over due dates so one commitment never occupies two cells.
+  const calendarItems = $derived<MonthGridItem[]>(
+    commitments.flatMap((item) => {
+      if (item.deleted_at) return [];
+      const day = item.scheduled_date || item.due_date;
+      if (!day) return [];
+      return [{
+        id: item.id,
+        day,
+        label: item.title,
+        meta: item.scheduled_date ? (item.scheduled_time ?? 'plan') : 'due',
+        accent: item.kind === 'deadline' ? 'rgb(var(--amber))' : 'rgb(var(--sage))',
+      }];
+    }),
+  );
+
+  function calendarHeading(day: string): string {
+    const date = new Date(`${day}T12:00:00`);
+    return Number.isNaN(date.getTime())
+      ? day
+      : new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(date);
+  }
 
   async function loadPart<T>(request: () => Promise<T>, apply: (value: T) => void): Promise<void> {
     try {
@@ -466,6 +494,54 @@
       </div>
     </div>
   </section>
+{:else if tab === 'calendar'}
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <div class="eyebrow">Kalendar · Calendar</div>
+        <h2 style="margin-top:.3rem">{calendarHeading(calendarAnchor)}</h2>
+      </div>
+      <div class="month-controls">
+        <button
+          class="btn btn-secondary btn-sm"
+          type="button"
+          aria-label="Previous month"
+          onclick={() => (calendarAnchor = addMonths(calendarAnchor, -1))}
+        >
+          <Icon name="arrow-left" size={14} />
+        </button>
+        <button
+          class="btn btn-secondary btn-sm"
+          type="button"
+          onclick={() => (calendarAnchor = toDayKey(new Date()))}
+        >
+          Today · Dnes
+        </button>
+        <button
+          class="btn btn-secondary btn-sm"
+          type="button"
+          aria-label="Next month"
+          onclick={() => (calendarAnchor = addMonths(calendarAnchor, 1))}
+        >
+          <Icon name="arrow-right" size={14} />
+        </button>
+      </div>
+    </div>
+    <div class="panel-body">
+      <MonthGrid
+        anchor={calendarAnchor}
+        today={toDayKey(new Date())}
+        items={calendarItems}
+        label="Commitment month grid"
+        onday={(day) => (calendarAnchor = day)}
+        onitem={() => (tab = 'tasks')}
+      />
+      <p class="hint">
+        Termíny a naplánované úkoly · Due dates and scheduled tasks ({calendarItems.length} total).
+        Kliknutí na položku otevře seznam úkolů · Click an item to open the task list.
+      </p>
+    </div>
+  </section>
 {/if}
 
 <style>
@@ -552,6 +628,12 @@
   }
 
   .task-copy .muted,
+  .month-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
   .board-card .muted {
     font-size: 0.62rem;
   }

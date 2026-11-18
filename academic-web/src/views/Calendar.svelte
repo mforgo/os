@@ -1,16 +1,18 @@
 <script lang="ts">
   import Icon from '../lib/components/Icon.svelte';
+  import MonthGrid from '../lib/components/MonthGrid.svelte';
   import PageHeader from '../lib/components/PageHeader.svelte';
   import { api, errorMessage } from '../lib/api';
   import { toDayKey } from '../lib/format';
   import { router } from '../lib/router.svelte';
-  import { addDays, eventDay, eventTime, formatClock, weekStart } from '../lib/time';
-  import type { AgendaDay, CalendarEvent, FreeSlot, TimeCalendar } from '../lib/types';
+  import { addDays, addMonths, eventDay, eventTime, formatClock, monthGrid, monthKey, weekStart } from '../lib/time';
+  import type { AgendaDay, CalendarEvent, FreeSlot, MonthGridItem, TimeCalendar } from '../lib/types';
 
-  type View = 'agenda' | 'week' | 'day';
+  type View = 'agenda' | 'week' | 'month' | 'day';
   const views: { id: View; path: string; label: string }[] = [
     { id: 'agenda', path: '/calendar', label: 'Agenda' },
     { id: 'week', path: '/calendar/week', label: 'Týden · Week' },
+    { id: 'month', path: '/calendar/month', label: 'Měsíc · Month' },
     { id: 'day', path: '/calendar/day', label: 'Den · Day' },
   ];
 
@@ -38,6 +40,7 @@
 
   function viewFromPath(path: string): View {
     if (path === '/calendar/week') return 'week';
+    if (path === '/calendar/month') return 'month';
     if (path === '/calendar/day') return 'day';
     return 'agenda';
   }
@@ -67,6 +70,15 @@
     for (const day of weekDays) map.set(day, visibleEvents.filter((event) => eventDay(event) === day));
     return map;
   });
+  const monthItems = $derived<MonthGridItem[]>(
+    visibleEvents.map((event) => ({
+      id: event.id,
+      day: eventDay(event),
+      label: event.title,
+      meta: event.all_day ? 'all day' : formatClock(event.start_at),
+      accent: calendarColor(event.calendar_id),
+    })),
+  );
   const dayEvents = $derived(visibleEvents.filter((event) => eventDay(event) === anchor));
   const allDayEvents = $derived(dayEvents.filter((event) => event.all_day));
   const timedEvents = $derived(dayEvents.filter((event) => !event.all_day));
@@ -120,7 +132,22 @@
       : new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(date);
   }
 
+  function monthHeading(day: string): string {
+    const date = new Date(`${day}T12:00:00`);
+    return Number.isNaN(date.getTime())
+      ? day
+      : new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(date);
+  }
+
+  function monthBounds(): { from: string; to: string } {
+    const grid = monthGrid(anchor);
+    const from = grid[0]?.day ?? `${monthKey(anchor)}-01`;
+    const to = grid.at(-1)?.day ?? from;
+    return { from: `${from}T00:00:00`, to: `${to}T23:59:59` };
+  }
+
   function range(): { from: string; to: string } {
+    if (view === 'month') return monthBounds();
     const start = view === 'week' ? weekStart(anchor) : anchor;
     const end = view === 'week' ? addDays(start, 6) : view === 'agenda' ? addDays(anchor, 6) : anchor;
     return { from: `${start}T00:00:00`, to: `${end}T23:59:59` };
@@ -179,6 +206,10 @@
   });
 
   function move(delta: number): void {
+    if (view === 'month') {
+      anchor = addMonths(anchor, delta);
+      return;
+    }
     anchor = addDays(anchor, view === 'day' ? delta : delta * 7);
   }
 
@@ -458,6 +489,29 @@
         </div>
       </article>
     {/each}
+  </section>
+{:else if view === 'month'}
+  <section class="month-view" aria-label="Month grid">
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="eyebrow">Měsíc · Month · Europe/Prague</div>
+          <h2 style="margin-top:.3rem">{monthHeading(anchor)}</h2>
+        </div>
+        <span class="badge">{visibleEvents.length} events</span>
+      </div>
+      <div class="panel-body">
+        <MonthGrid
+          {anchor}
+          {today}
+          items={monthItems}
+          label="Calendar month grid"
+          onday={(day) => showDay(day)}
+          onitem={(item) => showDay(item.day)}
+        />
+        <p class="hint">Kliknutí na den otevře denní časovou osu · Click a day to open its timeline.</p>
+      </div>
+    </div>
   </section>
 {:else}
   <section class="day-view" aria-label="Day timeline">
@@ -782,6 +836,14 @@
     font-weight: 550;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .month-view .panel-body {
+    padding-top: 0.5rem;
+  }
+
+  .month-view .hint {
+    margin-top: 0.6rem;
   }
 
   .day-view {
