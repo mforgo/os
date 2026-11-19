@@ -203,7 +203,7 @@ The weekly check timer is Sunday 03:00 with `Persistent=true`; the backup timer 
 | Disk >95% | Run the backup script (prunes old local artifacts), inspect `~/.local/share/rclone/trash/local` and the remote trash, then alert CRIT. design/07 §7.4.3 |
 | SQLite corruption | Stop writers; `sqlite3 <db> "PRAGMA integrity_check;"`; restore the latest good snapshot (use `academic-restore-drill` first); verify SHA-256; restart services. design/07 §7.4.4 |
 | SIS automation failures | Out of scope here; see design/07 §7.4.2 (feature flag/manual fallback). |
-| DERP stuck | Out of scope here; see design/07 §7.4.5. |
+| DERP stuck | Out of scope here; the opt-in host-level check lives in [`../monitoring/`](../monitoring/README.md) (not enabled automatically). See design/07 §7.4.5. |
 
 ### Go-live checklist (design/07 §7.5)
 

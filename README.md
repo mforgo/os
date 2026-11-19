@@ -33,7 +33,7 @@ os/
 
 ## Status
 
-Status: Phase 6 (operations hardening) — 2026-10-25. Phase 7 (OSS release) pending.
+Status: Phase 7 (OSS release) in progress — see [CHANGELOG.md](CHANGELOG.md). Phase 6 operations hardening is implemented; host-level go-live verification is still pending.
 
 ## Design before building
 

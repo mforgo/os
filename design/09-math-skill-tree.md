@@ -1,6 +1,6 @@
 # Math Skill Tree — Problem-Based Progression Plan (school → competitions → university depth)
 
-**Status:** Implemented (v0 datasets + v1a API + v1b Skills page; see §8/§9)
+**Status:** Implemented (v0 datasets + v1a API; v1b Skills page in progress in a separate workstream — see §8/§9)
 **Scope:** A skill tree of mathematical problem-solving. Nodes are *skills*, edges are *prerequisites*, progression is *solve-to-unlock*. Starting tier = MFF UK first-year core courses; structurally expandable downward (high-school gaps) and upward (competition + second-year depth).
 
 **Starting point of the user (2026/27):** first year, MFF UK. Core load: MA 1 (Hencl), LA 1 (Stovíček, NMAG111), Diskrétní matematika (Fiala, NMIN105). Actively participates in Řešitelský seminář (nick `mforgo`, competition series 1–2 submitted).
@@ -211,7 +211,7 @@ Expansion contract: any future node only needs (a) a source, (b) problems, (c) p
 ## 7. Rendering / UX plan
 
 - **v0 (implemented):** [`skill-tree/render.py`](./skill-tree/render.py) renders each branch into `design/skill-tree/render/*.md` as a Mermaid flowchart — green = mastered, amber = available (prereqs done, gate not yet met), grey = locked — plus a per-node gate table. Output is Obsidian-readable and needs zero app dependencies.
-- **v1b (implemented):** the **Skills** page in the academic-web SPA draws the same DAG as an interactive HTML/SVG map behind the existing login (`src/views/Skills.svelte`). Branch tabs filter the map; node colour is the same three-state model; the detail panel shows gate progress, a click-to-solve problem checklist and the checkpoint form. Each problem opens a **dedicated solving window** (wide modal) showing the imported problem statement, a Markdown/LaTeX editor with live KaTeX preview, a structural draft check, an "mark solved" action that posts the draft as evidence, and a per-problem draft autosaved in `localStorage` so a solution survives a reload. A collapsible **solution panel** shows the published answer/solution with an explicit provenance badge (`Official solution`, `Official answer/hint`, `Official answer key`, or `Written for this app — not official`); ids without public material show a "not published" note instead. Layout and the draft helpers are pure functions (`src/lib/skills.ts`, unit-tested) — layer = longest path over prerequisites, so a node always sits to the right of everything it depends on. Statements are extracted from the public source PDFs by `skill-tree/build_statements.py`; ids whose text cannot be sourced (notably Stovíček's DÚ sets) fall back to the source reference instead of showing invented text.
+- **v1b (in progress in a separate workstream):** the **Skills** page planned for the academic-web SPA will draw the same DAG as an interactive HTML/SVG map behind the existing login (`src/views/Skills.svelte`); this checkout has only the client-side API/types plumbing (`src/lib/api.ts`, `src/lib/types.ts`), not the view. Branch tabs will filter the map; node colour uses the same three-state model; the detail panel will show gate progress, a click-to-solve problem checklist and the checkpoint form. Each problem is to open a **dedicated solving window** (wide modal) with the imported problem statement, a Markdown/LaTeX editor with live KaTeX preview, a structural draft check, a "mark solved" action that posts the draft as evidence, and a per-problem draft autosaved in `localStorage` so a solution survives a reload. A collapsible **solution panel** will show the published answer/solution with an explicit provenance badge (`Official solution`, `Official answer/hint`, `Official answer key`, or `Written for this app — not official`); ids without public material show a "not published" note instead. Layout and draft helpers are planned as pure functions (`src/lib/skills.ts`, unit-tested) — layer = longest path over prerequisites, so a node always sits to the right of everything it depends on. Statements are extracted from the public source PDFs by `skill-tree/build_statements.py`; ids whose text cannot be sourced (notably Stovíček's DÚ sets) fall back to the source reference instead of showing invented text.
 
 ## 8. Integration into Academic OS
 
@@ -219,7 +219,7 @@ Expansion contract: any future node only needs (a) a source, (b) problems, (c) p
 |---|---|---|
 | **v0** (implemented) | `design/skill-tree/*.yaml` datasets, `validate.py`, `render.py` | 57 nodes across foundations + analysis + lingebra + discrete + competition; pure files, no runtime dependency on the OS |
 | **v1a** (implemented) | Skill-tree tables in **`meta.db`** + `/api/v1/skills*` endpoints | Not a fifth database: `DB_NAMES` is pinned to `cards/grades/jobs/meta` (design/01 §1.4). Definition snapshot + ledger live in `meta.db`. Progress written manually (checkbox or API) — manual-first, matching the repo's ethics notes |
-| **v1b** (implemented) | Skills page in academic-web | Branch tabs, scrollable DAG, gate progress, problem checklist, checkpoint form; reuses `PageHeader` / `.panel` / `.btn` / `.badge` / `toasts` |
+| **v1b** (in progress in a separate workstream) | Skills page in academic-web (not in this checkout yet) | Planned: branch tabs, scrollable DAG, gate progress, problem checklist, checkpoint form; reuses `PageHeader` / `.panel` / `.btn` / `.badge` / `toasts` |
 | **v2** (implemented) | `fsrsx` session-planner hook: `GET /api/v1/scheduler/plan` proposes *"review backlog vs. next gate-critical problem"* using the FSRS session queue plus the skill DAG; sessions/plans can be sliced by note tags inside one large deck | Never forces reviews over solving: solve slots come first and `policy.reviews_required_before_solving` is false; `POST /skills/progress/<id>/mint` mints *concept* flashcards into `cards.db` (one-way tree→deck, idempotent via a `skill-problem:<id>` tag) |
 | **v3** (implemented, own-data only) | `mffkit.selfscore` parses **pasted self-scored rows** for Řešitel / Sovička DÚ / LA checkpoints; `POST /api/v1/skills/selfscore/import` credits matching problems and score-shaped checkpoints | No network and no other students' rows: only rows whose identity matches are read; `dry_run: true` previews; manual entry routes remain first-class — consistent with the approved SIS-automation caveats |
 
@@ -251,8 +251,9 @@ Expansion contract: any future node only needs (a) a source, (b) problems, (c) p
 **Implementation status (v0 + v1, content refreshed 2026-11-18):** foundations, analysis,
 lingebra, discrete (now including the graph nodes) and competition are written and green —
 `python3 skill-tree/validate.py` reports 57 nodes / 88 edges / 1 root, valid DAG, all gates satisfiable;
-`render.py` emits `render/tree.md` plus per-branch maps. The v1a API and v1b Skills page are implemented and their
-tests green (API: `tests/test_skills.py`; web: `src/lib/skills.test.ts` plus the e2e smoke navigation).
+`render.py` emits `render/tree.md` plus per-branch maps. The v1a API is implemented and tested
+(`academic-api/tests/test_skills.py`); the v1b Skills page is being built in a separate workstream and is not part of
+this checkout yet. The offline dataset checks are wired into CI as `test:skill-tree` (`.gitlab-ci.yml`).
 Offline parser tests live in `skill-tree/test_extractors.py`. The v2 integration is covered by
 `academic-api/tests/test_skills_plan.py`; v3 by `mffkit/tests/test_selfscore.py` (privacy/purity)
 and `academic-api/tests/test_selfscore.py` (crediting, dry-run and manual fallback).

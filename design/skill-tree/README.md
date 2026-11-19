@@ -41,7 +41,7 @@ checkpoints:
 | `foundations.yaml` | Tier 0 school foundations (Hencl sessions 01–04) |
 | `analysis.yaml` | Tier 1 Analysis 1, mirroring Hencl cvičení 05–26 |
 | `lingebra.yaml` | Tier 1 Linear algebra 1, mirroring Stovíček's sheets w01–w13 + DÚ 1–5 + midterms/exam |
-| `discrete.yaml` | Tier 1 Discrete mathematics (NMIN105), Fiala cvičení 01–04 + DÚ 1–4 |
+| `discrete.yaml` | Tier 1 Discrete mathematics (NMIN105), Fiala cvičení 01–07 + DÚ 1–4 |
 | `competition.yaml` | Tier 2 Řešitelský seminář, 2026/27 series/homework → five subject gates + `comp-90` |
 | `progress.yaml` | Your ledger: solved problems + checkpoints |
 | `validate.py` | Schema + DAG + gate satisfiability checks |
@@ -171,7 +171,7 @@ cvičení 07, so both nodes use its nine problems (see [design/09 §6](../09-mat
 
 ## CI hook
 
-Add to the repo's docs/test job:
+Wired in [`.gitlab-ci.yml`](../../.gitlab-ci.yml) as the `test:skill-tree` job:
 
 ```bash
 python3 design/skill-tree/validate.py

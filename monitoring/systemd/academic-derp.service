@@ -1,0 +1,14 @@
+[Unit]
+Description=Academic OS Tailscale DERP fallback check (design/07 §7.2.2)
+Documentation=file:%h/mffuk/os/monitoring/README.md
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/academic-os/academic-os.env
+WorkingDirectory=%h/mffuk/os
+ExecStart=%h/.local/bin/academic-derp-monitor
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=1min
+# Deliberately no OnFailure=: exit 1 means WARN (prolonged DERP), not CRIT.

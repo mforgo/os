@@ -1,13 +1,10 @@
-# Phase 0 skeleton — see design/06-infrastructure.md §6.4. CI variables to configure in GitLab: SSH_PRIVATE_KEY, DEPLOY_USER, LAPTOP_TS_IP.
+# CI for the implemented sub-projects — see design/06-infrastructure.md §6.4.
+# CI variables to configure in GitLab: SSH_PRIVATE_KEY, DEPLOY_USER, LAPTOP_TS_IP.
 #
 # Pipeline intent (design/06 §6.4): push to main → CI reaches the laptop over
 # Tailscale SSH → git pull → docker compose build → docker compose up -d.
-# Test/build jobs are guarded so the pipeline is GREEN today (design-only repo)
-# and start running real checks automatically once each sub-project lands.
-#
-# Note on guards: we use `if file_exists; then <real cmd>; else echo skip; fi`
-# instead of `[ -f x ] && cmd || echo` — the latter would swallow real failures
-# (`cmd` failing would fall through to `echo` and exit 0).
+# Test/build jobs run real checks against the checked-in sub-projects. Deploy
+# stays a manual, allow_failure gate until host rollout is verified.
 
 stages:
   - test
@@ -35,15 +32,10 @@ test:fsrsx:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE'
   script:
-    - |
-      if [ -f fsrsx/Cargo.toml ]; then
-        # The fsrsx-py test harness is an executable, so it links libpython
-        # (the shipped cdylib opts into pyo3/extension-module instead).
-        apt-get update -qq && apt-get install -y -qq python3-dev
-        cargo test --manifest-path fsrsx/Cargo.toml
-      else
-        echo "TODO Phase 2: skipped (not yet implemented)"
-      fi
+    # The fsrsx-py test harness is an executable, so it links libpython
+    # (the shipped cdylib opts into pyo3/extension-module instead).
+    - apt-get update -qq && apt-get install -y -qq python3-dev
+    - cargo test --manifest-path fsrsx/Cargo.toml
 
 test:apkg2fsrs:
   # Phase 2 — Anki .apkg importer (design/03-data-pipeline.md)
@@ -51,12 +43,7 @@ test:apkg2fsrs:
   image: rust:1.88
   rules: *rules-test
   script:
-    - |
-      if [ -f apkg2fsrs/Cargo.toml ]; then
-        cargo test --manifest-path apkg2fsrs/Cargo.toml
-      else
-        echo "TODO Phase 2: skipped (not yet implemented)"
-      fi
+    - cargo test --manifest-path apkg2fsrs/Cargo.toml
 
 test:mffkit:
   # Phase 3 — ReCodEx/SIS integration library (design/03-data-pipeline.md)
@@ -64,15 +51,10 @@ test:mffkit:
   image: python:3.12
   rules: *rules-test
   script:
-    - |
-      if [ -d mffkit/tests ]; then
-        # The dev extra carries the real test requirements (httpx, pydantic,
-        # pytest, pytest-httpx) — installing bare pytest cannot import mffkit.
-        pip install -q -e "./mffkit[dev]"
-        python -m pytest mffkit/tests -q
-      else
-        echo "TODO Phase 3: skipped (not yet implemented)"
-      fi
+    # The dev extra carries the real test requirements (httpx, pydantic,
+    # pytest, pytest-httpx) — installing bare pytest cannot import mffkit.
+    - pip install -q -e "./mffkit[dev]"
+    - python -m pytest mffkit/tests -q
 
 test:api:
   # Phase 4 — Flask REST API (design/05-web-application.md)
@@ -82,16 +64,11 @@ test:api:
   image: python:3.14
   rules: *rules-test
   script:
-    - |
-      if [ -d academic-api/tests ]; then
-        # mffkit is a sibling package, not on PyPI: install it first so the
-        # academic-api dev extra resolves against the local checkout.
-        pip install -q -e ./mffkit
-        pip install -q -e "./academic-api[dev]"
-        python -m pytest academic-api/tests -q
-      else
-        echo "TODO Phase 4: skipped (not yet implemented)"
-      fi
+    # mffkit is a sibling package, not on PyPI: install it first so the
+    # academic-api dev extra resolves against the local checkout.
+    - pip install -q -e ./mffkit
+    - pip install -q -e "./academic-api[dev]"
+    - python -m pytest academic-api/tests -q
 
 test:api-bindings:
   # Phase 4 — the academic-api suite against the REAL Rust FSRS bindings: the
@@ -101,18 +78,12 @@ test:api-bindings:
   image: python:3.14
   rules: *rules-test
   script:
-    - |
-      if [ -d academic-api/tests ] && [ -f fsrsx/crates/py/Cargo.toml ]; then
-        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-          | sh -s -- -y --profile minimal --default-toolchain 1.88
-        . "$HOME/.cargo/env"
-        pip install -q ./fsrsx/crates/py
-        pip install -q -e ./mffkit
-        pip install -q -e "./academic-api[dev]"
-        python -m pytest academic-api/tests -q
-      else
-        echo "TODO Phase 4: skipped (academic-api or fsrsx bindings not present)"
-      fi
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.88
+    - . "$HOME/.cargo/env"
+    - pip install -q ./fsrsx/crates/py
+    - pip install -q -e ./mffkit
+    - pip install -q -e "./academic-api[dev]"
+    - python -m pytest academic-api/tests -q
 
 test:web:
   # Phase 5 — Svelte SPA (design/05-web-application.md)
@@ -120,16 +91,11 @@ test:web:
   image: node:22
   rules: *rules-test
   script:
-    - |
-      if [ -f academic-web/package.json ]; then
-        cd academic-web
-        npm ci --no-audit --no-fund
-        npm run check
-        npm run test
-        npm run build
-      else
-        echo "TODO Phase 5: skipped (not yet implemented)"
-      fi
+    - cd academic-web
+    - npm ci --no-audit --no-fund
+    - npm run check
+    - npm run test
+    - npm run build
 
 test:sync-ops:
   # Phase 6 — rclone bisync wrappers, backup/monitor scripts (design/04, design/07)
@@ -137,29 +103,30 @@ test:sync-ops:
   image: python:3.12
   rules: *rules-test
   script:
-    - |
-      if [ -d sync-ops/tests ]; then
-        pip install -q pytest
-        python -m pytest sync-ops/tests -q
-      else
-        echo "TODO Phase 6: skipped (not yet implemented)"
-      fi
+    - pip install -q pytest
+    - python -m pytest sync-ops/tests -q
 
 test:academic-os:
-  # Phase 1 — orchestrator: validate compose config once the file lands
-  # (design/06 §6.3 deployment topology).
+  # Phase 1 — orchestrator: validate the repo-root compose config
+  # (compose.yaml, design/06 §6.3 deployment topology).
   stage: test
   image: docker:27-cli
   rules: *rules-test
   script:
-    - |
-      if [ -f compose.yaml ]; then
-        docker compose config -q
-      elif [ -f docker-compose.yml ]; then
-        docker compose -f docker-compose.yml config -q
-      else
-        echo "TODO Phase 1: skipped (not yet implemented)"
-      fi
+    - docker compose config -q
+
+test:skill-tree:
+  # Math skill-tree datasets — offline checks documented in
+  # design/skill-tree/README.md §"CI hook" (design/09 §9).
+  stage: test
+  image: python:3.12
+  rules: *rules-test
+  script:
+    # PyYAML is imported by validate.py; pytest + pymupdf + beautifulsoup4
+    # by test_extractors.py, which imports the two offline dataset builders.
+    - pip install -q pyyaml pytest pymupdf beautifulsoup4
+    - python3 design/skill-tree/validate.py
+    - python3 -m pytest design/skill-tree/test_extractors.py -q
 
 # -----------------------------------------------------------------------------
 # BUILD — image builds with buildx (design/06 §6.4: build caching for old hw)
@@ -179,19 +146,15 @@ build:api:
     DOCKER_TLS_CERTDIR: ""
   rules: *rules-test
   script:
+    # The build context is the REPO ROOT: the image ships the fsrsx PyO3
+    # extension and the apkg2fsrs CLI (both Rust) and installs the sibling
+    # mffkit package, none of which live under academic-api/.
     - |
-      if [ -f academic-api/Dockerfile ]; then
-        # The build context is the REPO ROOT: the image ships the fsrsx PyO3
-        # extension and the apkg2fsrs CLI (both Rust) and installs the sibling
-        # mffkit package, none of which live under academic-api/.
-        docker buildx build \
-          --build-arg BUILDKIT_INLINE_CACHE=1 \
-          --tag academic-api:ci \
-          --file academic-api/Dockerfile \
-          .
-      else
-        echo "TODO Phase 4: skipped (not yet implemented)"
-      fi
+      docker buildx build \
+        --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --tag academic-api:ci \
+        --file academic-api/Dockerfile \
+        .
 
 build:web:
   # Phase 5 — academic-web image
@@ -205,18 +168,14 @@ build:web:
   rules: *rules-test
   script:
     - |
-      if [ -f academic-web/Dockerfile ]; then
-        docker buildx build \
-          --build-arg BUILDKIT_INLINE_CACHE=1 \
-          --tag academic-web:ci \
-          ./academic-web
-      else
-        echo "TODO Phase 5: skipped (not yet implemented)"
-      fi
+      docker buildx build \
+        --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --tag academic-web:ci \
+        ./academic-web
 
 # -----------------------------------------------------------------------------
 # DEPLOY — GitLab CI over Tailscale SSH (design/06-infrastructure.md §6.4)
-# Only on main; manual gate for now (safe at Phase 0/1).
+# Only on main; manual gate (host rollout is not yet verified).
 # Requires CI/CD variables: SSH_PRIVATE_KEY (masked deploy key), DEPLOY_USER,
 # LAPTOP_TS_IP. The runner must be able to reach LAPTOP_TS_IP (i.e. the runner
 # is on the tailnet or routes to it).
