@@ -5,6 +5,9 @@
 
   let { currentPath, children }: { currentPath: string; children: Snippet } = $props();
 
+  const workspaceItems = $derived(navItems.filter((item) => item.group === 'workspace'));
+  const manageItems = $derived(navItems.filter((item) => item.group === 'manage'));
+
   function isActive(path: string): boolean {
     if (path === '/') return currentPath === '/' || currentPath === '/dashboard';
     return currentPath === path || currentPath.startsWith(`${path}/`);
@@ -23,14 +26,14 @@
 
     <nav class="nav-group" aria-label="Primary">
       <span class="nav-label">Workspace</span>
-      {#each navItems.slice(0, 5) as item}
+      {#each workspaceItems as item}
         <a class="nav-link" class:active={isActive(item.path)} href={`#${item.path}`}>
           <Icon name={item.icon as ComponentProps<typeof Icon>['name']} size={17} class="nav-icon" />
           <span>{item.label}</span>
         </a>
       {/each}
       <span class="nav-label">Manage</span>
-      {#each navItems.slice(5) as item}
+      {#each manageItems as item}
         <a class="nav-link" class:active={isActive(item.path)} href={`#${item.path}`}>
           <Icon name={item.icon as ComponentProps<typeof Icon>['name']} size={17} class="nav-icon" />
           <span>{item.label}</span>

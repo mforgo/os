@@ -97,24 +97,49 @@
     job = null;
     const filename = apkgFile.name;
     try {
-      const imported = await api.importApkg(apkgFile);
-      result = imported;
+      const queued = await api.importApkg(apkgFile);
+      result = { ...queued, merged: {} };
       saveHistory({
-        job_id: imported.job_id,
+        job_id: queued.job_id,
         at: new Date().toISOString(),
         filename,
-        status: imported.status,
-        merged: imported.merged,
+        status: queued.status,
+        merged: {},
       });
-      try {
-        job = await api.importJob(imported.job_id);
-      } catch {
-        // Job records are process-local and may already have rolled out of memory.
+
+      // .apkg imports are genuinely asynchronous now: poll until the durable
+      // job run reaches a terminal state instead of assuming the upload did it.
+      let final: ImportJob | null = null;
+      for (let attempt = 0; attempt < 375; attempt += 1) {
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 800));
+        final = await api.importJob(queued.job_id);
+        job = final;
+        if (final.status === 'completed' || final.status === 'failed') break;
       }
-      const total = Object.values(imported.merged).reduce(
-        (sum, value) => sum + Number(value || 0),
-        0,
-      );
+      if (!final) throw new Error('Import did not report a final status in time.');
+
+      if (final.status === 'failed') {
+        result = { ...queued, status: 'failed', merged: {} };
+        saveHistory({
+          job_id: queued.job_id,
+          at: new Date().toISOString(),
+          filename,
+          status: final.status,
+          merged: {},
+        });
+        throw new Error(final.error || 'Import job failed.');
+      }
+
+      const merged = final.merged ?? {};
+      result = { ...queued, status: final.status, merged };
+      saveHistory({
+        job_id: queued.job_id,
+        at: new Date().toISOString(),
+        filename,
+        status: final.status,
+        merged,
+      });
+      const total = Object.values(merged).reduce((sum, value) => sum + Number(value || 0), 0);
       toasts.success(
         total > 0
           ? `Import complete — ${plural(total, 'record')} merged.`

@@ -1,5 +1,7 @@
 export type RouteName =
   | 'dashboard'
+  | 'study'
+  | 'skills'
   | 'review'
   | 'decks'
   | 'cards'
@@ -19,6 +21,8 @@ export interface Route {
 const ROUTES: Record<string, RouteName> = {
   '/': 'dashboard',
   '/dashboard': 'dashboard',
+  '/study': 'study',
+  '/skills': 'skills',
   '/review': 'review',
   '/decks': 'decks',
   '/cards': 'cards',
@@ -68,14 +72,24 @@ export const router = {
   },
 };
 
-export const navItems: { path: string; label: string; route: RouteName; icon: string }[] = [
-  { path: '/', label: 'Overview', route: 'dashboard', icon: 'home' },
-  { path: '/review', label: 'Review', route: 'review', icon: 'layers' },
-  { path: '/decks', label: 'Decks', route: 'decks', icon: 'stack' },
-  { path: '/cards', label: 'Cards', route: 'cards', icon: 'cards' },
-  { path: '/analytics', label: 'Analytics', route: 'analytics', icon: 'chart' },
-  { path: '/import', label: 'Import', route: 'import', icon: 'upload' },
-  { path: '/mff', label: 'MFF', route: 'mff', icon: 'school' },
-  { path: '/export', label: 'Export', route: 'export', icon: 'archive' },
-  { path: '/admin', label: 'Admin', route: 'admin', icon: 'settings' },
+export interface NavItem {
+  path: string;
+  label: string;
+  route: RouteName;
+  icon: string;
+  group: 'workspace' | 'manage';
+}
+
+export const navItems: NavItem[] = [
+  { path: '/', label: 'Overview', route: 'dashboard', icon: 'home', group: 'workspace' },
+  { path: '/study', label: 'Study', route: 'study', icon: 'spark', group: 'workspace' },
+  { path: '/skills', label: 'Skills', route: 'skills', icon: 'award', group: 'workspace' },
+  { path: '/review', label: 'Review', route: 'review', icon: 'layers', group: 'workspace' },
+  { path: '/decks', label: 'Decks', route: 'decks', icon: 'stack', group: 'workspace' },
+  { path: '/cards', label: 'Cards', route: 'cards', icon: 'cards', group: 'workspace' },
+  { path: '/analytics', label: 'Analytics', route: 'analytics', icon: 'chart', group: 'workspace' },
+  { path: '/import', label: 'Import', route: 'import', icon: 'upload', group: 'manage' },
+  { path: '/mff', label: 'MFF', route: 'mff', icon: 'school', group: 'manage' },
+  { path: '/export', label: 'Export', route: 'export', icon: 'archive', group: 'manage' },
+  { path: '/admin', label: 'Admin', route: 'admin', icon: 'settings', group: 'manage' },
 ];

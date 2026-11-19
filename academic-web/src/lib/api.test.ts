@@ -28,6 +28,32 @@ describe('ApiClient', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/decks?limit=50', expect.anything());
   });
 
+  it('queues apkg imports and polls their job status', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ status: 'queued', job_id: 'job-1' }, 202))
+      .mockResolvedValueOnce(
+        json({
+          job_id: 'job-1',
+          status: 'completed',
+          kind: 'apkg',
+          merged: { decks: 1, cards: 4 },
+        }),
+      );
+    const client = new ApiClient({
+      baseUrl: '/api/v1',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const queued = await client.importApkg(new File(['x'], 'sample.apkg'));
+    const final = await client.importJob(queued.job_id);
+
+    expect(queued).toEqual({ status: 'queued', job_id: 'job-1' });
+    expect(final.merged).toEqual({ decks: 1, cards: 4 });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/import/apkg');
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/import/job-1');
+  });
+
   it('lists available card tags for the Review menu', async () => {
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
       json({

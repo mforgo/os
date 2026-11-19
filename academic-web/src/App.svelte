@@ -16,6 +16,8 @@
   import Mff from './views/Mff.svelte';
   import NotFound from './views/NotFound.svelte';
   import Review from './views/Review.svelte';
+  import Skills from './views/Skills.svelte';
+  import Study from './views/Study.svelte';
 
   const route = $derived(router.current);
 
@@ -46,6 +48,10 @@
   <AppShell currentPath={route.path}>
     {#if route.name === 'dashboard'}
       <Dashboard />
+    {:else if route.name === 'study'}
+      <Study />
+    {:else if route.name === 'skills'}
+      <Skills />
     {:else if route.name === 'review'}
       <Review />
     {:else if route.name === 'decks'}

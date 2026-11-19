@@ -31,6 +31,8 @@ import type {
   SisGrade,
   SisGradePage,
   SisImportResult,
+  SkillNode,
+  SkillTree,
 } from './types';
 
 export const UNAUTHORIZED_EVENT = 'academic:unauthorized';
@@ -436,6 +438,16 @@ export class ApiClient {
       tags: tagParam(options.tags),
       tag_match: options.tagMatch,
     });
+  }
+
+  /** Read-only full skill tree with derived statuses and gate progress. */
+  getSkillTree(): Promise<SkillTree> {
+    return this.get<SkillTree>('/skills');
+  }
+
+  /** Read-only detail for one skill node, in the same shape as the tree. */
+  getSkillNode(nodeId: string): Promise<SkillNode> {
+    return this.get<SkillNode>(`/skills/${encodeURIComponent(nodeId)}`);
   }
 
   /** One-way tree→deck mint; repeated calls return the existing card. */

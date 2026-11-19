@@ -144,6 +144,92 @@ export interface DayPlan {
   tag_match?: 'all' | 'any';
 }
 
+/** Derived status of a skill node: gate met, prereqs satisfied, or blocked. */
+export type SkillNodeStatus = 'mastered' | 'available' | 'locked';
+
+export type SkillNodeKind = 'concept' | 'skill' | 'checkpoint';
+
+export type SkillCheckpointStatus = 'passed' | 'failed' | 'not-attempted';
+
+export interface SkillProblem {
+  id: string;
+  stars: number;
+  solved: boolean;
+  solved_at: string | null;
+  statement: string;
+  solution: string;
+  solution_provenance: string;
+  solution_source: string;
+}
+
+export interface SkillGate {
+  min_solved: number | null;
+  min_stars: number | null;
+  checkpoint: string | null;
+}
+
+export interface SkillNodeProgress {
+  solved: number;
+  stars: number;
+  required_solved: number | null;
+  required_stars: number | null;
+  met: boolean;
+  checkpoint_status: SkillCheckpointStatus | null;
+  score: number | null;
+  max_score: number | null;
+  attempted_at: string | null;
+  note: string;
+}
+
+export interface SkillNode {
+  id: string;
+  branch: string;
+  name: string;
+  tags: string[];
+  kind: SkillNodeKind;
+  prereq: string[];
+  unlock: string[];
+  gate: SkillGate;
+  sources: unknown[];
+  problems: SkillProblem[];
+  status: SkillNodeStatus;
+  progress: SkillNodeProgress;
+}
+
+export interface SkillBranch {
+  id: string;
+  title: string;
+  description: string;
+  data_version: number;
+  synced_at: string;
+  node_count: number;
+  counts: Record<SkillNodeStatus, number>;
+}
+
+export interface SkillEdge {
+  source: string;
+  target: string;
+}
+
+export interface SkillSummary {
+  nodes: number;
+  mastered: number;
+  available: number;
+  locked: number;
+  solved_problems: number;
+  checkpoints_passed: number;
+  branches: number;
+  edges: number;
+}
+
+/** Read-only tree snapshot; statuses and gate progress are derived server-side. */
+export interface SkillTree {
+  branches: SkillBranch[];
+  nodes: SkillNode[];
+  edges: SkillEdge[];
+  summary: SkillSummary;
+}
+
 export interface MintedCard extends Card {
   created: boolean;
   created_at?: string;
@@ -153,14 +239,19 @@ export interface ImportJob {
   job_id: string;
   status: string;
   kind: string;
-  summary: Record<string, unknown>;
-  recorded_at: string;
+  summary?: Record<string, unknown>;
+  recorded_at?: string;
+  run_id?: number | null;
+  run_status?: string | null;
+  error?: string | null;
+  log?: unknown;
+  merged?: Record<string, number>;
 }
 
 export interface ApkgImportResult {
   status: string;
   job_id: string;
-  merged: Record<string, number>;
+  merged?: Record<string, number>;
 }
 
 export interface Attachment {
