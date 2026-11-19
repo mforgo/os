@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable
@@ -21,11 +22,21 @@ class JobError(Exception):
 
 @dataclass
 class JobContext:
-    """Context passed to jobs."""
+    """Context passed to jobs.
+
+    ``payload`` carries immutable arguments for asynchronously enqueued jobs
+    (e.g. the staged upload path of an apkg import). It is copied into the
+    worker's context by :func:`enqueue_job`, so the request thread may return
+    while the worker still needs the data.
+    """
 
     config: Any = None
     get_db: Callable[[str], sqlite3.Connection] | None = None
     logger: logging.Logger | None = None
+    payload: dict[str, Any] = field(default_factory=dict)
+    # Flask app for jobs that need a request/app context (e.g. scheduled
+    # exports); set by the scheduler/enqueue helper, never by HTTP clients.
+    app: Any | None = None
 
     def __post_init__(self) -> None:
         if self.get_db is None:
@@ -262,3 +273,163 @@ def run_job_now(
             except Exception:
                 pass
         return JobResult(ok=False, summary=err_msg, counters={}, run_id=run_id)
+
+
+# ---------------------------------------------------------------------------
+# Asynchronous enqueueing
+# ---------------------------------------------------------------------------
+
+
+def enqueue_job(
+    name: str,
+    *,
+    run_key: str,
+    ctx: JobContext | None = None,
+    registry: JobRegistry | None = None,
+    payload: dict[str, Any] | None = None,
+    app: Any | None = None,
+) -> int | None:
+    """Queue one job run and execute it on a daemon thread.
+
+    The ``job_runs`` row is created *synchronously* with status ``queued``
+    (keyed by ``run_key``), so callers can return a job id immediately and
+    poll it. The worker pushes the row to ``running`` via
+    :func:`run_job_now`, which also records the summary/error in
+    ``job_runs``/``job_logs``. A supplied Flask ``app`` is re-entered with
+    ``app.app_context()`` in the worker: per-request DB handles live on
+    Flask's ``g``, so the worker needs its own app context to see the same
+    data directory.
+
+    Returns the ``job_runs.id`` for the queued row, or ``None`` when the jobs
+    DB is unavailable (the worker still runs, just without persistence).
+    """
+    base_ctx = ctx or JobContext()
+
+    conn = _get_jobs_db(base_ctx)
+    run_id: int | None = None
+    if conn is not None:
+        try:
+            job_pk = _ensure_job_row(conn, name)
+            existing = conn.execute(
+                "SELECT id FROM job_runs WHERE job_name = ? AND run_key = ? "
+                "ORDER BY id DESC LIMIT 1",
+                (name, run_key),
+            ).fetchone()
+            if existing is not None:
+                try:
+                    run_id = int(existing["id"])  # type: ignore
+                except Exception:
+                    run_id = int(existing[0])  # type: ignore
+                conn.execute(
+                    "UPDATE job_runs SET status = 'queued', attempt = attempt + 1, "
+                    "started_at = NULL, finished_at = NULL, error = NULL WHERE id = ?",
+                    (run_id,),
+                )
+            else:
+                cur = conn.execute(
+                    "INSERT INTO job_runs (job_id, job_name, run_key, status, attempt, created_at) "
+                    "VALUES (?, ?, ?, 'queued', 1, ?)",
+                    (job_pk, name, run_key, _utcnow_iso()),
+                )
+                run_id = int(cur.lastrowid)
+            conn.commit()
+        except Exception:
+            run_id = None
+
+    def _worker() -> None:
+        # Imported here to keep `app.jobs.registry` importable without the
+        # tasks module (which imports this module).
+        from contextlib import nullcontext
+
+        nonlocal registry
+        if registry is None:
+            if app is not None:
+                registry = app.extensions.get("academic_jobs_registry")
+            if registry is None:
+                from .tasks import register_default_jobs
+
+                registry = JobRegistry()
+                register_default_jobs(registry)
+                if app is not None:
+                    app.extensions["academic_jobs_registry"] = registry
+
+        app_ctx = app.app_context() if app is not None else nullcontext()
+        with app_ctx:
+            worker_ctx = JobContext(
+                config=(
+                    app.config.get("ACADEMIC_API")
+                    if app is not None and hasattr(app, "config")
+                    else None
+                )
+                or base_ctx.config,
+                get_db=base_ctx.get_db or get_db,
+                logger=base_ctx.logger,
+                payload=dict(payload or {}),
+                app=app if app is not None else base_ctx.app,
+            )
+            try:
+                run_job_now(
+                    registry, name, ctx=worker_ctx, force=True, run_key=run_key
+                )
+            except Exception:  # pragma: no cover - run_job_now normally absorbs
+                logger = worker_ctx.logger or logging.getLogger("academic.jobs")
+                logger.exception("Queued job %s failed before completion", name)
+
+    threading.Thread(
+        target=_worker, name=f"job-{name}-{run_key[:8]}", daemon=True
+    ).start()
+    return run_id
+
+
+def get_job_run(
+    name: str, run_key: str, ctx: JobContext | None = None
+) -> dict[str, Any] | None:
+    """Latest persisted run for ``(name, run_key)`` as a dict, or ``None``."""
+    conn = _get_jobs_db(ctx or JobContext())
+    if conn is None:
+        return None
+    try:
+        row = conn.execute(
+            "SELECT id, status, attempt, started_at, finished_at, error "
+            "FROM job_runs WHERE job_name = ? AND run_key = ? ORDER BY id DESC LIMIT 1",
+            (name, run_key),
+        ).fetchone()
+    except Exception:
+        return None
+    if row is None:
+        return None
+    return {
+        "id": row["id"] if hasattr(row, "keys") else row[0],
+        "status": row["status"] if hasattr(row, "keys") else row[1],
+        "attempt": row["attempt"] if hasattr(row, "keys") else row[2],
+        "started_at": row["started_at"] if hasattr(row, "keys") else row[3],
+        "finished_at": row["finished_at"] if hasattr(row, "keys") else row[4],
+        "error": row["error"] if hasattr(row, "keys") else row[5],
+    }
+
+
+def get_job_run_logs(
+    run_id: int, ctx: JobContext | None = None, *, limit: int = 5
+) -> list[dict[str, Any]]:
+    """Last ``limit`` log entries of a run, oldest first."""
+    conn = _get_jobs_db(ctx or JobContext())
+    if conn is None:
+        return []
+    try:
+        rows = conn.execute(
+            "SELECT ts, level, message FROM job_logs WHERE run_id = ? "
+            "ORDER BY id DESC LIMIT ?",
+            (run_id, max(1, int(limit))),
+        ).fetchall()
+    except Exception:
+        return []
+    out = [
+        {
+            "ts": row["ts"] if hasattr(row, "keys") else row[0],
+            "level": row["level"] if hasattr(row, "keys") else row[1],
+            "message": row["message"] if hasattr(row, "keys") else row[2],
+        }
+        for row in rows
+    ]
+    out.reverse()
+    return out

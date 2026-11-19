@@ -822,25 +822,67 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
             "grades": {"type": "array", "items": {"type": "object", "additionalProperties": True}},
         },
     },
+    "ApkgImportAccepted": {
+        "type": "object",
+        "description": "Acknowledgement of a queued .apkg import (design/05 §5.3).",
+        "required": ["status", "job_id"],
+        "properties": {
+            "status": {"type": "string", "examples": ["queued"]},
+            "job_id": {
+                "type": "string",
+                "description": "Poll `GET /import/{job_id}` with this id.",
+            },
+        },
+    },
     "ApkgImportResult": {
         "type": "object",
-        "description": "Result of an .apkg import (rows copied per table).",
-        "required": ["status", "job_id", "merged"],
+        "description": "Completion summary of an .apkg import (rows copied per table).",
+        "required": ["merged"],
         "properties": {
-            "status": {"type": "string", "examples": ["ok"]},
-            "job_id": {"type": "string"},
             "merged": {"type": "object", "additionalProperties": {"type": "integer"}},
         },
     },
     "ImportJob": {
         "type": "object",
-        "description": "A finished import job (process-local registry).",
-        "required": ["job_id", "status", "kind", "summary", "recorded_at"],
+        "description": (
+            "Import job status. .apkg imports are asynchronous and report "
+            "`queued` → `running` → `completed`/`failed` from jobs.db; "
+            "synchronous SIS/OWL imports report `completed` from the "
+            "process-local registry."
+        ),
+        "required": ["job_id", "status", "kind"],
         "properties": {
             "job_id": {"type": "string"},
-            "status": {"type": "string", "examples": ["completed"]},
-            "kind": {"type": "string", "examples": ["apkg", "sis", "recodex"]},
+            "status": {
+                "type": "string",
+                "enum": ["queued", "running", "completed", "failed"],
+                "examples": ["completed"],
+            },
+            "kind": {"type": "string", "examples": ["apkg", "sis", "recodex", "owl"]},
+            "run_id": {"type": "integer", "description": "jobs.db job_runs id (async imports)."},
+            "run_status": {
+                "type": "string",
+                "description": "Raw job_runs.status for async imports.",
+                "examples": ["succeeded"],
+            },
+            "error": {
+                "type": ["string", "null"],
+                "description": "Failure detail for a failed async import.",
+            },
+            "log": {
+                "type": "array",
+                "description": "Last job log entries (included on failure).",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "ts": {"type": "string"},
+                        "level": {"type": "string"},
+                        "message": {"type": "string"},
+                    },
+                },
+            },
             "summary": {"type": "object", "additionalProperties": True},
+            "merged": {"type": "object", "additionalProperties": {"type": "integer"}},
             "recorded_at": {"type": "string"},
         },
     },
@@ -1842,23 +1884,27 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
     ),
     # -- imports -----------------------------------------------------------
     ("/api/v1/import/<job_id>", "GET"): RouteDoc(
-        summary="Read the status of an import job",
+        summary="Poll the status of an import job",
         description=(
-            "Imports run synchronously, so a record exists only after the work finished "
-            "(status `completed`). Failed imports leave no record."
+            "For queued .apkg imports this reads the durable jobs.db run and reports "
+            "`queued` → `running` → `completed`/`failed`, including `error` and a short "
+            "`log` tail on failure. Synchronous SIS/OWL imports return their completed "
+            "process-local record."
         ),
         tags=("imports",),
         responses={
-            "200": _json_response("The import job record.", _ref("ImportJob")),
+            "200": _json_response("The import job status.", _ref("ImportJob")),
             "404": _error_response("No import job with this id."),
             "503": _error_response("The database is unavailable."),
         },
     ),
     ("/api/v1/import/apkg", "POST"): RouteDoc(
-        summary="Import an Anki .apkg file",
+        summary="Queue an Anki .apkg import",
         description=(
-            "Uploads an .apkg archive, exports it through the `apkg2fsrs` CLI and merges the "
-            "result into cards.db in one transaction. Re-importing the same deck is idempotent."
+            "Validates the upload (zip shape, apkg2fsrs availability), stages it, and enqueues "
+            "the manual-only `apkg_import` job. The worker runs `apkg2fsrs export-sql` and merges "
+            "the result into cards.db in one transaction (re-imports stay idempotent). Poll "
+            "`GET /import/{job_id}` for progress, `merged` counts, or failure detail."
         ),
         tags=("imports",),
         request_body={
@@ -1876,7 +1922,7 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
             },
         },
         responses={
-            "200": _json_response("The import finished — `merged` counts rows per table.", _ref("ApkgImportResult")),
+            "202": _json_response("The import was queued; poll using `job_id`.", _ref("ApkgImportAccepted")),
             "400": _error_response("Missing file, missing filename, or an invalid (non-zip) archive."),
             "503": _error_response("The database or the apkg2fsrs binary is unavailable."),
         },

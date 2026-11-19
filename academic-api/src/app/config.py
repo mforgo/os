@@ -14,6 +14,12 @@ environment and mirror `mffkit.sis.SisConfig` when mffkit is importable
 (design/01 §1.5 — mffkit ↔ api contract), falling back to direct env reads
 so the app imports cleanly before/without mffkit.
 
+FSRS extension flags (`FSRSX_ENABLE_RT`, `FSRSX_INTERLEAVE_WITH_SIBLINGS`) are
+opt-in knobs for design/02's fsrsx extras (short-term/realtime scheduling and
+sibling-aware session planning). They default to OFF so the served behaviour
+stays identical until an operator enables them, and they are exposed via
+``AppConfig.public_flags`` for ``GET /admin/config``.
+
 Lifecycle switches (not feature flags): `ACADEMIC_API_ENABLE_SCHEDULER`
 gates the APScheduler background thread the app factory starts
 (design/08 Phase 4 task 3). It is ON for the served app and OFF in
@@ -80,6 +86,12 @@ class AppConfig:
       (default ON for the served app). :meth:`test_config` turns it OFF so a
       test app starts with an empty ``courses`` table and the study tests
       seed explicitly.
+    - ``fsrsx_enable_rt`` — enable fsrsx short-term/realtime ("same day")
+      scheduling output in optimizer/session planning (design/02 §4). Env
+      override: ``FSRSX_ENABLE_RT`` (default OFF).
+    - ``fsrsx_interleave_with_siblings`` — ask fsrsx to spread sibling cards
+      across a generated study session instead of clustering them (design/02
+      §3). Env override: ``FSRSX_INTERLEAVE_WITH_SIBLINGS`` (default OFF).
     """
 
     data_dir: Path
@@ -104,6 +116,11 @@ class AppConfig:
     # Boot-time seed of the personal study courses. Disabled in tests so the
     # ``courses`` table starts empty there (see app.study.seed).
     seed_study_courses: bool = True
+    # design/02 fsrsx extension flags. Both default OFF (safe defaults): the
+    # optimizer keeps its current long-term-only behaviour until an operator
+    # opts in, and tests never depend on the optional Rust bindings.
+    fsrsx_enable_rt: bool = False
+    fsrsx_interleave_with_siblings: bool = False
 
     @classmethod
     def from_env(cls) -> AppConfig:
@@ -133,10 +150,20 @@ class AppConfig:
                 else None
             ),
             seed_study_courses=_env_bool("ACADEMIC_API_SEED_STUDY", True),
+            fsrsx_enable_rt=_env_bool("FSRSX_ENABLE_RT", False),
+            fsrsx_interleave_with_siblings=_env_bool(
+                "FSRSX_INTERLEAVE_WITH_SIBLINGS", False
+            ),
         )
 
     @classmethod
-    def test_config(cls, tmp_path: Path | str) -> AppConfig:
+    def test_config(
+        cls,
+        tmp_path: Path | str,
+        *,
+        fsrsx_enable_rt: bool = False,
+        fsrsx_interleave_with_siblings: bool = False,
+    ) -> AppConfig:
         """Config rooted in a tmp dir for tests: debug on, no secrets.
 
         Data lives under ``tmp_path``; ``session_secret``/``pin`` stay empty
@@ -144,7 +171,8 @@ class AppConfig:
         The scheduler stays OFF: a background APScheduler thread per test app
         would make the suite flaky and slow. Course seeding is OFF too: tests
         that need the default courses seed them explicitly, and every other
-        test sees an empty ``courses`` table.
+        test sees an empty ``courses`` table. The fsrsx extension flags default
+        to OFF and can be opted into explicitly by tests.
         """
         return cls(
             data_dir=Path(tmp_path),
@@ -152,6 +180,8 @@ class AppConfig:
             tailscale_only=True,
             enable_scheduler=False,
             seed_study_courses=False,
+            fsrsx_enable_rt=fsrsx_enable_rt,
+            fsrsx_interleave_with_siblings=fsrsx_interleave_with_siblings,
         )
 
     @property
@@ -165,4 +195,6 @@ class AppConfig:
             "tailscale_only": self.tailscale_only,
             "sis_enabled": self.sis_enabled,
             "sis_automation": self.sis_automation,
+            "fsrsx_enable_rt": self.fsrsx_enable_rt,
+            "fsrsx_interleave_with_siblings": self.fsrsx_interleave_with_siblings,
         }

@@ -3,11 +3,13 @@
 Design: design/03 §3.2 (apkg → cards.db), §3.3.1 (ReCodEx read-only sync →
 grades.db), §3.3.2 (SIS manual import → grades.db).
 
-All import operations run synchronously inside the request. Completed jobs
-are tracked in the process-local registry ``_IMPORT_JOBS``: there is no
-durable import-job store (the meta.db schema is read-only for this
-workstream), so ``GET /import/<job_id>`` returns 404 for jobs recorded by
-an earlier process and 200 only for jobs completed by this one.
+SIS/OWL imports still run synchronously and are recorded in the
+process-local registry ``_IMPORT_JOBS``. The heavier .apkg ingest is queued
+as the manual-only ``apkg_import`` job: after cheap validation (zip shape,
+binary availability) the endpoint returns 202 with a job id, and the worker
+runs apkg2fsrs + the cards.db merge on a background thread. Its progress is
+durable in ``jobs.db.job_runs``/``job_logs`` and visible through
+``GET /import/<job_id>`` as ``queued`` → ``running`` → ``completed``/``failed``.
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from flask import Blueprint, request
+from flask import Blueprint, current_app, request
 
 from app.errors import ApiError, NotFoundError, UnavailableError, ValidationProblem, error_response
 
@@ -36,6 +38,19 @@ try:
     from app.db import get_db
 except ImportError:
     get_db = None
+
+try:
+    from app.jobs.registry import (
+        JobContext,
+        enqueue_job,
+        get_job_run,
+        get_job_run_logs,
+    )
+except ImportError:  # pragma: no cover - jobs subsystem is optional at import time
+    enqueue_job = None  # type: ignore[assignment]
+    get_job_run = None  # type: ignore[assignment]
+    get_job_run_logs = None  # type: ignore[assignment]
+    JobContext = None  # type: ignore[assignment,misc]
 
 imports_bp = Blueprint("imports", __name__)
 
@@ -58,6 +73,9 @@ _IMPORT_SCHEMA = "apkg_import"
 #: Seconds ``apkg2fsrs export-sql`` may run before the import gives up.
 _APKG_EXPORT_TIMEOUT = 300
 
+#: Registry job used for queued apkg imports (manual-only in tasks.py).
+_APKG_IMPORT_JOB = "apkg_import"
+
 #: Cap on process-local import-job records (oldest evicted first).
 _MAX_JOB_RECORDS = 256
 
@@ -79,12 +97,23 @@ def _handle_api_error(exc: ApiError):
 # ---------------------------------------------------------------------------
 
 
-def _record_job(kind: str, summary: dict[str, Any]) -> str:
-    """Record a finished synchronous import; returns its job id."""
-    job_id = uuid.uuid4().hex
+def _record_job(
+    kind: str,
+    summary: dict[str, Any],
+    *,
+    job_id: str | None = None,
+    status: str = "completed",
+) -> str:
+    """Record an import job; returns its id.
+
+    Synchronous imports call this with ``status='completed'`` (and no explicit
+    id); the apkg path creates a ``queued`` record up front and the worker
+    flips it to ``completed``/``failed`` through :func:`_finish_import_job`.
+    """
+    job_id = job_id or uuid.uuid4().hex
     _IMPORT_JOBS[job_id] = {
         "job_id": job_id,
-        "status": "completed",
+        "status": status,
         "kind": kind,
         "summary": summary,
         "recorded_at": datetime.now(timezone.utc).isoformat(),
@@ -92,6 +121,36 @@ def _record_job(kind: str, summary: dict[str, Any]) -> str:
     while len(_IMPORT_JOBS) > _MAX_JOB_RECORDS:
         _IMPORT_JOBS.pop(next(iter(_IMPORT_JOBS)))
     return job_id
+
+
+def _finish_import_job(
+    job_id: str,
+    kind: str,
+    summary: dict[str, Any],
+    *,
+    status: str = "completed",
+) -> None:
+    """Update an existing record (or insert one when the process restarted)."""
+    previous = _IMPORT_JOBS.get(job_id, {})
+    _IMPORT_JOBS[job_id] = {
+        "job_id": job_id,
+        "status": status,
+        "kind": previous.get("kind", kind),
+        "summary": summary,
+        "recorded_at": previous.get("recorded_at", datetime.now(timezone.utc).isoformat()),
+    }
+
+
+def _import_job_ctx() -> JobContext | None:
+    """JobContext for the enqueue helper (app/db handles from this request)."""
+    if JobContext is None:  # pragma: no cover - defensive
+        return None
+    return JobContext(
+        config=current_app.config.get("ACADEMIC_API"),
+        get_db=get_db,
+        logger=current_app.logger,
+        app=current_app._get_current_object(),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -194,7 +253,14 @@ def _export_failure_detail(proc: subprocess.CompletedProcess[str]) -> str:
 
 @imports_bp.route("/import/apkg", methods=["POST"])
 def import_apkg():
-    """Export the uploaded .apkg via apkg2fsrs and merge it into cards.db."""
+    """Validate an .apkg upload, enqueue apkg2fsrs + merge, return 202.
+
+    Only cheap, synchronous checks happen here (upload presence, zip shape,
+    binary availability) so client mistakes still produce 400/503. The actual
+    export and database merge run in the manual-only ``apkg_import`` job;
+    poll ``GET /import/<job_id>`` for ``queued``/``running``/``completed`` or
+    ``failed`` (with ``error``/``log`` detail).
+    """
     if get_db is None:
         raise ApiError("Database unavailable", code="unavailable", status_code=503)
 
@@ -206,45 +272,56 @@ def import_apkg():
         raise ValidationProblem("filename is required")
 
     data = f.read()
-    fd, tmp_path = tempfile.mkstemp(suffix=".apkg")
-    os.close(fd)
-    try:
-        with open(tmp_path, "wb") as out:
-            out.write(data)
+    job_id = uuid.uuid4().hex
 
-        # Local zip validation runs before the binary lookup so a bad
-        # upload is a 400 even on hosts without apkg2fsrs.
-        if not zipfile.is_zipfile(tmp_path):
+    # Stage the upload under the configured data dir: it must outlive the
+    # request so the worker can read it, and is removed by the job's finally.
+    cfg = current_app.config.get("ACADEMIC_API")
+    data_dir = getattr(cfg, "data_dir", None) or current_app.config.get("DATA_DIR")
+    staging_dir = Path(data_dir) if data_dir else Path(tempfile.gettempdir())
+    staging_dir = staging_dir / "imports"
+    staged_path: Path | None = None
+    try:
+        staging_dir.mkdir(parents=True, exist_ok=True)
+        staged_path = staging_dir / f"{job_id}.apkg"
+        staged_path.write_bytes(data)
+
+        # Zip validation runs before the binary lookup so a bad upload is a
+        # 400 even on hosts without apkg2fsrs.
+        if not zipfile.is_zipfile(staged_path):
             raise ValidationProblem("Invalid apkg file (not a zip)")
 
         binary = _find_apkg2fsrs()
-        with tempfile.TemporaryDirectory(prefix="apkg2fsrs-") as td:
-            export_path = Path(td) / "export.db"
-            try:
-                proc = subprocess.run(
-                    [str(binary), "export-sql", "--input", tmp_path, "--to", str(export_path)],
-                    capture_output=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    timeout=_APKG_EXPORT_TIMEOUT,
-                )
-            except subprocess.TimeoutExpired:
-                raise UnavailableError(f"apkg2fsrs export-sql timed out after {_APKG_EXPORT_TIMEOUT}s")
-            except OSError as e:
-                raise UnavailableError(f"apkg2fsrs binary not found: {e}")
-            if proc.returncode != 0:
-                raise ValidationProblem(_export_failure_detail(proc))
-            if not export_path.is_file():
-                raise UnavailableError("apkg2fsrs export-sql produced no database")
-            merged = merge_apkg_export(get_db("cards"), export_path)
-    finally:
-        try:
-            os.unlink(tmp_path)
-        except OSError:
-            pass
+    except Exception:
+        if staged_path is not None:
+            staged_path.unlink(missing_ok=True)
+        raise
 
-    job_id = _record_job("apkg", {"merged": merged})
-    return {"status": "ok", "job_id": job_id, "merged": merged}, 200
+    assert staged_path is not None  # set above unless validation raised
+    _record_job("apkg", {}, job_id=job_id, status="queued")
+    payload = {
+        "apkg_path": str(staged_path),
+        "binary_path": str(binary),
+        "job_id": job_id,
+        "filename": f.filename,
+    }
+    try:
+        if enqueue_job is None:
+            raise RuntimeError("jobs subsystem unavailable")
+        enqueue_job(
+            _APKG_IMPORT_JOB,
+            run_key=job_id,
+            ctx=_import_job_ctx(),
+            registry=current_app.extensions.get("academic_jobs_registry"),
+            payload=payload,
+            app=current_app._get_current_object(),
+        )
+    except Exception as e:
+        staged_path.unlink(missing_ok=True)
+        _finish_import_job(job_id, "apkg", {"error": str(e)}, status="failed")
+        raise ApiError(f"Failed to enqueue apkg import: {e}", code="internal_error", status_code=500)
+
+    return {"status": "queued", "job_id": job_id}, 202
 
 
 # ---------------------------------------------------------------------------
@@ -923,16 +1000,53 @@ def sync_owl():
 # ---------------------------------------------------------------------------
 
 
+#: job_runs.status -> public import-job status.
+_RUN_STATUS_TO_IMPORT_STATUS = {
+    "queued": "queued",
+    "running": "running",
+    "succeeded": "completed",
+    "failed": "failed",
+    "cancelled": "failed",
+}
+
+
 @imports_bp.route("/import/<job_id>", methods=["GET"])
 def get_import_status(job_id: str):
-    """Status of an import job completed by this process; 404 otherwise.
+    """Poll an import job.
 
-    Imports are synchronous, so a record exists only after its work
-    finished (status ``completed``); failed imports never get a record.
+    .apkg imports are asynchronous: their status comes from the durable
+    ``job_runs`` row (``queued`` → ``running`` → ``completed``/``failed``)
+    together with a short log tail and any error message. Synchronous
+    SIS/OWL jobs keep returning their process-local completed record.
     """
     if get_db is None:
         raise ApiError("Database unavailable", code="unavailable", status_code=503)
+
     record = _IMPORT_JOBS.get(job_id)
+    ctx = _import_job_ctx()
+    run = (
+        get_job_run(_APKG_IMPORT_JOB, job_id, ctx)
+        if get_job_run is not None
+        else None
+    )
+    if run is not None:
+        status = _RUN_STATUS_TO_IMPORT_STATUS.get(str(run.get("status")), str(run.get("status")))
+        result: dict[str, Any] = {
+            "job_id": job_id,
+            "status": status,
+            "kind": "apkg",
+            "run_id": run.get("id"),
+            "run_status": run.get("status"),
+            "error": run.get("error"),
+        }
+        if record is not None:
+            result["summary"] = record.get("summary")
+        if run.get("error") and get_job_run_logs is not None:
+            result["log"] = get_job_run_logs(int(run["id"]), ctx)
+        if status == "completed" and record is not None:
+            result["merged"] = (record.get("summary") or {}).get("merged", {})
+        return result, 200
+
     if record is None:
         raise NotFoundError(f"import job {job_id!r} not found")
     return dict(record), 200

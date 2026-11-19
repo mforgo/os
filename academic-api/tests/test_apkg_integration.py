@@ -11,6 +11,7 @@ Skips when the ``apkg2fsrs`` binary is not built on this host.
 from __future__ import annotations
 
 import shutil
+import time
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,20 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+def _wait_for_import(client, job_id: str, timeout: float = 15.0) -> dict:
+    """Poll the queued apkg job until the worker reports a final status."""
+    deadline = time.monotonic() + timeout
+    last: dict | None = None
+    while time.monotonic() < deadline:
+        response = client.get(f"/api/v1/import/{job_id}")
+        assert response.status_code == 200
+        last = response.get_json()
+        if last["status"] in ("completed", "failed"):
+            return last
+        time.sleep(0.02)
+    pytest.fail(f"apkg import job {job_id} did not finish (last status: {last})")
+
+
 def test_apkg_import_review_and_session_chain(tmp_path: Path):
     app = create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     init_db(app)
@@ -48,8 +63,11 @@ def test_apkg_import_review_and_session_chain(tmp_path: Path):
         data={"file": (FIXTURE.open("rb"), FIXTURE.name)},
         content_type="multipart/form-data",
     )
-    assert upload.status_code == 200
-    merged = upload.get_json()["merged"]
+    assert upload.status_code == 202
+    job_id = upload.get_json()["job_id"]
+    status = _wait_for_import(client, job_id)
+    assert status["status"] == "completed"
+    merged = status["merged"]
     assert merged["decks"] == 1
     assert merged["notes"] == 2
     assert merged["cards"] == 3

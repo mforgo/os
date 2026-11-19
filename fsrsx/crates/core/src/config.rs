@@ -1,8 +1,11 @@
 //! Scheduler configuration and feature flags.
 //!
-//! The defaults reproduce open-spaced-repetition/fsrs-rs behavior exactly;
-//! extension flags (`interleave_with_siblings`, `rt_weight`) are declared now
-//! but only take effect in later waves (design §2.2).
+//! The defaults reproduce open-spaced-repetition/fsrs-rs behavior exactly.
+//! Extension flags are opt-in (design §2.2): `interleave_with_siblings` is
+//! consumed by [`crate::SessionPlanner`] via `SessionPlannerConfig`, while
+//! `rt_weight` is carried on the sanitized scheduler config for the
+//! experimental reaction-time metrics/logging layer (design §2.6). Neither
+//! changes the reference scheduling math.
 
 /// Feature flags and knobs for a scheduler instance (design §2.2/§2.4).
 #[derive(Debug, Clone, PartialEq)]
@@ -13,11 +16,15 @@ pub struct SchedulerConfig {
     /// FSRS-6 short-term-memory formulas. When false, elapsed time is clamped
     /// to a minimum of one day for both state updates and intervals.
     pub enable_short_term: bool,
-    /// Wave-2 flag: disperse siblings sharing a `sibling_key` in a session.
-    /// Declared now; ignored by the core scheduler (default false).
+    /// Extension flag: disperse siblings sharing a `sibling_key` in a
+    /// session. Carried here for introspection; the core session planner
+    /// takes its own `SessionPlannerConfig` with the same flag (default
+    /// false).
     pub interleave_with_siblings: bool,
-    /// Wave-2 flag: weight of the reaction-time model (`duration_ms`).
-    /// Declared now; ignored by the core scheduler (default 0.0 = disabled).
+    /// Extension flag: weight of the experimental reaction-time model
+    /// (`duration_ms`). Kept on the sanitized scheduler config for RT
+    /// logging/metrics; it does not change the scheduling math (default
+    /// 0.0 = disabled).
     pub rt_weight: f64,
     /// Recall probability assumed when converting SM-2 state (Anki uses 0.9).
     pub sm2_retention: f64,

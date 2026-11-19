@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import weakref
 from datetime import datetime, timezone
 from typing import Any
 
@@ -127,6 +128,13 @@ def start_scheduler(app) -> BackgroundScheduler | None:
             register_default_jobs(registry)
             app.extensions["academic_jobs_registry"] = registry
         ctx = app.extensions.get("academic_jobs_ctx") or JobContext()
+        # Jobs that need Flask state (e.g. scheduled exports) reach the app
+        # through the context; a weak proxy avoids keeping the app (and its
+        # scheduler thread) alive after the owner drops it.
+        try:
+            ctx.app = weakref.proxy(app)
+        except TypeError:  # pragma: no cover - non-weakrefable custom app
+            ctx.app = None
         app.extensions["academic_jobs_ctx"] = ctx
         scheduler = build_scheduler(registry, ctx)
         app.extensions["academic_scheduler"] = scheduler

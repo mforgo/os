@@ -14,6 +14,7 @@ import io
 import json
 import os
 import sqlite3
+import time
 import zipfile
 from pathlib import Path
 
@@ -177,6 +178,20 @@ def _build_export_db(path: Path, rows: bool = True) -> None:
     conn.close()
 
 
+def _wait_for_import(client, job_id: str, timeout: float = 15.0) -> dict:
+    """Poll GET /import/<job_id> until the queued worker finishes."""
+    deadline = time.monotonic() + timeout
+    last: dict | None = None
+    while time.monotonic() < deadline:
+        response = client.get(f"/import/{job_id}")
+        assert response.status_code == 200
+        last = response.get_json()
+        if last["status"] in ("completed", "failed"):
+            return last
+        time.sleep(0.02)
+    pytest.fail(f"import job {job_id} did not finish (last status: {last})")
+
+
 # ---------------------------------------------------------------------------
 # apkg
 # ---------------------------------------------------------------------------
@@ -210,6 +225,30 @@ def test_apkg_import_junk_zip_returns_400(app, api_client):
     r = api_client.post("/import/apkg", data={"file": (bio, "test.apkg")})
     assert r.status_code == 400
     assert "apkg2fsrs" in r.get_json()["error"]["message"]
+
+
+def test_apkg_import_failure_is_reported_via_polling(app, api_client, tmp_path, monkeypatch):
+    """apkg2fsrs failures happen in the worker and surface through status."""
+    init_db(app)
+    binary = tmp_path / "failing-apkg2fsrs"
+    binary.write_text("#!/bin/sh\necho 'synthetic export failure' >&2\nexit 7\n")
+    binary.chmod(0o755)
+    monkeypatch.setenv("APKG2FSRS_BIN", str(binary))
+
+    bio = io.BytesIO()
+    with zipfile.ZipFile(bio, "w") as zf:
+        zf.writestr("collection.anki2", b"not really an anki db")
+    bio.seek(0)
+    r = api_client.post("/import/apkg", data={"file": (bio, "test.apkg")})
+    assert r.status_code == 202
+    job_id = r.get_json()["job_id"]
+
+    status = _wait_for_import(api_client, job_id)
+    assert status["status"] == "failed"
+    assert status["run_status"] == "failed"
+    assert "synthetic export failure" in status["error"]
+    assert status["log"]  # useful worker detail preserved in job_logs
+    assert not list((app.config["ACADEMIC_API"].data_dir / "imports").glob("*.apkg"))
 
 
 def test_merge_apkg_export_copies_all_tables_idempotently(app, tmp_path):
@@ -267,11 +306,14 @@ def test_apkg_end_to_end_with_repo_binary(app, api_client, tmp_path):
             return api_client.post("/import/apkg", data={"file": (io.BytesIO(fh.read()), "tiny.apkg")})
 
     r = _post()
-    assert r.status_code == 200
+    assert r.status_code == 202
     body = r.get_json()
-    assert body["status"] == "ok"
-    assert body["merged"]["cards"] == 1
-    assert body["merged"]["reviews_fsrs"] == 1
+    assert body["status"] == "queued"
+    job_id = body["job_id"]
+    first_status = _wait_for_import(api_client, job_id)
+    assert first_status["status"] == "completed"
+    assert first_status["merged"]["cards"] == 1
+    assert first_status["merged"]["reviews_fsrs"] == 1
 
     db = _open_db(app, "cards")
     try:
@@ -285,7 +327,9 @@ def test_apkg_end_to_end_with_repo_binary(app, api_client, tmp_path):
 
     # Idempotent re-import: same rows, no duplicates.
     r = _post()
-    assert r.status_code == 200
+    assert r.status_code == 202
+    second_status = _wait_for_import(api_client, r.get_json()["job_id"])
+    assert second_status["status"] == "completed"
     db = _open_db(app, "cards")
     try:
         second = {t: db.execute(f'SELECT count(*) FROM "{t}"').fetchone()[0] for t in imports_mod.APKG_MERGE_TABLES}
@@ -293,10 +337,11 @@ def test_apkg_end_to_end_with_repo_binary(app, api_client, tmp_path):
         db.close()
     assert second == first
 
-    status = api_client.get(f"/import/{body['job_id']}")
+    status = api_client.get(f"/import/{job_id}")
     assert status.status_code == 200
     assert status.get_json()["status"] == "completed"
     assert status.get_json()["kind"] == "apkg"
+    assert status.get_json()["run_status"] == "succeeded"
 
 
 # ---------------------------------------------------------------------------

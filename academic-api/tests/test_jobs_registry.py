@@ -9,8 +9,19 @@ def test_registry_registration_and_lookup():
     registry = JobRegistry()
     register_default_jobs(registry)
     names = set(registry.names())
-    for expected in ["mff_refresh", "optimizer", "backups", "exports", "health_ping"]:
+    for expected in [
+        "apkg_import",
+        "mff_refresh",
+        "optimizer",
+        "backups",
+        "exports",
+        "health_ping",
+    ]:
         assert expected in names
+    # The apkg import job is manual-only: queued by the endpoint, never fired
+    # by the background scheduler.
+    assert registry.get("apkg_import").enabled is False
+    assert registry.get("apkg_import").schedule is None
     job = registry.get("mff_refresh")
     assert job is not None
     assert job.name == "mff_refresh"

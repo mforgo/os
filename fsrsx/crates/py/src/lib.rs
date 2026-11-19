@@ -16,6 +16,10 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyType};
 
+/// Effective `rt_weight` when `Scheduler(enable_rt=True)` is used without an
+/// explicit `rt_weight`. RT metrics are logging/experimental (design §2.6).
+const DEFAULT_RT_WEIGHT: f64 = 0.15;
+
 // ---------------------------------------------------------------------------
 // Shared helpers (pure, unit-testable)
 // ---------------------------------------------------------------------------
@@ -291,11 +295,21 @@ impl PyCardState {
 
 /// FSRS-6 scheduler.
 ///
-/// ``Scheduler(desired_retention=0.9, enable_short_term=True, params=None)``
+/// ``Scheduler(desired_retention=0.9, enable_short_term=True, params=None,
+/// *, enable_rt=False, interleave_with_siblings=False, rt_weight=None)``
 ///
 /// `params` must be the 21 FSRS-6 weights (see ``Scheduler.default_params()``);
 /// non-conforming lengths raise `ValueError`. All scheduling work is
 /// delegated to `fsrsx-core`.
+///
+/// The last three arguments are keyword-only fsrsx extension flags
+/// (design §2.2/§2.6). They are additive: existing positional callers keep
+/// working unchanged. ``enable_rt=True`` selects a small default
+/// ``rt_weight`` unless one is given explicitly; both are stored in the
+/// sanitized core ``SchedulerConfig`` and readable via the matching
+/// properties / ``fsrsx_flags()``. Sibling interleaving is applied by the
+/// core session planner (which takes its own config), so the flag is
+/// carried here for introspection and forward compatibility.
 #[pyclass(name = "Scheduler", module = "fsrsx")]
 #[derive(Clone)]
 pub struct PyScheduler {
@@ -307,13 +321,18 @@ impl PyScheduler {
     /// Create a scheduler. `params` is an optional list of exactly
     /// ``len(Scheduler.default_params())`` (21) floats; out-of-range or
     /// non-finite values are clamped by core, a wrong length raises
-    /// `ValueError`.
+    /// `ValueError`. The keyword-only extension flags default to OFF so the
+    /// reference behaviour is unchanged.
     #[new]
-    #[pyo3(signature = (desired_retention = 0.9, enable_short_term = true, params = None))]
+    #[pyo3(signature = (desired_retention = 0.9, enable_short_term = true, params = None, *, enable_rt = false, interleave_with_siblings = false, rt_weight = None))]
+    #[allow(clippy::too_many_arguments)]
     fn new(
         desired_retention: f64,
         enable_short_term: bool,
         params: Option<Vec<f64>>,
+        enable_rt: bool,
+        interleave_with_siblings: bool,
+        rt_weight: Option<f64>,
     ) -> PyResult<Self> {
         let weights: [f64; PARAM_COUNT] = match params {
             None => DEFAULT_PARAMS,
@@ -324,14 +343,49 @@ impl PyScheduler {
                 ))
             })?,
         };
+        let rt_weight = match rt_weight {
+            Some(value) => value,
+            None if enable_rt => DEFAULT_RT_WEIGHT,
+            None => 0.0,
+        };
         let config = SchedulerConfig {
             desired_retention,
             enable_short_term,
+            interleave_with_siblings,
+            rt_weight,
             ..SchedulerConfig::default()
         };
         Ok(Self {
             inner: Fsrs6Scheduler::new(weights, config),
         })
+    }
+
+    /// True when a positive reaction-time weight is in effect (design §2.6).
+    #[getter]
+    fn enable_rt(&self) -> bool {
+        self.inner.config().rt_weight > 0.0
+    }
+
+    /// Whether sibling interleaving was requested for derived session plans.
+    #[getter]
+    fn interleave_with_siblings(&self) -> bool {
+        self.inner.config().interleave_with_siblings
+    }
+
+    /// Effective (sanitized) reaction-time weight; `0.0` means disabled.
+    #[getter]
+    fn rt_weight(&self) -> f64 {
+        self.inner.config().rt_weight
+    }
+
+    /// All fsrsx extension flags as a JSON-able dict (design §2.2).
+    fn fsrsx_flags(&self, py: Python<'_>) -> PyResult<Py<PyDict>> {
+        let out = PyDict::new(py);
+        out.set_item("enable_rt", self.enable_rt())?;
+        out.set_item("interleave_with_siblings", self.interleave_with_siblings())?;
+        out.set_item("rt_weight", self.rt_weight())?;
+        out.set_item("enable_short_term", self.inner.config().enable_short_term)?;
+        Ok(out.unbind())
     }
 
     /// The 21 default FSRS-6 parameters (classmethod).
@@ -478,14 +532,32 @@ mod tests {
 
     #[test]
     fn rejects_wrong_param_count() {
-        assert!(PyScheduler::new(0.9, true, Some(vec![0.1; 5])).is_err());
-        assert!(PyScheduler::new(0.9, true, Some(vec![0.1; 21])).is_ok());
-        assert!(PyScheduler::new(0.9, true, None).is_ok());
+        assert!(PyScheduler::new(0.9, true, Some(vec![0.1; 5]), false, false, None).is_err());
+        assert!(PyScheduler::new(0.9, true, Some(vec![0.1; 21]), false, false, None).is_ok());
+        assert!(PyScheduler::new(0.9, true, None, false, false, None).is_ok());
+    }
+
+    #[test]
+    fn extension_flags_are_stored_and_sanitized() {
+        let plain = PyScheduler::new(0.9, true, None, false, false, None).unwrap();
+        assert!(!plain.enable_rt());
+        assert!(!plain.interleave_with_siblings());
+        assert_eq!(plain.rt_weight(), 0.0);
+
+        let enabled = PyScheduler::new(0.9, true, None, true, true, None).unwrap();
+        assert!(enabled.enable_rt());
+        assert!(enabled.interleave_with_siblings());
+        assert_eq!(enabled.rt_weight(), DEFAULT_RT_WEIGHT);
+
+        let custom = PyScheduler::new(0.9, true, None, false, true, Some(-4.0)).unwrap();
+        assert!(!custom.enable_rt());
+        assert!(custom.interleave_with_siblings());
+        assert_eq!(custom.rt_weight(), 0.0); // negative weights clamp to off
     }
 
     #[test]
     fn schedule_new_card_has_positive_intervals() {
-        let sched = PyScheduler::new(0.9, true, None).unwrap();
+        let sched = PyScheduler::new(0.9, true, None, false, false, None).unwrap();
         let card = PyCardState::new(
             0.0,
             0.0,
@@ -506,7 +578,7 @@ mod tests {
 
     #[test]
     fn review_chain_new_good_then_lapse() {
-        let sched = PyScheduler::new(0.9, true, None).unwrap();
+        let sched = PyScheduler::new(0.9, true, None, false, false, None).unwrap();
         let new = PyCardState::new(0.0, 0.0, None, 0, 0, 0, "new").unwrap();
         let good = sched.review_ref(&new, 3, 0.0);
         assert_eq!(good.inner.state, CardStateKind::Review);
@@ -520,7 +592,7 @@ mod tests {
 
     #[test]
     fn sm2_non_finite_ease_is_none() {
-        let sched = PyScheduler::new(0.9, true, None).unwrap();
+        let sched = PyScheduler::new(0.9, true, None, false, false, None).unwrap();
         assert!(sched.memory_state_from_sm2(f64::NAN, 10, 0).unwrap().is_none());
         assert!(sched.memory_state_from_sm2(f64::INFINITY, 10, 0).unwrap().is_none());
         let state = sched

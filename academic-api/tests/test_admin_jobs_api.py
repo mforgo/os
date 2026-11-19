@@ -19,6 +19,8 @@ def test_admin_jobs_endpoints(tmp_path):
     # should have default jobs
     names = {j["name"] for j in data["jobs"]}
     assert "mff_refresh" in names
+    assert "apkg_import" in names  # manual-only queued job is registered too
+    assert next(j for j in data["jobs"] if j["name"] == "apkg_import")["enabled"] is False
     mff_refresh = next(j for j in data["jobs"] if j["name"] == "mff_refresh")
     assert mff_refresh["schedule"] == {"type": "cron", "hour": "*/6", "minute": 17}
 
