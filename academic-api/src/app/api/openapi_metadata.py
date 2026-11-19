@@ -262,6 +262,25 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
             "next_cursor": {"type": ["string", "null"]},
         },
     },
+    "CardTagList": {
+        "type": "object",
+        "description": "Distinct note tags available for session filtering (design/02/09).",
+        "required": ["tags", "deck_id"],
+        "properties": {
+            "tags": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["name", "card_count"],
+                    "properties": {
+                        "name": {"type": "string"},
+                        "card_count": {"type": "integer"},
+                    },
+                },
+            },
+            "deck_id": {"type": ["integer", "null"]},
+        },
+    },
     "CardCreate": {
         "type": "object",
         "required": ["deck_id"],
@@ -570,8 +589,15 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
             "sibling_key": {"type": ["string", "null"]},
             "tags": {
                 "oneOf": [
-                    {"type": "string", "description": "Space-separated tags, or comma-separated tag names that may contain spaces."},
-                    {"type": "array", "items": {"type": "string"}},
+                    {
+                        "type": "string",
+                        "description": "Space-separated tags, or comma-separated tag names that may contain spaces.",
+                    },
+                    {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Explicit tag names; each item may contain spaces (the Review menu sends this form).",
+                    },
                 ]
             },
             "tag_match": {"type": "string", "enum": ["all", "any"], "default": "all"},
@@ -1541,6 +1567,20 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
         responses={
             "200": _json_response("A page of cards.", _ref("CardList")),
             "400": _error_response("Invalid `deck_id` or cursor."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/cards/tags", "GET"): RouteDoc(
+        summary="List available note tags",
+        description=(
+            "Returns distinct note tags with per-card counts, optionally limited to one deck. "
+            "Powers the Review page tag menu; read-only and never writes cards or notes."
+        ),
+        tags=("cards",),
+        parameters=(_query("deck_id", {"type": "integer"}, "Only count tags in this deck."),),
+        responses={
+            "200": _json_response("The available tags and their counts.", _ref("CardTagList")),
+            "400": _error_response("Invalid `deck_id`."),
             "503": _error_response("The database is unavailable."),
         },
     ),

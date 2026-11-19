@@ -28,6 +28,30 @@ describe('ApiClient', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/decks?limit=50', expect.anything());
   });
 
+  it('lists available card tags for the Review menu', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+      json({
+        tags: [
+          { name: 'judo', card_count: 184 },
+          { name: 'Tachi-waza', card_count: 68 },
+        ],
+        deck_id: 1793553340384,
+      }),
+    );
+    const client = new ApiClient({
+      baseUrl: '/api/v1',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const menu = await client.listCardTags(1793553340384);
+
+    expect(menu.tags[0]).toEqual({ name: 'judo', card_count: 184 });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/cards/tags?deck_id=1793553340384',
+      expect.anything(),
+    );
+  });
+
   it('retries a failed GET and returns the next successful response', async () => {
     const fetchMock = vi
       .fn()

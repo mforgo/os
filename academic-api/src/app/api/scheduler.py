@@ -56,10 +56,12 @@ def _parse_tags(value: Any) -> tuple[str, ...]:
     if value is None:
         return ()
     if isinstance(value, (list, tuple)):
+        # A list is an explicit list of tag *names*, so one item may contain
+        # spaces ("tachi waza"). Commas inside an item still separate names.
         parts: list[str] = []
         for item in value:
             text = str(item)
-            parts.extend(text.split(",") if "," in text else text.split())
+            parts.extend(text.split(",") if "," in text else [text])
     elif isinstance(value, str):
         parts = value.split(",") if "," in value else value.split()
     else:

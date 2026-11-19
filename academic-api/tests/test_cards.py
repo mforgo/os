@@ -162,6 +162,35 @@ def test_list_cards_rejects_malformed_deck_filter(api: FlaskClient):
     assert r.status_code == 400
 
 
+def test_list_card_tags_counts_distinct_tags_and_honours_deck(app: Flask, api: FlaskClient):
+    deck_a = _create_deck(api, "A")
+    deck_b = _create_deck(api, "B")
+    _create_card(api, deck_a, flds="A1", tags="judo Tachi-waza")
+    _create_card(api, deck_a, flds="A2", tags="judo Tachi-waza theory")
+    _create_card(api, deck_b, flds="B1", tags=" math analysis ")
+
+    all_tags = api.get("/api/v1/cards/tags").get_json()["tags"]
+    assert all_tags == [
+        {"name": "judo", "card_count": 2},
+        {"name": "Tachi-waza", "card_count": 2},
+        {"name": "analysis", "card_count": 1},
+        {"name": "math", "card_count": 1},
+        {"name": "theory", "card_count": 1},
+    ]
+
+    scoped = api.get(f"/api/v1/cards/tags?deck_id={deck_b}")
+    assert scoped.status_code == 200
+    assert scoped.get_json() == {
+        "tags": [
+            {"name": "analysis", "card_count": 1},
+            {"name": "math", "card_count": 1},
+        ],
+        "deck_id": deck_b,
+    }
+
+    assert api.get("/api/v1/cards/tags?deck_id=abc").status_code == 400
+
+
 def test_get_card_joins_note_or_404(app: Flask, api: FlaskClient):
     deck_id = _create_deck(api, "D")
     card = _create_card(api, deck_id, flds="Q", tags="tagged")

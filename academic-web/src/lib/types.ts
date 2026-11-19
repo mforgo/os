@@ -40,6 +40,17 @@ export interface CardPage {
   next_cursor: string | null;
 }
 
+/** A distinct note tag offered in the Review page filter menu. */
+export interface CardTag {
+  name: string;
+  card_count: number;
+}
+
+export interface CardTagList {
+  tags: CardTag[];
+  deck_id: number | null;
+}
+
 /** Numeric FSRS lifecycle encoding: 0 New, 1 Review, 2 Relearning, 3 Learning. */
 export type CardLifecycle = 0 | 1 | 2 | 3;
 

@@ -193,6 +193,7 @@ def test_scheduler_session_filters_by_tags_inside_one_deck():
         assert queue_ids(tags="tachi waza,judo") == [judo_tachi]
         assert queue_ids(tags="tachi-waza") == [judo_tachi]
         assert queue_ids(tags="math analysis limits") == [math_limits]
+        assert queue_ids(tags=["tachi waza"]) == [judo_tachi]
         assert sorted(queue_ids(tags=["analysis", "limits"])) == [math_limits]
         assert sorted(queue_ids(tags="judo", tag_match="any")) == sorted([judo_tachi, judo_ne])
         assert queue_ids(tags="nothing-here") == []

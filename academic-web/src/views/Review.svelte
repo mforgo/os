@@ -10,13 +10,20 @@
   import { splitFields, tagsOf } from '../lib/flds';
   import { formatDuration, formatPercent, plural } from '../lib/format';
   import { decks } from '../lib/stores/decks.svelte';
-  import type { Card } from '../lib/types';
+  import type { Card, CardTag } from '../lib/types';
 
   type Phase = 'setup' | 'loading' | 'review' | 'summary' | 'empty';
 
   let phase = $state<Phase>('setup');
   let deckId = $state<number | null>(null);
-  let tagFilter = $state('');
+  let availableTags = $state<CardTag[]>([]);
+  let selectedTags = $state<string[]>([]);
+  let tagSearch = $state('');
+  let tagMenuOpen = $state(false);
+  let tagsLoading = $state(false);
+  let tagError = $state('');
+  let tagMenuRef = $state<HTMLDivElement | null>(null);
+  let tagLoadSeq = 0;
   let tagMatch = $state<'all' | 'any'>('all');
   let maxCards = $state(20);
   let easyDayFactor = $state(0.6);
@@ -58,13 +65,85 @@
       null,
     ),
   );
+  const tagQuery = $derived(tagSearch.trim().toLowerCase());
+  const filteredTags = $derived(
+    availableTags.filter(
+      (tag) =>
+        !selectedTags.some((name) => name.toLowerCase() === tag.name.toLowerCase()) &&
+        (!tagQuery || tag.name.toLowerCase().includes(tagQuery)),
+    ),
+  );
+  const customTag = $derived(tagSearch.trim());
+  const canAddCustomTag = $derived(
+    customTag.length > 0 &&
+      !availableTags.some((tag) => tag.name.toLowerCase() === customTag.toLowerCase()) &&
+      !selectedTags.some((name) => name.toLowerCase() === customTag.toLowerCase()),
+  );
+
+  async function loadTagMenu(requestedDeck: number | null): Promise<void> {
+    const loadId = ++tagLoadSeq;
+    tagsLoading = true;
+    tagError = '';
+    try {
+      const menu = await api.listCardTags(requestedDeck);
+      if (loadId !== tagLoadSeq) return;
+      availableTags = menu.tags;
+      const available = new Set(menu.tags.map((tag) => tag.name.toLowerCase()));
+      selectedTags = selectedTags.filter((name) => available.has(name.toLowerCase()));
+    } catch (failure) {
+      if (loadId !== tagLoadSeq) return;
+      availableTags = [];
+      tagError = errorMessage(failure);
+    } finally {
+      if (loadId === tagLoadSeq) tagsLoading = false;
+    }
+  }
+
+  // Re-read the menu whenever the deck selection changes; tags are deck-scoped.
+  $effect(() => {
+    void loadTagMenu(deckId);
+  });
+
+  function toggleTag(name: string): void {
+    const tag = name.trim();
+    if (!tag) return;
+    const existing = selectedTags.find((item) => item.toLowerCase() === tag.toLowerCase());
+    selectedTags = existing
+      ? selectedTags.filter((item) => item !== existing)
+      : [...selectedTags, tag];
+  }
+
+  function addCustomTag(): void {
+    if (!canAddCustomTag) return;
+    toggleTag(customTag);
+    tagSearch = '';
+  }
+
+  function tagCount(name: string): number | null {
+    return availableTags.find((tag) => tag.name.toLowerCase() === name.toLowerCase())?.card_count ?? null;
+  }
+
+  function closeTagMenu(event: MouseEvent): void {
+    if (
+      tagMenuOpen &&
+      event.target instanceof Node &&
+      tagMenuRef &&
+      !tagMenuRef.contains(event.target)
+    ) {
+      tagMenuOpen = false;
+    }
+  }
 
   onMount(() => {
     void decks.ensure();
+    window.addEventListener('click', closeTagMenu);
     const timer = window.setInterval(() => {
       clock = Date.now();
     }, 1000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.removeEventListener('click', closeTagMenu);
+      window.clearInterval(timer);
+    };
   });
 
   async function startSession(): Promise<void> {
@@ -76,7 +155,7 @@
         max_cards: maxCards,
         easy_day_factor: easyDayFactor,
         cooldown_seconds: 0,
-        tags: tagFilter.trim() || undefined,
+        tags: selectedTags.length ? selectedTags : undefined,
         tagMatch,
       });
       if (created.queue.length === 0) {
@@ -125,6 +204,10 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && tagMenuOpen) {
+      tagMenuOpen = false;
+      return;
+    }
     if (phase !== 'review') return;
     const target = event.target;
     if (
@@ -201,18 +284,77 @@
           <span class="hint">Leave on all decks for a mixed, interleaved session.</span>
         </label>
 
-        <label class="field">
+        <div class="field tag-field">
           <span class="label">Topic tags (optional)</span>
-          <input
-            class="input"
-            bind:value={tagFilter}
-            placeholder="judo tachi-waza  ·  math analysis limits"
-          />
+          <div class="tag-selector" bind:this={tagMenuRef}>
+            <button
+              class="input tag-trigger"
+              type="button"
+              aria-expanded={tagMenuOpen}
+              onclick={() => (tagMenuOpen = !tagMenuOpen)}
+            >
+              <span class:tag-placeholder={selectedTags.length === 0}>
+                {selectedTags.length ? selectedTags.join(' · ') : 'Choose from available tags…'}
+              </span>
+              <Icon name="chevron-down" size={15} />
+            </button>
+
+            {#if tagMenuOpen}
+              <div class="tag-popover">
+                <input
+                  class="input"
+                  bind:value={tagSearch}
+                  placeholder="Search tags…"
+                  aria-label="Search available tags"
+                />
+                <div class="tag-options">
+                  {#if tagsLoading}
+                    <p class="tag-empty"><Spinner size={14} /> Loading tags…</p>
+                  {:else if tagError}
+                    <p class="tag-empty tag-error">{tagError}</p>
+                  {:else if filteredTags.length === 0 && !canAddCustomTag}
+                    <p class="tag-empty">No matching tags.</p>
+                  {/if}
+
+                  {#each filteredTags as tag (tag.name)}
+                    <button class="tag-option" type="button" onclick={() => toggleTag(tag.name)}>
+                      <span>{tag.name}</span>
+                      <span class="badge">{tag.card_count}</span>
+                    </button>
+                  {/each}
+
+                  {#if canAddCustomTag}
+                    <button class="tag-option add-option" type="button" onclick={addCustomTag}>
+                      <span><Icon name="plus" size={13} /> Add “{customTag}”</span>
+                    </button>
+                  {/if}
+                </div>
+              </div>
+            {/if}
+          </div>
+
+          {#if selectedTags.length}
+            <div class="selected-tags">
+              {#each selectedTags as tag (tag)}
+                <button
+                  class="chip selected-tag"
+                  type="button"
+                  aria-label={`Remove ${tag}`}
+                  onclick={() => toggleTag(tag)}
+                >
+                  {tag}
+                  {#if tagCount(tag) !== null}<span class="badge">{tagCount(tag)}</span>{/if}
+                  <Icon name="x" size={12} />
+                </button>
+              {/each}
+            </div>
+          {/if}
+
           <span class="hint">
-            Space separates tags; use a comma for a name with spaces, e.g. “tachi waza,judo”.
-            Blank means every card in the selected deck(s).
+            Pick existing tags above, or type a new one to add it. “All listed tags” requires every
+            selection; “Any listed tag” broadens the slice. Blank means every card in the selected deck(s).
           </span>
-        </label>
+        </div>
 
         <label class="field">
           <span class="label">Tag match</span>
@@ -427,6 +569,101 @@
     grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.85fr);
     gap: 1rem;
     align-items: stretch;
+  }
+
+  .tag-selector {
+    position: relative;
+  }
+
+  .tag-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .tag-placeholder {
+    color: rgb(var(--muted));
+  }
+
+  .tag-popover {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 0.35rem);
+    left: 0;
+    right: 0;
+    padding: 0.5rem;
+    border: 1px solid rgb(var(--line));
+    border-radius: 0.8rem;
+    background: rgb(var(--surface));
+    box-shadow: 0 14px 38px rgb(23 31 27 / 0.16);
+  }
+
+  .tag-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    max-height: 14rem;
+    margin-top: 0.45rem;
+    overflow-y: auto;
+  }
+
+  .tag-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.4rem 0.5rem;
+    border: 0;
+    border-radius: 0.5rem;
+    color: rgb(var(--ink));
+    background: transparent;
+    font-size: 0.78rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .tag-option:hover {
+    background: rgb(var(--line) / 0.35);
+  }
+
+  .add-option {
+    color: rgb(var(--accent));
+  }
+
+  .add-option span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .tag-empty {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0.45rem 0.5rem;
+    color: rgb(var(--muted));
+    font-size: 0.75rem;
+  }
+
+  .tag-error {
+    color: rgb(var(--rose));
+  }
+
+  .selected-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.5rem;
+  }
+
+  .selected-tag {
+    cursor: pointer;
   }
 
   .ritual-panel {

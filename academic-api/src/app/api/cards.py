@@ -7,6 +7,9 @@ Contract (design/05 §5.3 ``/cards`` CRUD):
   LEFT JOIN, to its deck (``deck_name``; ``None`` for a detached card).
   Optional ``?deck_id=`` filter; keyset pagination on ``id`` (ascending);
   ``limit`` defaults to 50 and is clamped to 1..1000.
+- ``GET /cards/tags`` → 200 ``{"tags": [{"name", "card_count"}], "deck_id"}``.
+  The distinct note tags available for session filtering, optionally limited
+  to ``?deck_id=``. This powers the Review page's tag menu; it is read-only.
 - ``POST /cards`` → 201 with the real inserted card (same shape as GET).
   ``deck_id`` is required: missing/malformed → 400, a deck id that does not
   exist → 404. Creates the note (``flds``/``sfld``/``tags``/``model_id``,
@@ -173,6 +176,40 @@ def list_cards():
         _encode_cursor(page[-1]["id"], page[-1]["id"]) if len(rows) > limit else None
     )
     return {"cards": [_card_row(r) for r in page], "next_cursor": next_cursor}
+
+
+@cards_bp.route("/cards/tags", methods=["GET"])
+def list_card_tags():
+    """Return the distinct note tags usable for session filtering.
+
+    Counts are per card (not per note) and honour the optional ``deck_id``
+    filter, so the Review menu can show what a selected deck actually offers.
+    Tag text is returned verbatim; the scheduler normalises it when matching.
+    """
+    db = _require_db()
+    raw_deck_id = request.args.get("deck_id")
+    deck_filter: int | None = None
+    if raw_deck_id is not None:
+        try:
+            deck_filter = int(raw_deck_id)
+        except ValueError as exc:
+            raise ValidationProblem("deck_id must be an integer") from exc
+
+    rows = db.execute(
+        "SELECT n.tags FROM cards c JOIN notes n ON n.id = c.note_id "
+        "WHERE (? IS NULL OR c.deck_id = ?)",
+        (deck_filter, deck_filter),
+    ).fetchall()
+    counts: dict[str, int] = {}
+    for row in rows:
+        for token in str(row["tags"] or "").split():
+            counts[token] = counts.get(token, 0) + 1
+
+    tags = [
+        {"name": name, "card_count": count}
+        for name, count in sorted(counts.items(), key=lambda item: (-item[1], item[0].lower()))
+    ]
+    return {"tags": tags, "deck_id": deck_filter}
 
 
 @cards_bp.route("/cards", methods=["POST"])

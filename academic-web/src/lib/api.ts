@@ -5,6 +5,7 @@ import type {
   AuthStatus,
   Card,
   CardPage,
+  CardTagList,
   DayPlan,
   Deck,
   DeckPage,
@@ -303,6 +304,11 @@ export class ApiClient {
       cursor: options.cursor,
       deck_id: options.deckId,
     });
+  }
+
+  /** Distinct note tags (with counts) available for a session tag menu. */
+  listCardTags(deckId?: number | null): Promise<CardTagList> {
+    return this.get<CardTagList>('/cards/tags', { deck_id: deckId });
   }
 
   async listAllCards(deckId?: number | null): Promise<Card[]> {
