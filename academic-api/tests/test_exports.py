@@ -3,9 +3,11 @@
 Covers: the tar.zst container and its per-member zstd payloads, real archive
 contents for the ``fsrs`` scope, the CSV companions of the ``fsrs``/``grades``
 scopes, the ``vault:academic`` scope (including symlink-escape protection),
-non-empty archive with a real ``created_at``, manifest ``files[]``
-sha256/size consistency (including the self-referential ``manifest.json``
-entry), secret exclusion, and handling of an unsupported scope.
+user-selected ``vault:obsidian`` paths (traversal/missing-path rejection and
+secret-file filtering), the combined ``full`` scope, non-empty archive with a
+real ``created_at``, manifest ``files[]`` sha256/size consistency (including
+the self-referential ``manifest.json`` entry), secret exclusion, and handling
+of an unsupported scope.
 """
 
 from __future__ import annotations
@@ -30,6 +32,8 @@ from app.db import get_db, init_db
 # A distinctive value that must never leak into any export member.
 _SECRET_PIN = "PIN-SECRET-9f3a1c-DO-NOT-EXPORT"
 _SECRET_SESSION = "SESSION-SECRET-7b2e4d-DO-NOT-EXPORT"
+_SECRET_TOTP = "TOTP-SECRET-1a2b3c-DO-NOT-EXPORT"
+_SECRET_API_KEY = "API-KEY-4d5e6f-DO-NOT-EXPORT"
 
 #: zstd frame magic (RFC 8878) — the container is a zstd stream.
 _ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
@@ -116,6 +120,14 @@ def _seed_secret_config(app: Flask) -> None:
                 (_SECRET_SESSION,),
             )
             _ = conn.execute(
+                "INSERT OR REPLACE INTO config (key, value) VALUES ('totp_secret', ?)",
+                (_SECRET_TOTP,),
+            )
+            _ = conn.execute(
+                "INSERT OR REPLACE INTO config (key, value) VALUES ('api_key', ?)",
+                (_SECRET_API_KEY,),
+            )
+            _ = conn.execute(
                 "INSERT OR REPLACE INTO config (key, value) VALUES ('feature_x', 'on')"
             )
 
@@ -154,6 +166,20 @@ def _download(client: FlaskClient, export_id: str) -> bytes:
     resp = client.get(f"/api/v1/export/{export_id}")
     assert resp.status_code == 200
     return resp.data
+
+
+def _set_obsidian_paths(monkeypatch: pytest.MonkeyPatch, value: str | None) -> None:
+    """Clear all Obsidian path env vars, then set the primary one if requested."""
+    for name in (
+        "ACADEMIC_API_OBSIDIAN_PATHS",
+        "ACADEMIC_API_EXPORT_OBSIDIAN_PATHS",
+        "ACADEMIC_API_OBSIDIAN_ROOT",
+        "OBSIDIAN_PATHS",
+        "OBSIDIAN_ROOT",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    if value is not None:
+        monkeypatch.setenv("ACADEMIC_API_OBSIDIAN_PATHS", value)
 
 
 def test_archive_is_tar_zst(export_app: Flask, export_client: FlaskClient) -> None:
@@ -377,16 +403,21 @@ def test_no_secrets_in_export(export_app: Flask, export_client: FlaskClient) -> 
         payload = _payload(members, name)
         assert _SECRET_PIN.encode() not in payload, name
         assert _SECRET_SESSION.encode() not in payload, name
+        assert _SECRET_TOTP.encode() not in payload, name
+        assert _SECRET_API_KEY.encode() not in payload, name
 
     # Non-secret config is still present.
     meta_config = json.loads(_payload(members, "meta/config.json.zst"))
     assert meta_config.get("feature_x") == "on"
-    assert "pin" not in meta_config
-    assert "session_secret" not in meta_config
+    for key in ("pin", "session_secret", "totp_secret", "api_key"):
+        assert key not in meta_config
 
 
-def test_unsupported_scope_recorded(export_app: Flask, export_client: FlaskClient) -> None:
+def test_unsupported_scope_recorded(
+    export_app: Flask, export_client: FlaskClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """(xi) an unknown scope is recorded as unsupported, not silently exported."""
+    _set_obsidian_paths(monkeypatch, None)
     _seed_fsrs(export_app)
     body = _create_export(export_client, ["fsrs", "vault:obsidian"])
     manifest = body["manifest"]
@@ -414,3 +445,212 @@ def test_list_and_get_export(export_app: Flask, export_client: FlaskClient) -> N
 
     missing = export_client.get("/api/v1/export/does-not-exist")
     assert missing.status_code == 404
+
+
+def test_obsidian_scope_exports_selected_paths(
+    export_app: Flask,
+    export_client: FlaskClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """vault:obsidian exports the user-selected directory and file paths."""
+    obsidian = tmp_path / "Obsidian"
+    (obsidian / "Projects").mkdir(parents=True)
+    (obsidian / "daily").mkdir()
+    (obsidian / "Projects" / "p1.md").write_text("project\n", encoding="utf-8")
+    (obsidian / "daily" / "d2.md").write_text("daily\n", encoding="utf-8")
+    standalone = tmp_path / "standalone.md"
+    standalone.write_text("standalone\n", encoding="utf-8")
+    _set_obsidian_paths(monkeypatch, f"{obsidian}:{standalone}")
+
+    body = _create_export(export_client, ["vault:obsidian"])
+    manifest = body["manifest"]
+    assert manifest["scopes"] == ["vault:obsidian"]
+    assert manifest["unsupported_scopes"] == []
+
+    members = _extract_members(_download(export_client, body["export_id"]))
+    assert _payload(members, "vault:obsidian/Projects/p1.md.zst") == b"project\n"
+    assert _payload(members, "vault:obsidian/daily/d2.md.zst") == b"daily\n"
+    assert _payload(members, "vault:obsidian/standalone.md.zst") == b"standalone\n"
+    assert not any(name.startswith("vault:academic/") for name in members)
+
+
+def test_obsidian_scope_rejects_path_traversal(
+    export_app: Flask,
+    export_client: FlaskClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A configured ``..`` path is rejected; nothing from it is exported."""
+    obsidian = tmp_path / "Obsidian"
+    obsidian.mkdir()
+    (obsidian / "ok.md").write_text("ok\n", encoding="utf-8")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    secret = outside / "secret.txt"
+    secret.write_text("OUTSIDE-DO-NOT-EXPORT", encoding="utf-8")
+    traversal = str(obsidian / ".." / "outside")
+    _set_obsidian_paths(monkeypatch, f"{obsidian}:{traversal}")
+
+    body = _create_export(export_client, ["vault:obsidian"])
+    manifest = body["manifest"]
+    assert manifest["scopes"] == []
+    assert manifest["unsupported_scopes"] == ["vault:obsidian"]
+    notes = manifest["scope_notes"]["vault:obsidian"]
+    assert any("path traversal" in note for note in notes)
+
+    members = _extract_members(_download(export_client, body["export_id"]))
+    assert not any("vault:obsidian" in name for name in members)
+    for name in members:
+        assert b"OUTSIDE-DO-NOT-EXPORT" not in _payload(members, name)
+
+
+def test_obsidian_scope_missing_path_unsupported(
+    export_app: Flask,
+    export_client: FlaskClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A configured path that does not exist makes the scope unsupported."""
+    missing = tmp_path / "no-such-obsidian-path"
+    _set_obsidian_paths(monkeypatch, str(missing))
+
+    body = _create_export(export_client, ["vault:obsidian"])
+    manifest = body["manifest"]
+    assert manifest["scopes"] == []
+    assert manifest["unsupported_scopes"] == ["vault:obsidian"]
+    assert any("not found" in note for note in manifest["scope_notes"]["vault:obsidian"])
+
+    members = _extract_members(_download(export_client, body["export_id"]))
+    assert not any("vault:obsidian" in name for name in members)
+
+
+def test_obsidian_scope_unconfigured_unsupported(
+    export_app: Flask, export_client: FlaskClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No configured paths means unsupported, never an empty silent success."""
+    _set_obsidian_paths(monkeypatch, None)
+
+    body = _create_export(export_client, ["vault:obsidian"])
+    manifest = body["manifest"]
+    assert manifest["scopes"] == []
+    assert manifest["unsupported_scopes"] == ["vault:obsidian"]
+    notes = manifest["scope_notes"]["vault:obsidian"]
+    assert any("no Obsidian paths configured" in note for note in notes)
+
+
+def test_obsidian_scope_skips_secrets_and_symlink_escape(
+    export_app: Flask,
+    export_client: FlaskClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Keys, credential files and escaping symlinks never enter the archive."""
+    obsidian = tmp_path / "Obsidian"
+    (obsidian / "secrets").mkdir(parents=True)
+    (obsidian / "note.md").write_text("note\n", encoding="utf-8")
+    (obsidian / ".env").write_text("ENV-DO-NOT-EXPORT", encoding="utf-8")
+    (obsidian / "id_rsa").write_text("KEY-DO-NOT-EXPORT", encoding="utf-8")
+    (obsidian / "cert.pem").write_text("PEM-DO-NOT-EXPORT", encoding="utf-8")
+    (obsidian / "secrets" / "token.txt").write_text("TOKEN-DO-NOT-EXPORT", encoding="utf-8")
+    outside = tmp_path / "outside.md"
+    outside.write_text("OUTSIDE-DO-NOT-EXPORT", encoding="utf-8")
+    (obsidian / "escape.md").symlink_to(outside)
+    _set_obsidian_paths(monkeypatch, str(obsidian))
+
+    body = _create_export(export_client, ["vault:obsidian"])
+    manifest = body["manifest"]
+    assert manifest["scopes"] == ["vault:obsidian"]
+    members = _extract_members(_download(export_client, body["export_id"]))
+
+    assert "vault:obsidian/note.md.zst" in members
+    for name in (".env", "id_rsa", "cert.pem", "secrets/token.txt", "escape.md"):
+        assert f"vault:obsidian/{name}.zst" not in members
+    for name in members:
+        assert b"DO-NOT-EXPORT" not in _payload(members, name)
+    notes = manifest["scope_notes"]["vault:obsidian"]
+    assert any("secret path" in note for note in notes)
+    assert any("escapes vault root" in note for note in notes)
+
+
+def test_full_scope_combines_everything_without_secrets(
+    export_app: Flask,
+    export_client: FlaskClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """full combines all sources yet contains no secrets or key files."""
+    _seed_fsrs(export_app)
+    _seed_grades(export_app)
+    _seed_secret_config(export_app)
+
+    vault = tmp_path / "Vault" / "AcademicOS"
+    vault.mkdir(parents=True)
+    (vault / "academic.md").write_text("academic\n", encoding="utf-8")
+    (vault / ".env").write_text("ACADEMIC-ENV-DO-NOT-EXPORT", encoding="utf-8")
+    obsidian = tmp_path / "Obsidian"
+    obsidian.mkdir()
+    (obsidian / "obsidian.md").write_text("obsidian\n", encoding="utf-8")
+    (obsidian / ".env").write_text("ENV-DO-NOT-EXPORT", encoding="utf-8")
+    monkeypatch.setenv("ACADEMIC_API_VAULT_ROOT", str(vault))
+    _set_obsidian_paths(monkeypatch, str(obsidian))
+
+    body = _create_export(export_client, ["full"])
+    manifest = body["manifest"]
+    assert manifest["scopes"] == ["full"]
+    assert manifest["unsupported_scopes"] == []
+    assert manifest["includes_secrets"] is False
+
+    members = _extract_members(_download(export_client, body["export_id"]))
+    for path in (
+        "fsrs/cards.json.zst",
+        "fsrs/cards.csv.zst",
+        "grades/grades.json.zst",
+        "jobs/jobs.json.zst",
+        "meta/config.json.zst",
+        "meta/meta.db.backup.zst",
+        "config/feature_flags.json.zst",
+        "vault:academic/academic.md.zst",
+        "vault:obsidian/obsidian.md.zst",
+    ):
+        assert path in members, path
+    assert not any(".env" in name for name in members)
+    for name in members:
+        payload = _payload(members, name)
+        for secret in (
+            _SECRET_PIN,
+            _SECRET_SESSION,
+            _SECRET_TOTP,
+            _SECRET_API_KEY,
+            "ENV-DO-NOT-EXPORT",
+            "ACADEMIC-ENV-DO-NOT-EXPORT",
+        ):
+            assert secret.encode() not in payload, (name, secret)
+
+
+def test_full_scope_records_unavailable_sources(
+    export_app: Flask,
+    export_client: FlaskClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """full still exports available sources and reports the unavailable ones."""
+    _seed_fsrs(export_app)
+    monkeypatch.setenv("ACADEMIC_API_VAULT_ROOT", str(tmp_path / "no-such-vault"))
+    _set_obsidian_paths(monkeypatch, None)
+
+    body = _create_export(export_client, ["full"])
+    manifest = body["manifest"]
+    assert manifest["scopes"] == ["full"]
+    assert manifest["unsupported_scopes"] == []
+    notes = manifest["scope_notes"]["full"]
+    assert any(
+        "unavailable sources" in note
+        and "vault:academic" in note
+        and "vault:obsidian" in note
+        for note in notes
+    )
+
+    members = _extract_members(_download(export_client, body["export_id"]))
+    assert "fsrs/cards.json.zst" in members
+    assert not any(name.startswith("vault:") for name in members)

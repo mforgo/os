@@ -16,6 +16,14 @@ scopes' data plus a ``manifest.json`` (design/07 §7.3.2). Supported scopes:
 - ``config`` — non-secret feature flags JSON (never secrets).
 - ``vault:academic`` — the user's ``~/Vault/AcademicOS/`` subtree (notes and
   attachments).
+- ``vault:obsidian`` — user-selected Obsidian paths from
+  ``ACADEMIC_API_OBSIDIAN_PATHS`` (a JSON array or os.pathsep/newline/comma
+  separated files or directories; ``OBSIDIAN_PATHS`` is an alias).
+  Unconfigured or invalid paths make the scope unsupported; secret-looking
+  files (keys, ``.env``, credential files) are skipped.
+- ``full`` — every non-secret source above in one archive. The constituent
+  scope names stay in the manifest notes when a source is unavailable; the
+  ``full`` scope itself remains supported as long as any source works.
 
 Archive format (design/07 §7.3.1): the container is a **tar.zst** archive
 (zstd level 19) and every data member inside it is *itself* zstd-compressed,
@@ -35,13 +43,17 @@ file, so WAL state is handled consistently (design/07 §7.1.2). The raw image
 is the main database file as it sits on disk; in WAL mode it can lag behind
 the ``.backup`` snapshot, which is why both forms are exported.
 
-Vault safety: only regular files that resolve *inside* the vault root are
-exported — a symlink pointing out of the vault is skipped, never followed.
-The export stops at :data:`_MAX_VAULT_BYTES` and records the truncation.
+Vault safety: only regular files that resolve *inside* each configured root
+are exported — a symlink pointing out of the root is skipped, never followed.
+Configured Obsidian paths must be absolute and may not contain ``..``; both
+are rejected as unsupported rather than silently resolved. Secret-looking
+filenames are skipped in both vault scopes. The export stops at
+:data:`_MAX_VAULT_BYTES` and records the truncation.
 
-Secrets: ``pin`` and ``session_secret`` are never read from config and never
-written to any member (including the raw meta.db image, which is scrubbed
-before it is archived); ``includes_secrets`` is always ``false``.
+Secrets: ``pin``, ``session_secret``, ``totp_secret`` and other secret/token/key
+config rows are never read into a member (including the raw meta.db image,
+which is scrubbed before it is archived); secret-looking filenames are skipped
+in vault and Obsidian paths; ``includes_secrets`` is always ``false``.
 """
 
 from __future__ import annotations
@@ -91,10 +103,41 @@ SUPPORTED_SCOPES: tuple[str, ...] = (
     "meta",
     "config",
     "vault:academic",
+    "vault:obsidian",
+    "full",
 )
 
 #: Scope name for the user's own vault subtree (design/07 §7.3.1).
 _VAULT_SCOPE = "vault:academic"
+
+#: Scope for user-selected Obsidian paths (design/07 §7.3.1).
+_OBSIDIAN_SCOPE = "vault:obsidian"
+
+#: Alias for "everything except secrets/keys" (design/07 §7.3.1).
+_FULL_SCOPE = "full"
+
+#: Sources combined by ``full``. Defined explicitly so ``full`` cannot recurse
+#: and so a future secret-bearing scope cannot silently join the full export.
+_FULL_SCOPES: tuple[str, ...] = (
+    "fsrs",
+    "grades",
+    "jobs",
+    "meta",
+    "config",
+    _VAULT_SCOPE,
+    _OBSIDIAN_SCOPE,
+)
+
+#: Env var holding the user-selected Obsidian paths, with compatibility aliases.
+#: The value is a JSON array or os.pathsep/newline/comma separated; empty means
+#: "not configured" (the scope is then unsupported).
+_OBSIDIAN_PATH_ENV_NAMES = (
+    "ACADEMIC_API_OBSIDIAN_PATHS",
+    "ACADEMIC_API_EXPORT_OBSIDIAN_PATHS",
+    "ACADEMIC_API_OBSIDIAN_ROOT",
+    "OBSIDIAN_PATHS",
+    "OBSIDIAN_ROOT",
+)
 
 #: zstd compression level for the container and every member (design/07 §7.3.1
 #: specifies ``zstd -19``).
@@ -134,7 +177,52 @@ _DB_TABLES: dict[str, tuple[str, ...]] = {
 }
 
 #: Config keys that must never appear in an export (design/06 §6.6).
-_SECRET_KEYS = frozenset({"pin", "session_secret", "secret", "password", "token"})
+_SECRET_KEYS = frozenset(
+    {
+        "pin",
+        "session_secret",
+        "totp_secret",
+        "secret",
+        "password",
+        "passwd",
+        "token",
+        "api_key",
+        "private_key",
+    }
+)
+
+#: Substrings that mark a config key as secret even if the exact name is new.
+_SECRET_KEY_TOKENS = ("secret", "password", "passwd", "token", "api_key", "private_key")
+
+#: Filenames/paths skipped in user-selected vault trees (secrets and keys).
+_SECRET_FILE_NAMES = frozenset(
+    {
+        ".env",
+        ".netrc",
+        ".npmrc",
+        ".pypirc",
+        "credentials",
+        "credentials.json",
+        "id_rsa",
+        "id_dsa",
+        "id_ecdsa",
+        "id_ed25519",
+    }
+)
+_SECRET_FILE_SUFFIXES = (
+    ".pem",
+    ".key",
+    ".p12",
+    ".pfx",
+    ".jks",
+    ".keystore",
+    ".secret",
+    ".gpg",
+    ".age",
+)
+_SECRET_DIR_NAMES = frozenset(
+    {".ssh", ".aws", ".gnupg", ".git", "secrets", "secret", ".secrets"}
+)
 
 #: Column order of the CSV companions (design/07 §7.3.1 — JSON + CSV).
 _FSRS_CARD_COLUMNS: tuple[str, ...] = (
@@ -239,6 +327,33 @@ def _canonical_json_bytes(obj: Any) -> bytes:
     )
 
 
+def _is_secret_key(key: Any) -> bool:
+    """True for a config key that must never be exported."""
+    name = str(key).lower()
+    return name in _SECRET_KEYS or any(token in name for token in _SECRET_KEY_TOKENS)
+
+
+def _is_secret_relative(relative: Path) -> bool:
+    """True when a relative vault path looks like a secret/key/credential."""
+    for part in relative.parts:
+        lowered = part.lower()
+        if lowered in _SECRET_DIR_NAMES:
+            return True
+        if lowered in _SECRET_FILE_NAMES or lowered.startswith(".env."):
+            return True
+        if lowered.endswith(_SECRET_FILE_SUFFIXES):
+            return True
+    return False
+
+
+def _scrub_secret_config(conn: sqlite3.Connection) -> None:
+    """Delete every secret-looking row from ``config`` (in place)."""
+    keys = [row[0] for row in conn.execute("SELECT key FROM config").fetchall()]
+    for key in keys:
+        if _is_secret_key(key):
+            _ = conn.execute("DELETE FROM config WHERE key = ?", (key,))
+
+
 def _table_rows(conn: sqlite3.Connection, table: str) -> list[dict[str, Any]]:
     """All rows of ``table`` as dicts; empty list when the table is absent."""
     try:
@@ -305,8 +420,7 @@ def _meta_backup_bytes(conn: sqlite3.Connection) -> bytes:
     try:
         conn.backup(dest)
         with dest:
-            for key in _SECRET_KEYS:
-                _ = dest.execute("DELETE FROM config WHERE lower(key) = ?", (key,))
+            _scrub_secret_config(dest)
         return dest.serialize()
     finally:
         dest.close()
@@ -341,8 +455,7 @@ def _scrub_secret_config_bytes(data: bytes) -> bytes:
         conn = sqlite3.connect(str(tmp_path))
         try:
             with conn:
-                for key in _SECRET_KEYS:
-                    _ = conn.execute("DELETE FROM config WHERE lower(key) = ?", (key,))
+                _scrub_secret_config(conn)
             _ = conn.execute("VACUUM")
         except sqlite3.OperationalError:
             return data
@@ -357,7 +470,7 @@ def _non_secret_config(conn: sqlite3.Connection) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for row in rows:
         key = str(row.get("key", ""))
-        if key.lower() in _SECRET_KEYS:
+        if _is_secret_key(key):
             continue
         result[key] = row.get("value")
     return result
@@ -445,65 +558,170 @@ def _vault_root() -> Path:
     return Path.home() / "Vault" / "AcademicOS"
 
 
-def _vault_members(root: Path) -> tuple[dict[str, bytes], list[str], bool]:
-    """Collect the vault subtree as ``{member_path: bytes}``.
+def _obsidian_roots() -> tuple[list[Path], list[str]]:
+    """Parse user-selected Obsidian paths from the environment.
+
+    Returns the configured paths and any rejection reasons. Paths must be
+    absolute (after ``~`` expansion) and may not contain ``..`` segments, so a
+    traversal such as ``../../etc`` can never be exported.
+    """
+    raw = ""
+    for name in _OBSIDIAN_PATH_ENV_NAMES:
+        raw = (os.environ.get(name) or "").strip()
+        if raw:
+            break
+    if not raw:
+        return [], []
+
+    # Accept a JSON array as well as os.pathsep/newline/comma separated paths.
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        parsed = None
+    if isinstance(parsed, str):
+        items = [parsed]
+    elif isinstance(parsed, list):
+        items = [str(item) for item in parsed]
+    else:
+        items = raw.replace("\n", os.pathsep).replace(",", os.pathsep).split(os.pathsep)
+
+    roots: list[Path] = []
+    errors: list[str] = []
+    for item in items:
+        value = item.strip()
+        if not value:
+            continue
+        path = Path(value).expanduser()
+        if ".." in path.parts:
+            errors.append(f"rejected (path traversal): {value}")
+            continue
+        if not path.is_absolute():
+            errors.append(f"rejected (relative path): {value}")
+            continue
+        roots.append(path)
+    return roots, errors
+
+
+def _add_payload(
+    payloads: dict[str, bytes], notes: list[str], path: str, data: bytes
+) -> None:
+    """Add a payload, deterministically renaming colliding member paths."""
+    candidate = path
+    if candidate in payloads:
+        stem, dot, suffix = path.rpartition(".")
+        base = stem if dot else path
+        extension = f".{suffix}" if dot else ""
+        index = 2
+        while f"{base}~{index}{extension}" in payloads:
+            index += 1
+        candidate = f"{base}~{index}{extension}"
+        notes.append(f"renamed duplicate member: {path} -> {candidate}")
+    payloads[candidate] = data
+
+
+def _vault_members(
+    root: Path,
+    scope: str = _VAULT_SCOPE,
+    *,
+    skip_secrets: bool = False,
+    allow_file: bool = False,
+) -> tuple[dict[str, bytes], list[str], bool]:
+    """Collect a vault/Obsidian root as ``{member_path: bytes}``.
 
     Only regular files that resolve *inside* ``root`` are collected: a symlink
-    out of the vault is skipped, never followed. Returns the members, the
+    out of the root is skipped, never followed. Returns the members, the
     notes describing what was skipped, and whether the scope is available at
     all (a missing root makes the scope unsupported, an empty root does not).
     """
-    if not root.is_dir():
+    if not root.exists():
         return {}, [f"vault root not found: {root}"], False
 
-    resolved = root.resolve()
+    try:
+        resolved = root.resolve(strict=True)
+    except OSError:
+        return {}, [f"vault root not found: {root}"], False
+
     members: dict[str, bytes] = {}
     notes: list[str] = []
+
+    if resolved.is_file():
+        if not allow_file:
+            return {}, [f"vault root not found: {root}"], False
+        files: list[tuple[Path, Path]] = [(resolved, Path(resolved.name))]
+    elif resolved.is_dir():
+        files = []
+        for dir_path, dir_names, file_names in os.walk(resolved, followlinks=False):
+            dir_names.sort()
+            for name in sorted(file_names):
+                file_path = Path(dir_path) / name
+                try:
+                    real = file_path.resolve(strict=True)
+                except OSError:
+                    notes.append(f"skipped (unresolvable): {file_path}")
+                    continue
+                if not real.is_relative_to(resolved):
+                    notes.append(f"skipped (escapes vault root): {file_path}")
+                    continue
+                if real.is_dir():
+                    continue
+                files.append((real, file_path.relative_to(resolved)))
+    else:
+        return {}, [f"vault root is not a file or directory: {root}"], False
+
     total = 0
 
-    for dir_path, dir_names, file_names in os.walk(resolved, followlinks=False):
-        dir_names.sort()
-        for name in sorted(file_names):
-            file_path = Path(dir_path) / name
-            try:
-                real = file_path.resolve(strict=True)
-            except OSError:
-                notes.append(f"skipped (unresolvable): {file_path}")
-                continue
-            if not real.is_relative_to(resolved):
-                notes.append(f"skipped (escapes vault root): {file_path}")
-                continue
-            if real.is_dir():
-                continue
-            try:
-                data = real.read_bytes()
-            except OSError as exc:
-                notes.append(f"skipped (unreadable): {file_path}: {exc}")
-                continue
-            total += len(data)
-            if total > _MAX_VAULT_BYTES:
-                notes.append(f"truncated after {_MAX_VAULT_BYTES} bytes")
-                return members, notes, True
-            relative = file_path.relative_to(resolved)
-            members[f"{_VAULT_SCOPE}/{relative.as_posix()}"] = data
+    for real, relative in files:
+        if skip_secrets and _is_secret_relative(relative):
+            notes.append(f"skipped (secret path): {relative.as_posix()}")
+            continue
+        try:
+            data = real.read_bytes()
+        except OSError as exc:
+            notes.append(f"skipped (unreadable): {real}: {exc}")
+            continue
+        total += len(data)
+        if total > _MAX_VAULT_BYTES:
+            notes.append(f"truncated after {_MAX_VAULT_BYTES} bytes")
+            return members, notes, True
+        _add_payload(members, notes, f"{scope}/{relative.as_posix()}", data)
 
     return members, notes, True
 
 
-def _build_members(
-    scopes: list[str],
-) -> tuple[dict[str, bytes], dict[str, list[str]], set[str]]:
-    """Build the archive members for the given scopes.
+def _obsidian_members() -> tuple[dict[str, bytes], list[str], bool]:
+    """Collect all configured Obsidian paths into one scope."""
+    roots, errors = _obsidian_roots()
+    if errors:
+        # Never export a partially trusted configuration: reject the scope.
+        return {}, errors, False
+    if not roots:
+        return {}, ["no Obsidian paths configured (set ACADEMIC_API_OBSIDIAN_PATHS)"], False
 
-    Returns the compressed members (each one zstd-compressed under a ``.zst``
-    path), the per-scope notes, and the scopes that could not be exported.
-    """
-    get_db = _require_db()
     payloads: dict[str, bytes] = {}
-    notes: dict[str, list[str]] = {}
-    failed: set[str] = set()
+    notes: list[str] = []
+    available = True
+    for root in roots:
+        found, found_notes, ok = _vault_members(
+            root, scope=_OBSIDIAN_SCOPE, skip_secrets=True, allow_file=True
+        )
+        notes.extend(found_notes)
+        if not ok:
+            available = False
+            continue
+        for path, data in found.items():
+            _add_payload(payloads, notes, path, data)
+    return payloads, notes, available
 
-    if "fsrs" in scopes:
+
+def _collect_scope(
+    scope: str,
+    get_db: Any,
+    payloads: dict[str, bytes],
+    notes: dict[str, list[str]],
+    failed: set[str],
+) -> None:
+    """Collect one source into ``payloads``/``notes``/``failed``."""
+    if scope == "fsrs":
         cards = get_db("cards")
         payloads["fsrs/cards.json"] = _db_json(cards, _DB_TABLES["cards"])
         payloads["fsrs/cards.csv"] = _fsrs_cards_csv(cards)
@@ -511,7 +729,7 @@ def _build_members(
         payloads["fsrs/cards.db.backup"] = _sqlite_backup_bytes(cards)
         payloads["fsrs/cards.db"] = _raw_db_bytes("cards")
 
-    if "grades" in scopes:
+    elif scope == "grades":
         grades = get_db("grades")
         payloads["grades/grades.json"] = _db_json(grades, _DB_TABLES["grades"])
         payloads["grades/grades.csv"] = _grades_csv(grades)
@@ -520,28 +738,70 @@ def _build_members(
         payloads["grades/grades.db.backup"] = _sqlite_backup_bytes(grades)
         payloads["grades/grades.db"] = _raw_db_bytes("grades")
 
-    if "jobs" in scopes:
+    elif scope == "jobs":
         jobs = get_db("jobs")
         payloads["jobs/jobs.json"] = _db_json(jobs, _DB_TABLES["jobs"])
         payloads["jobs/jobs.db.backup"] = _sqlite_backup_bytes(jobs)
         payloads["jobs/jobs.db"] = _raw_db_bytes("jobs")
 
-    if "meta" in scopes:
+    elif scope == "meta":
         meta = get_db("meta")
         payloads["meta/config.json"] = _canonical_json_bytes(_non_secret_config(meta))
         payloads["meta/meta.db.backup"] = _meta_backup_bytes(meta)
         payloads["meta/meta.db"] = _raw_db_bytes("meta")
 
-    if "config" in scopes:
+    elif scope == "config":
         payloads["config/feature_flags.json"] = _canonical_json_bytes(_feature_flags())
 
-    if _VAULT_SCOPE in scopes:
-        vault_members, vault_notes, available = _vault_members(_vault_root())
+    elif scope == _VAULT_SCOPE:
+        found, found_notes, available = _vault_members(_vault_root(), skip_secrets=True)
         if not available:
-            failed.add(_VAULT_SCOPE)
-        if vault_notes:
-            notes[_VAULT_SCOPE] = vault_notes
-        payloads.update(vault_members)
+            failed.add(scope)
+        if found_notes:
+            notes[scope] = found_notes
+        if available:
+            for path, data in found.items():
+                _add_payload(payloads, notes, path, data)
+
+    elif scope == _OBSIDIAN_SCOPE:
+        found, found_notes, available = _obsidian_members()
+        if not available:
+            failed.add(scope)
+        if found_notes:
+            notes[scope] = found_notes
+        if available:
+            for path, data in found.items():
+                _add_payload(payloads, notes, path, data)
+
+
+def _build_members(
+    scopes: list[str],
+) -> tuple[dict[str, bytes], dict[str, list[str]], set[str]]:
+    """Build the archive members for the given scopes.
+
+    ``full`` is expanded to every non-secret source; its members keep their
+    ordinary scope prefixes. Returns the compressed members (each one
+    zstd-compressed under a ``.zst`` path), the per-scope notes, and the scopes
+    that could not be exported.
+    """
+    get_db = _require_db()
+    payloads: dict[str, bytes] = {}
+    notes: dict[str, list[str]] = {}
+    failed: set[str] = set()
+
+    expanded: list[str] = []
+    for scope in scopes:
+        expanded.extend(_FULL_SCOPES if scope == _FULL_SCOPE else [scope])
+
+    for scope in dict.fromkeys(expanded):
+        _collect_scope(scope, get_db, payloads, notes, failed)
+
+    if _FULL_SCOPE in scopes:
+        unavailable = sorted(scope for scope in _FULL_SCOPES if scope in failed)
+        if unavailable:
+            notes.setdefault(_FULL_SCOPE, []).append(
+                "unavailable sources: " + ", ".join(unavailable)
+            )
 
     members = {
         f"{path}.zst": zstd.compress(data, level=_ZSTD_LEVEL)
@@ -708,8 +968,7 @@ def create_export():
     except Exception as e:
         raise ApiError(f"Failed to create export: {e}")
 
-    for scope in failed:
-        effective.remove(scope)
+    effective = [scope for scope in effective if scope not in failed]
     unsupported = [s for s in requested if s not in effective]
 
     manifest: dict[str, Any] = {
