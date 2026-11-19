@@ -10,6 +10,20 @@
   import type { SkillNode, SkillNodeStatus, SkillTree } from '../lib/types';
 
   type StatusFilter = 'all' | SkillNodeStatus;
+  type ViewMode = 'tree' | 'list';
+  type LayoutNode = { node: SkillNode; x: number; y: number; depth: number };
+  type LayoutEdge = {
+    id: string;
+    path: string;
+    sourceId: string;
+    targetId: string;
+  };
+
+  const NODE_W = 154;
+  const NODE_H = 54;
+  const X_GAP = 28;
+  const Y_GAP = 118;
+  const PAD = 36;
 
   let tree = $state<SkillTree | null>(null);
   let loading = $state(true);
@@ -18,6 +32,8 @@
   let branchFilter = $state('');
   let statusFilter = $state<StatusFilter>('all');
   let selectedId = $state<string | null>(null);
+  let viewMode = $state<ViewMode>('tree');
+  let zoom = $state(1);
 
   const nodes = $derived(tree?.nodes ?? []);
   const branches = $derived(tree?.branches ?? []);
@@ -44,6 +60,113 @@
   const unlocks = $derived(
     selectedNode ? selectedNode.unlock.map((id) => ({ id, node: nodeById.get(id) })) : [],
   );
+
+  // Highlight the selected node plus its full ancestor/descendant chain.
+  const highlightedIds = $derived.by(() => {
+    const ids = new Set<string>();
+    if (!selectedNode) return ids;
+    ids.add(selectedNode.id);
+    const walk = (start: SkillNode, key: 'prereq' | 'unlock'): void => {
+      const queue = [start.id];
+      while (queue.length) {
+        const id = queue.shift() as string;
+        const next = nodeById.get(id);
+        if (!next) continue;
+        for (const neighbour of next[key]) {
+          if (!ids.has(neighbour)) {
+            ids.add(neighbour);
+            queue.push(neighbour);
+          }
+        }
+      }
+    };
+    walk(selectedNode, 'prereq');
+    walk(selectedNode, 'unlock');
+    return ids;
+  });
+
+  // Layered top-down layout — the same mental model as a binary tree, but the
+  // skill DAG can have multiple parents per level. Longest-path depth keeps
+  // every prerequisite above the node it unlocks.
+  const layout = $derived.by(() => {
+    const visible = filteredNodes;
+    const visibleIds = new Set(visible.map((node) => node.id));
+    const depth = new Map(visible.map((node) => [node.id, 0]));
+    const edges = tree?.edges ?? [];
+
+    for (let pass = 0; pass < visible.length; pass += 1) {
+      let changed = false;
+      for (const edge of edges) {
+        if (!visibleIds.has(edge.source) || !visibleIds.has(edge.target)) continue;
+        const candidate = (depth.get(edge.source) ?? 0) + 1;
+        if (candidate > (depth.get(edge.target) ?? 0)) {
+          depth.set(edge.target, candidate);
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+
+    const branchOrder = new Map(branches.map((branch, index) => [branch.id, index]));
+    const levels = new Map<number, SkillNode[]>();
+    for (const node of visible) {
+      const level = depth.get(node.id) ?? 0;
+      levels.set(level, [...(levels.get(level) ?? []), node]);
+    }
+    for (const level of levels.values()) {
+      level.sort(
+        (a, b) =>
+          (branchOrder.get(a.branch) ?? 99) - (branchOrder.get(b.branch) ?? 99) ||
+          a.name.localeCompare(b.name),
+      );
+    }
+
+    const maxCount = Math.max(1, ...[...levels.values()].map((level) => level.length));
+    const maxDepth = Math.max(0, ...levels.keys());
+    const pitch = NODE_W + X_GAP;
+    const width = 2 * PAD + NODE_W + (maxCount - 1) * pitch;
+    const height = 2 * PAD + NODE_H + maxDepth * Y_GAP;
+
+    const positioned = new Map<string, LayoutNode>();
+    for (const [level, levelNodes] of levels) {
+      const offset = ((maxCount - levelNodes.length) * pitch) / 2;
+      levelNodes.forEach((node, index) => {
+        positioned.set(node.id, {
+          node,
+          depth: level,
+          x: PAD + NODE_W / 2 + offset + index * pitch,
+          y: PAD + NODE_H / 2 + level * Y_GAP,
+        });
+      });
+    }
+
+    const drawnEdges: LayoutEdge[] = [];
+    for (const edge of edges) {
+      const source = positioned.get(edge.source);
+      const target = positioned.get(edge.target);
+      if (!source || !target) continue;
+      const sy = source.y + NODE_H / 2;
+      const ty = target.y - NODE_H / 2;
+      const mid = (sy + ty) / 2;
+      drawnEdges.push({
+        id: `${edge.source}->${edge.target}`,
+        sourceId: edge.source,
+        targetId: edge.target,
+        path: `M ${source.x} ${sy} C ${source.x} ${mid}, ${target.x} ${mid}, ${target.x} ${ty}`,
+      });
+    }
+
+    return {
+      nodes: [...positioned.values()].sort((a, b) => a.depth - b.depth || a.x - b.x),
+      edges: drawnEdges,
+      width,
+      height,
+    };
+  });
+
+  function zoomBy(delta: number): void {
+    zoom = Math.min(1.8, Math.max(0.5, Number((zoom + delta).toFixed(2))));
+  }
 
   async function load(): Promise<void> {
     loading = true;
@@ -258,34 +381,118 @@
     </div>
   </section>
 
-  <div class="tree-grid">
+  <div class="tree-grid" class:is-tree={viewMode === 'tree'}>
     <section class="panel node-panel">
-      <div class="panel-header">
+      <div class="panel-header tree-header">
         <div>
           <div class="eyebrow">Tree</div>
           <h2 style="margin-top:.3rem">{filteredNodes.length} shown</h2>
         </div>
+        <div class="view-tools">
+          <div class="segmented" role="group" aria-label="Tree view mode">
+            <button
+              class:active={viewMode === 'tree'}
+              type="button"
+              aria-pressed={viewMode === 'tree'}
+              onclick={() => (viewMode = 'tree')}
+            >
+              <Icon name="layers" size={13} /> Tree
+            </button>
+            <button
+              class:active={viewMode === 'list'}
+              type="button"
+              aria-pressed={viewMode === 'list'}
+              onclick={() => (viewMode = 'list')}
+            >
+              <Icon name="menu" size={13} /> List
+            </button>
+          </div>
+          {#if viewMode === 'tree'}
+            <div class="zoom-tools" role="group" aria-label="Tree zoom">
+              <button type="button" aria-label="Zoom out" onclick={() => zoomBy(-0.2)}>−</button>
+              <span class="mono">{Math.round(zoom * 100)}%</span>
+              <button type="button" aria-label="Zoom in" onclick={() => zoomBy(0.2)}>+</button>
+              <button class="reset-zoom" type="button" onclick={() => (zoom = 1)}>Reset</button>
+            </div>
+          {/if}
+        </div>
       </div>
-      <div class="panel-body tight node-list">
-        {#each filteredNodes as node (node.id)}
-          <button
-            class="node-row"
-            class:selected={selectedNode?.id === node.id}
-            type="button"
-            aria-pressed={selectedNode?.id === node.id}
-            onclick={() => (selectedId = node.id)}
-          >
-            <span class={`status-mark ${node.status}`}></span>
-            <span class="node-copy">
-              <strong>{node.name}</strong>
-              <span class="mono">{node.id}</span>
-            </span>
-            <span class={`badge ${statusBadge(node.status)}`}>{node.status}</span>
-          </button>
-        {:else}
-          <p class="muted empty-copy">No nodes match these filters.</p>
-        {/each}
-      </div>
+
+      {#if viewMode === 'tree'}
+        <div class="panel-body tree-body">
+          {#if layout.nodes.length}
+            <div class="tree-viewport">
+              <div
+                class="tree-canvas"
+                style={`width:${layout.width * zoom}px;height:${layout.height * zoom}px`}
+              >
+                <svg
+                  class="tree-edges"
+                  viewBox={`0 0 ${layout.width} ${layout.height}`}
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  {#each layout.edges as edge (edge.id)}
+                    <path
+                      d={edge.path}
+                      class:active={highlightedIds.has(edge.sourceId) &&
+                        highlightedIds.has(edge.targetId)}
+                    />
+                  {/each}
+                </svg>
+
+                {#each layout.nodes as item (item.node.id)}
+                  <button
+                    class="tree-node"
+                    class:selected={selectedNode?.id === item.node.id}
+                    class:dimmed={highlightedIds.size > 0 && !highlightedIds.has(item.node.id)}
+                    style={`transform:translate(${item.x * zoom - NODE_W / 2}px,${item.y * zoom - NODE_H / 2}px) scale(${zoom})`}
+                    type="button"
+                    aria-pressed={selectedNode?.id === item.node.id}
+                    title={`${item.node.name} (${item.node.status})`}
+                    onclick={() => (selectedId = item.node.id)}
+                  >
+                    <span class="tree-node-top">
+                      <span class={`status-mark ${item.node.status}`}></span>
+                      <span class="tree-node-id mono">{item.node.id}</span>
+                    </span>
+                    <strong>{item.node.name}</strong>
+                    {#if item.node.kind === 'checkpoint'}
+                      <span class="tree-node-kind">checkpoint</span>
+                    {/if}
+                  </button>
+                {/each}
+              </div>
+            </div>
+            <p class="tree-hint muted">
+              Top-down prerequisite tree. Scroll to explore; select a node to highlight its chain.
+            </p>
+          {:else}
+            <p class="muted empty-copy">No nodes match these filters.</p>
+          {/if}
+        </div>
+      {:else}
+        <div class="panel-body tight node-list">
+          {#each filteredNodes as node (node.id)}
+            <button
+              class="node-row"
+              class:selected={selectedNode?.id === node.id}
+              type="button"
+              aria-pressed={selectedNode?.id === node.id}
+              onclick={() => (selectedId = node.id)}
+            >
+              <span class={`status-mark ${node.status}`}></span>
+              <span class="node-copy">
+                <strong>{node.name}</strong>
+                <span class="mono">{node.id}</span>
+              </span>
+              <span class={`badge ${statusBadge(node.status)}`}>{node.status}</span>
+            </button>
+          {:else}
+            <p class="muted empty-copy">No nodes match these filters.</p>
+          {/each}
+        </div>
+      {/if}
     </section>
 
     <section class="panel detail-panel">
@@ -479,6 +686,213 @@
     gap: 1rem;
   }
 
+  .tree-grid.is-tree {
+    grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 0.85fr);
+  }
+
+  .tree-header {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .view-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .segmented {
+    display: inline-flex;
+    gap: 0.15rem;
+    padding: 0.2rem;
+    border: 1px solid rgb(var(--line) / 0.8);
+    border-radius: 999px;
+    background: rgb(var(--line) / 0.18);
+  }
+
+  .segmented button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.32rem 0.7rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    color: rgb(var(--muted));
+    font-size: 0.72rem;
+    background: transparent;
+  }
+
+  .segmented button:hover {
+    color: rgb(var(--ink));
+  }
+
+  .segmented button.active {
+    border-color: rgb(var(--line) / 0.85);
+    color: rgb(var(--ink));
+    background: rgb(var(--surface));
+    box-shadow: var(--shadow-sm);
+  }
+
+  .zoom-tools {
+    display: inline-flex;
+    align-items: center;
+    overflow: hidden;
+    border: 1px solid rgb(var(--line) / 0.8);
+    border-radius: 0.55rem;
+    background: rgb(var(--surface) / 0.7);
+  }
+
+  .zoom-tools button {
+    min-width: 1.9rem;
+    padding: 0.32rem 0.5rem;
+    color: rgb(var(--ink));
+    font-size: 0.75rem;
+    background: transparent;
+  }
+
+  .zoom-tools button:hover {
+    background: rgb(var(--line) / 0.3);
+  }
+
+  .zoom-tools .mono {
+    min-width: 2.7rem;
+    color: rgb(var(--muted));
+    font-size: 0.66rem;
+    text-align: center;
+  }
+
+  .zoom-tools .reset-zoom {
+    border-left: 1px solid rgb(var(--line) / 0.8);
+    font-size: 0.65rem;
+  }
+
+  .tree-body {
+    padding: 0 1.35rem 1rem;
+  }
+
+  .tree-viewport {
+    position: relative;
+    max-height: 42rem;
+    overflow: auto;
+    border: 1px solid rgb(var(--line) / 0.75);
+    border-radius: 0.85rem;
+    background-color: rgb(var(--paper) / 0.45);
+    background-image: radial-gradient(rgb(var(--line) / 0.65) 0.7px, transparent 0.7px);
+    background-size: 18px 18px;
+  }
+
+  .tree-canvas {
+    position: relative;
+  }
+
+  .tree-edges {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .tree-edges path {
+    fill: none;
+    stroke: rgb(var(--line));
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    opacity: 0.85;
+    transition: stroke 0.15s, stroke-width 0.15s, opacity 0.15s;
+  }
+
+  .tree-edges path.active {
+    stroke: rgb(var(--accent));
+    stroke-width: 2.25;
+    opacity: 1;
+  }
+
+  .tree-node {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    width: 154px;
+    height: 54px;
+    padding: 0.42rem 0.58rem;
+    border: 1px solid rgb(var(--line) / 0.9);
+    border-radius: 0.65rem;
+    color: rgb(var(--ink));
+    background: rgb(var(--surface) / 0.96);
+    box-shadow: 0 2px 6px rgb(var(--ink) / 0.07);
+    text-align: left;
+    transform-origin: 0 0;
+    transition: opacity 0.15s, border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  }
+
+  .tree-node:hover {
+    z-index: 2;
+    border-color: rgb(var(--accent) / 0.45);
+    box-shadow: 0 4px 12px rgb(var(--ink) / 0.12);
+  }
+
+  .tree-node.selected {
+    z-index: 3;
+    border-color: rgb(var(--accent) / 0.8);
+    background: rgb(var(--accent-soft) / 0.85);
+    box-shadow: 0 0 0 2px rgb(var(--accent) / 0.22), 0 4px 12px rgb(var(--ink) / 0.12);
+  }
+
+  .tree-node.dimmed {
+    opacity: 0.3;
+  }
+
+  .tree-node.dimmed:hover {
+    opacity: 0.7;
+  }
+
+  .tree-node-top {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .tree-node-id {
+    overflow: hidden;
+    color: rgb(var(--muted));
+    font-size: 0.56rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tree-node strong {
+    overflow: hidden;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tree-node-kind {
+    align-self: flex-start;
+    margin-top: auto;
+    padding: 0.03rem 0.28rem;
+    border-radius: 0.3rem;
+    color: rgb(var(--amber));
+    background: rgb(var(--amber) / 0.1);
+    font-size: 0.5rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .tree-hint {
+    margin: 0.65rem 0 0;
+    font-size: 0.7rem;
+  }
+
   .node-list {
     max-height: 40rem;
     overflow-y: auto;
@@ -664,10 +1078,12 @@
 
   @media (max-width: 1000px) {
     .filter-grid,
-    .tree-grid {
+    .tree-grid,
+    .tree-grid.is-tree {
       grid-template-columns: minmax(0, 1fr);
     }
 
+    .tree-viewport,
     .node-list {
       max-height: 24rem;
     }
