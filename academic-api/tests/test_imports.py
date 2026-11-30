@@ -1011,3 +1011,26 @@ def test_import_status_unknown_job_404(client):
     r = client.get("/api/v1/import/does-not-exist")
     assert r.status_code == 404
     assert r.get_json()["error"]["code"] == "not_found"
+
+def test_import_job_persists_across_cache_clear(app, api_client):
+    init_db(app)
+    from app.api import imports as imports_mod
+    with app.app_context():
+        job_id = imports_mod._record_job("sis", {"count": 1, "inserted": 1, "updated": 0})
+    imports_mod._IMPORT_JOBS.clear()
+    r = api_client.get(f"/import/{job_id}")
+    assert r.status_code == 200
+    body = r.get_json()
+    assert body["job_id"] == job_id
+    assert body["status"] == "completed"
+
+def test_list_imports_returns_durable_records(app, api_client):
+    init_db(app)
+    from app.api import imports as imports_mod
+    with app.app_context():
+        imports_mod._record_job("sis", {"count": 2, "inserted": 2, "updated": 0})
+    r = api_client.get("/imports?limit=10")
+    assert r.status_code == 200
+    body = r.get_json()
+    assert "items" in body
+    assert any(item["kind"] == "sis" for item in body["items"])

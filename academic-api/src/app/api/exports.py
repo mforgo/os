@@ -71,8 +71,41 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from compression import zstd
-from flask import Blueprint, request, send_file
+try:
+    from compression import zstd  # py3.14+
+except Exception:  # pragma: no cover - py3.12 compat
+    import subprocess
+    import tempfile
+
+    class _ZstdCompat:
+        @staticmethod
+        def compress(data: bytes, level: int = 3) -> bytes:
+            with tempfile.NamedTemporaryFile(delete=False) as src, tempfile.NamedTemporaryFile(delete=False) as dst:
+                src.write(data)
+                src.flush()
+                src_path, dst_path = src.name, dst.name
+            try:
+                subprocess.run(["zstd", f"-{level}", "-f", "-q", src_path, "-o", dst_path], check=True)
+                return Path(dst_path).read_bytes()
+            finally:
+                Path(src_path).unlink(missing_ok=True)
+                Path(dst_path).unlink(missing_ok=True)
+
+        @staticmethod
+        def decompress(data: bytes) -> bytes:
+            with tempfile.NamedTemporaryFile(delete=False) as src, tempfile.NamedTemporaryFile(delete=False) as dst:
+                src.write(data)
+                src.flush()
+                src_path, dst_path = src.name, dst.name
+            try:
+                subprocess.run(["zstd", "-d", "-f", "-q", src_path, "-o", dst_path], check=True)
+                return Path(dst_path).read_bytes()
+            finally:
+                Path(src_path).unlink(missing_ok=True)
+                Path(dst_path).unlink(missing_ok=True)
+
+    zstd = _ZstdCompat()
+from flask import Blueprint, current_app, request, send_file
 
 from app.errors import ApiError, NotFoundError, error_response
 
@@ -93,6 +126,7 @@ def _require_db():
     return _get_db
 
 
+# In-memory registry for the current process (fast path / backward compat).
 _EXPORTS: dict[str, dict[str, Any]] = {}
 
 #: Scopes this API can export (design/07 §7.3.1).
@@ -439,9 +473,8 @@ def _raw_db_bytes(name: str) -> bytes:
     try:
         data = _db_path(name).read_bytes()
     except OSError as exc:
-        raise ApiError(
-            f"Failed to read {name}.db: {exc}", code="persistence_failed", status_code=500
-        ) from exc
+        current_app.logger.exception("Failed to read %s.db: %s", name, type(exc).__name__)
+        raise ApiError(f"Failed to read {name}.db", code="persistence_failed", status_code=500) from exc
     if name != "meta":
         return data
     return _scrub_secret_config_bytes(data)
@@ -677,7 +710,8 @@ def _vault_members(
         try:
             data = real.read_bytes()
         except OSError as exc:
-            notes.append(f"skipped (unreadable): {real}: {exc}")
+            current_app.logger.warning("Export skipped unreadable file %s: %s", real, type(exc).__name__)
+            notes.append(f"skipped (unreadable): {real.name}")
             continue
         total += len(data)
         if total > _MAX_VAULT_BYTES:
@@ -875,17 +909,18 @@ def _write_archive(
     final_entries.sort(key=lambda e: e["path"])
     manifest["files"] = final_entries
 
-    with zstd.ZstdFile(archive_path, "wb", level=_ZSTD_LEVEL) as raw:
-        with tarfile.open(fileobj=raw, mode="w") as tar:
-            for path, data in sorted(members.items()):
-                info = tarfile.TarInfo(name=path)
-                info.size = len(data)
-                info.mtime = 0
-                tar.addfile(info, io.BytesIO(data))
-            info = tarfile.TarInfo(name="manifest.json")
-            info.size = len(manifest_bytes)
+    tar_buf = io.BytesIO()
+    with tarfile.open(fileobj=tar_buf, mode="w") as tar:
+        for path, data in sorted(members.items()):
+            info = tarfile.TarInfo(name=path)
+            info.size = len(data)
             info.mtime = 0
-            tar.addfile(info, io.BytesIO(manifest_bytes))
+            tar.addfile(info, io.BytesIO(data))
+        info = tarfile.TarInfo(name="manifest.json")
+        info.size = len(manifest_bytes)
+        info.mtime = 0
+        tar.addfile(info, io.BytesIO(manifest_bytes))
+    archive_path.write_bytes(zstd.compress(tar_buf.getvalue(), level=_ZSTD_LEVEL))
 
     return manifest
 
@@ -900,7 +935,7 @@ def _persist_manifest(manifest: dict[str, Any], archive_path: Path) -> None:
     sizes = {e["path"]: e["size"] for e in manifest["files"]}
     try:
         with meta:
-            _ = meta.execute(
+            meta.execute(
                 """
                 INSERT OR REPLACE INTO export_manifests
                     (export_id, created_at, created_by, scopes, files, checksums,
@@ -924,9 +959,77 @@ def _persist_manifest(manifest: dict[str, Any], archive_path: Path) -> None:
                     _sha256_file(archive_path),
                 ),
             )
-    except sqlite3.OperationalError:
-        # export_manifests table absent (older schema) — _EXPORTS still holds it.
+    except sqlite3.OperationalError as exc:
+        current_app.logger.warning("Export manifest table unavailable: %s", type(exc).__name__)
         return
+    except Exception as exc:
+        current_app.logger.exception("Export manifest persistence failed: %s", type(exc).__name__)
+        return
+
+
+def _load_export_record(export_id: str) -> dict[str, Any] | None:
+    if export_id in _EXPORTS:
+        return _EXPORTS[export_id]
+    try:
+        meta = _require_db()("meta")
+        row = meta.execute(
+            "SELECT export_id, archive_path, files, scopes, created_at, created_by, schema_versions, includes_secrets FROM export_manifests WHERE export_id = ?",
+            (export_id,),
+        ).fetchone()
+    except Exception:
+        return None
+    if row is None:
+        return None
+    try:
+        record = {
+            "export_id": export_id,
+            "archive_path": row["archive_path"],
+            "manifest": {
+                "export_id": row["export_id"],
+                "created_at": row["created_at"],
+                "created_by": row["created_by"],
+                "scopes": json.loads(row["scopes"] or "[]"),
+                "files": json.loads(row["files"] or "[]"),
+                "schema_versions": json.loads(row["schema_versions"] or "{}"),
+                "includes_secrets": bool(row["includes_secrets"]),
+            },
+        }
+    except Exception:
+        return None
+    _EXPORTS[export_id] = record
+    return record
+
+
+def _list_export_records() -> list[dict[str, Any]]:
+    records: dict[str, dict[str, Any]] = {k: v for k, v in _EXPORTS.items()}
+    try:
+        meta = _require_db()("meta")
+        rows = meta.execute(
+            "SELECT export_id, archive_path, files, scopes, created_at, created_by, schema_versions, includes_secrets FROM export_manifests ORDER BY created_at DESC LIMIT 100"
+        ).fetchall()
+    except Exception:
+        rows = []
+    for row in rows:
+        try:
+            export_id = row["export_id"]
+            if export_id in records:
+                continue
+            records[export_id] = {
+                "export_id": export_id,
+                "archive_path": row["archive_path"],
+                "manifest": {
+                    "export_id": export_id,
+                    "created_at": row["created_at"],
+                    "created_by": row["created_by"],
+                    "scopes": json.loads(row["scopes"] or "[]"),
+                    "files": json.loads(row["files"] or "[]"),
+                    "schema_versions": json.loads(row["schema_versions"] or "{}"),
+                    "includes_secrets": bool(row["includes_secrets"]),
+                },
+            }
+        except Exception:
+            continue
+    return [{"export_id": rec["export_id"], "manifest": rec["manifest"]} for rec in records.values()]
 
 
 def _sha256_file(path: Path) -> str:
@@ -966,7 +1069,8 @@ def create_export():
     except ApiError:
         raise
     except Exception as e:
-        raise ApiError(f"Failed to create export: {e}")
+        current_app.logger.exception("Export build failed", extra={"export_id": export_id, "error_type": type(e).__name__})
+        raise ApiError("Failed to create export", code="internal_error", status_code=500)
 
     effective = [scope for scope in effective if scope not in failed]
     unsupported = [s for s in requested if s not in effective]
@@ -986,7 +1090,8 @@ def create_export():
     try:
         manifest = _write_archive(archive_path, members, manifest)
     except Exception as e:
-        raise ApiError(f"Failed to create export: {e}")
+        current_app.logger.exception("Export archive failed", extra={"export_id": export_id, "error_type": type(e).__name__})
+        raise ApiError("Failed to create export", code="internal_error", status_code=500)
 
     _persist_manifest(manifest, archive_path)
 
@@ -1002,23 +1107,16 @@ def create_export():
 @exports_bp.route("/export/<export_id>", methods=["GET"])
 def get_export(export_id: str):
     _require_db()
-
-    if export_id in _EXPORTS:
-        exp = _EXPORTS[export_id]
-        return send_file(exp["archive_path"], as_attachment=True, mimetype="application/zstd")
-    raise NotFoundError("Export not found")
+    record = _load_export_record(export_id)
+    if record is None:
+        raise NotFoundError("Export not found")
+    archive_path = str(record.get("archive_path") or "")
+    if not archive_path or not Path(archive_path).is_file():
+        raise NotFoundError("Export not found")
+    return send_file(archive_path, as_attachment=True, mimetype="application/zstd")
 
 
 @exports_bp.route("/export", methods=["GET"])
 def list_exports():
     _require_db()
-
-    exports = []
-    for exp in _EXPORTS.values():
-        exports.append(
-            {
-                "export_id": exp["export_id"],
-                "manifest": exp["manifest"],
-            }
-        )
-    return {"exports": exports}, 200
+    return {"exports": _list_export_records()}, 200

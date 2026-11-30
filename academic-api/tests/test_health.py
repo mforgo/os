@@ -73,6 +73,7 @@ def test_ready_with_db_module(app: Flask, monkeypatch: MonkeyPatch) -> None:
     data = _json(resp)
     assert data["ready"] is True
     assert data["db"] == "ok"
+    assert "db_detail" in data
     conn.close()
 
 

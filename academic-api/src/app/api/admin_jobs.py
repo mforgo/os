@@ -8,6 +8,7 @@ from typing import Any
 from flask import Blueprint, current_app, request
 
 from app.errors import ApiError, NotFoundError, error_response
+from app.logging_utils import get_logger, log_exception
 
 try:
     from app.db import get_db
@@ -57,12 +58,13 @@ def _get_ctx() -> JobContext:
 
 
 def _get_jobs_conn():
-    if get_db is not None:
-        try:
-            return get_db("jobs")
-        except Exception:
-            return None
-    return None
+    if get_db is None:
+        return None
+    try:
+        return get_db("jobs")
+    except Exception as exc:
+        log_exception(get_logger("academic.jobs"), "jobs.db_unavailable", exc)
+        return None
 
 
 @bp.get("/admin/jobs")
@@ -81,14 +83,11 @@ def list_jobs():
                 )
                 row = cur.fetchone()
                 if row is not None:
-                    try:
-                        run_id = row["id"]
-                        status = row["status"]
-                        error = row["error"]
-                        started_at = row["started_at"]
-                        finished_at = row["finished_at"]
-                    except Exception:
-                        run_id, status, error, started_at, finished_at = row[:5]
+                    run_id = row["id"] if hasattr(row, "keys") else row[0]
+                    status = row["status"] if hasattr(row, "keys") else row[1]
+                    started_at = row["started_at"] if hasattr(row, "keys") else row[2]
+                    finished_at = row["finished_at"] if hasattr(row, "keys") else row[3]
+                    error = row["error"] if hasattr(row, "keys") else row[4]
                     summary = error if status == "failed" and error else None
                     if summary is None:
                         try:
@@ -98,8 +97,8 @@ def list_jobs():
                             ).fetchone()
                             if log_row is not None:
                                 summary = log_row["message"] if hasattr(log_row, "keys") else log_row[0]
-                        except Exception:
-                            summary = None
+                        except Exception as exc:
+                            log_exception(get_logger("academic.jobs"), "jobs.last_run_log_failed", exc, job=job_def.name, run_id=run_id)
                     last_run = {
                         "id": run_id,
                         "status": status,
@@ -107,7 +106,8 @@ def list_jobs():
                         "started_at": started_at,
                         "finished_at": finished_at,
                     }
-            except Exception:
+            except Exception as exc:
+                log_exception(get_logger("academic.jobs"), "jobs.last_run_query_failed", exc, job=job_def.name)
                 last_run = None
         jobs.append(
             {
@@ -138,29 +138,16 @@ def get_job(name: str):
                 (name,),
             )
             for row in cur.fetchall():
-                try:
-                    runs.append(
-                        {
-                            "id": row["id"],
-                            "status": row["status"],
-                            "started_at": row["started_at"],
-                            "finished_at": row["finished_at"],
-                            "error": row["error"],
-                            "run_key": row["run_key"],
-                        }
-                    )
-                except Exception:
-                    runs.append(
-                        {
-                            "id": row[0],
-                            "status": row[1],
-                            "started_at": row[2],
-                            "finished_at": row[3],
-                            "error": row[4],
-                            "run_key": row[5],
-                        }
-                    )
-            # get logs for recent runs
+                runs.append(
+                    {
+                        "id": row["id"] if hasattr(row, "keys") else row[0],
+                        "status": row["status"] if hasattr(row, "keys") else row[1],
+                        "started_at": row["started_at"] if hasattr(row, "keys") else row[2],
+                        "finished_at": row["finished_at"] if hasattr(row, "keys") else row[3],
+                        "error": row["error"] if hasattr(row, "keys") else row[4],
+                        "run_key": row["run_key"] if hasattr(row, "keys") else row[5],
+                    }
+                )
             if runs:
                 run_ids = [r["id"] for r in runs]
                 placeholders = ",".join("?" for _ in run_ids)
@@ -169,28 +156,17 @@ def get_job(name: str):
                     run_ids,
                 )
                 for row in cur.fetchall():
-                    try:
-                        logs.append(
-                            {
-                                "id": row["id"],
-                                "run_id": row["run_id"],
-                                "ts": row["ts"],
-                                "level": row["level"],
-                                "message": row["message"],
-                            }
-                        )
-                    except Exception:
-                        logs.append(
-                            {
-                                "id": row[0],
-                                "run_id": row[1],
-                                "ts": row[2],
-                                "level": row[3],
-                                "message": row[4],
-                            }
-                        )
-        except Exception:
-            pass
+                    logs.append(
+                        {
+                            "id": row["id"] if hasattr(row, "keys") else row[0],
+                            "run_id": row["run_id"] if hasattr(row, "keys") else row[1],
+                            "ts": row["ts"] if hasattr(row, "keys") else row[2],
+                            "level": row["level"] if hasattr(row, "keys") else row[3],
+                            "message": row["message"] if hasattr(row, "keys") else row[4],
+                        }
+                    )
+        except Exception as exc:
+            log_exception(get_logger("academic.jobs"), "jobs.detail_query_failed", exc, job=name)
     return {
         "job": {
             "name": job_def.name,
@@ -221,8 +197,9 @@ def run_job(name: str):
     ctx = _get_ctx()
     try:
         result = run_job_now(registry, name, ctx=ctx, force=force)
-    except Exception as e:
-        return {"ok": False, "summary": str(e), "counters": {}, "run_id": None}, 200
+    except Exception as exc:
+        log_exception(get_logger("academic.jobs"), "jobs.run_failed", exc, job=name)
+        return {"ok": False, "summary": "Job execution failed", "error_type": type(exc).__name__, "counters": {}, "run_id": None}, 200
     return {
         "ok": bool(result.ok),
         "summary": result.summary,

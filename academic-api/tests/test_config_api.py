@@ -55,7 +55,7 @@ def test_config_never_leaks_secrets(tmp_path: Path) -> None:
     flat_keys = set(data) | set(flags)
     assert "session_secret" not in flat_keys
     assert "pin" not in flat_keys
-    assert "SECRET" not in body.upper()
+    assert secret.lower() not in body.lower()
 
 
 def test_patch_config_rejected(api_client: ApiClient) -> None:
@@ -73,9 +73,9 @@ def test_unknown_route_returns_structured_json_404(api_client: ApiClient) -> Non
     data = _json(resp)
     assert set(data) == {"error"}
     error = cast(dict[str, object], data["error"])
-    assert set(error) == {"code", "message"}
     assert error["code"] == "not_found"
     assert error["message"]
+    assert "request_id" in error
 
 
 def test_domain_error_handler_shape(app: Flask, api_client: ApiClient) -> None:
@@ -87,6 +87,14 @@ def test_domain_error_handler_shape(app: Flask, api_client: ApiClient) -> None:
 
     resp = api_client.get("/_test/boom")
     assert resp.status_code == 418
-    assert _json(resp) == {
-        "error": {"code": "boom", "message": "kaboom"},
-    }
+    data = _json(resp)
+    assert data["error"]["code"] == "boom"
+    assert data["error"]["message"] == "kaboom"
+    assert "request_id" in data["error"]
+
+def test_config_includes_warnings(tmp_path: Path) -> None:
+    cfg = AppConfig(data_dir=tmp_path)
+    resp = create_app(cfg).test_client().get("/api/v1/admin/config")
+    assert resp.status_code == 200
+    data = _json(resp)
+    assert "warnings" in data

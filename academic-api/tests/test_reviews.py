@@ -315,6 +315,30 @@ def test_list_reviews_pagination_no_dupes_no_gaps(
     assert collected == [base + i * 1000 for i in range(n)]  # ordered, no dupes/gaps
 
 
+def test_review_persists_confidence_telemetry(review_app: Flask, review_client: FlaskClient) -> None:
+    _seed_deck_note_card(review_app)
+    r = review_client.post(
+        "/api/v1/cards/1/review",
+        json={"rating": 3, "duration_ms": 1000, "confidence": 2, "reveal_ms": 1200, "rate_ms": 300, "session_pos": 0, "session_id": "sess-1"},
+    )
+    assert r.status_code == 201
+    body = r.get_json()
+    assert body["confidence"] == 2
+    row = _fetch_one(review_app, "SELECT confidence, reveal_ms, rate_ms, session_pos, session_id FROM reviews_fsrs WHERE card_id = 1")
+    assert row["confidence"] == 2
+    assert row["reveal_ms"] == 1200
+    assert row["rate_ms"] == 300
+    assert row["session_pos"] == 0
+    assert row["session_id"] == "sess-1"
+
+    listed = review_client.get("/api/v1/reviews?card_id=1")
+    assert listed.status_code == 200
+    assert listed.get_json()["reviews"][0]["confidence"] == 2
+
+    bad = review_client.post("/api/v1/cards/1/review", json={"rating": 3, "confidence": 0})
+    assert bad.status_code == 422
+
+
 def test_review_validation_and_missing_card(
     review_app: Flask, review_client: FlaskClient
 ) -> None:

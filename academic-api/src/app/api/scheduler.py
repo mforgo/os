@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import uuid
 from typing import Any
@@ -28,12 +29,17 @@ except ImportError:
 
 scheduler_bp = Blueprint("scheduler", __name__)
 
-# In-process store as fallback
+# In-process cache; meta.scheduler_sessions is durable source of truth.
 _SESSIONS: dict[str, dict[str, Any]] = {}
+_MAX_SESSION_CACHE = 512
 
 _STREAK_CORRECT_TAG = "streak-correct-3"
 _STREAK_WRONG_TAG = "streak-wrong-3"
 _STREAK_WRONG_PRIORITY = 100.0
+# Three correct in a row no longer removes a card from the pool: it only
+# demotes it below every weaker card. This keeps sessions full while still
+# spending slots on lapses and unstable memories first.
+_STREAK_CORRECT_PRIORITY = -100.0
 
 
 def _has_tag(raw_tags: Any, tag: str) -> bool:
@@ -47,9 +53,23 @@ def _has_tag(raw_tags: Any, tag: str) -> bool:
 # same thing. Commas separate tag *names* (a name may contain spaces); without
 # commas, whitespace separates individual tags. `tag_match=all` (default) means
 # every requested tag must be present, `any` means at least one.
-def _tag_words(raw: Any) -> tuple[str, ...]:
+def _canonical_tag(raw: Any) -> str:
+    """Normalise one complete tag name (hyphens/underscores = spaces)."""
     text = str(raw or "").strip().lower().replace("_", " ").replace("-", " ")
-    return tuple(token for token in re.split(r"\s+", text) if token)
+    return " ".join(re.split(r"\s+", text)).strip()
+
+
+def _note_tags(raw: Any) -> frozenset[str]:
+    """Canonical names of the individual tags stored on a note.
+
+    Tags are compared as whole names, never as word subsequences: `csju-5`
+    must not match `csju-5-4` just because it is a prefix of it.
+    """
+    return frozenset(
+        canonical
+        for token in str(raw or "").split()
+        if (canonical := _canonical_tag(token))
+    )
 
 
 def _parse_tags(value: Any) -> tuple[str, ...]:
@@ -68,11 +88,9 @@ def _parse_tags(value: Any) -> tuple[str, ...]:
         raise ValidationProblem("tags must be a string or a list of strings")
     normalized: list[str] = []
     for part in parts:
-        words = _tag_words(part)
-        if words:
-            phrase = " ".join(words)
-            if phrase not in normalized:
-                normalized.append(phrase)
+        phrase = _canonical_tag(part)
+        if phrase and phrase not in normalized:
+            normalized.append(phrase)
     return tuple(normalized)
 
 
@@ -83,20 +101,55 @@ def _parse_tag_match(value: Any) -> str:
     return mode
 
 
-def _contains_phrase(words: tuple[str, ...], phrase: str) -> bool:
-    needle = tuple(phrase.split())
-    if not needle:
-        return True
-    size = len(needle)
-    return any(words[index : index + size] == needle for index in range(len(words) - size + 1))
-
-
 def _matches_tags(raw_tags: Any, wanted: tuple[str, ...], mode: str) -> bool:
     if not wanted:
         return True
-    words = _tag_words(raw_tags)
-    hits = (_contains_phrase(words, tag) for tag in wanted)
+    have = _note_tags(raw_tags)
+    hits = (tag in have for tag in wanted)
     return all(hits) if mode == "all" else any(hits)
+
+
+def _persist_session(session_data: dict[str, Any]) -> None:
+    session_id = str(session_data.get("session_id") or "")
+    if not session_id or get_db is None:
+        return
+    try:
+        db = get_db("meta")
+        payload = json.dumps(session_data, ensure_ascii=False)
+        db.execute(
+            """
+            INSERT INTO scheduler_sessions (session_id, created_at, updated_at, payload)
+            VALUES (?, strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now'), ?)
+            ON CONFLICT(session_id) DO UPDATE SET
+                updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'),
+                payload = excluded.payload
+            """,
+            (session_id, payload),
+        )
+        db.commit()
+    except Exception as exc:
+        current_app.logger.warning("Failed to persist scheduler session %s: %s", session_id, type(exc).__name__)
+
+
+def _load_persisted_session(session_id: str) -> dict[str, Any] | None:
+    if get_db is None:
+        return None
+    try:
+        db = get_db("meta")
+        row = db.execute("SELECT payload FROM scheduler_sessions WHERE session_id = ?", (session_id,)).fetchone()
+    except Exception as exc:
+        current_app.logger.warning("Failed to load scheduler session %s: %s", session_id, type(exc).__name__)
+        return None
+    if row is None:
+        return None
+    try:
+        payload = row["payload"] if hasattr(row, "keys") else row[0]
+        data = json.loads(payload)
+        if isinstance(data, dict):
+            return data
+    except Exception as exc:
+        current_app.logger.warning("Invalid persisted scheduler session %s: %s", session_id, type(exc).__name__)
+    return None
 
 
 @scheduler_bp.errorhandler(ApiError)
@@ -119,6 +172,7 @@ def _load_session_cards(
         sql = """
             SELECT c.id, c.note_id, c.deck_id, c.ord, c.due, n.tags AS note_tags,
                    cs.stability, cs.difficulty, cs.last_review,
+                   cs.last_review AS last_seen,
                    cs.lapses, cs.reps, cs.state
             FROM cards c
             JOIN notes n ON n.id = c.note_id
@@ -132,23 +186,19 @@ def _load_session_cards(
         sql += " ORDER BY c.id ASC"
         for row in db.execute(sql, params):
             card = dict(row)
-            if _has_tag(card.get("note_tags"), _STREAK_CORRECT_TAG):
-                continue
             if not _matches_tags(card.get("note_tags"), tags, tag_match):
                 continue
             if _has_tag(card.get("note_tags"), _STREAK_WRONG_TAG):
                 card["priority"] = _STREAK_WRONG_PRIORITY
+            elif _has_tag(card.get("note_tags"), _STREAK_CORRECT_TAG):
+                card["priority"] = _STREAK_CORRECT_PRIORITY
             cards.append(card)
     except ApiError:
         raise
     except Exception as e:
         # An empty queue must mean "nothing due", never "the read failed".
-        current_app.logger.exception("Failed to load cards for session")
-        raise ApiError(
-            f"Failed to load cards for session: {e}",
-            code="internal_error",
-            status_code=500,
-        ) from e
+        current_app.logger.exception("Failed to load cards for session: %s", type(e).__name__)
+        raise ApiError("Failed to load cards for session", code="internal_error", status_code=500) from e
     return cards
 
 
@@ -198,6 +248,9 @@ def create_session():
         "tag_match": tag_match,
     }
     _SESSIONS[session_id] = session_data
+    while len(_SESSIONS) > _MAX_SESSION_CACHE:
+        _SESSIONS.pop(next(iter(_SESSIONS)))
+    _persist_session(session_data)
 
     return session_data, 201
 
@@ -225,7 +278,14 @@ def session_plan():
         except ValueError as exc:
             raise ValidationProblem("deck_id must be an integer") from exc
 
-    tags = _parse_tags(request.args.getlist("tags") or None)
+    raw_tags = request.args.getlist("tags")
+    # A single uncommaed query value is a space-separated tag list (as in the
+    # documented `?tags=math analysis limits`); repeated params with spaces in
+    # one value are explicit multi-word tag names.
+    if len(raw_tags) == 1 and "," not in raw_tags[0]:
+        tags = _parse_tags(raw_tags[0])
+    else:
+        tags = _parse_tags(raw_tags or None)
     tag_match = _parse_tag_match(request.args.get("tag_match"))
 
     review_queue = fsrs.build_session(
@@ -247,4 +307,8 @@ def get_session(session_id: str):
         raise ApiError("Database unavailable", code="unavailable", status_code=503)
     if session_id in _SESSIONS:
         return _SESSIONS[session_id]
+    persisted = _load_persisted_session(session_id)
+    if persisted is not None:
+        _SESSIONS[session_id] = persisted
+        return persisted
     raise NotFoundError("Session not found")

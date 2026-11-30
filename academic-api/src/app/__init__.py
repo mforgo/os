@@ -39,13 +39,15 @@ from __future__ import annotations
 
 import atexit
 import importlib
+import os
 import secrets
+import uuid
 import weakref
 from collections.abc import Callable, Sequence
 from types import ModuleType
 from typing import Protocol, cast
 
-from flask import Blueprint, Flask, Response, request
+from flask import Blueprint, Flask, Response, g, request
 from flask.json.provider import DefaultJSONProvider
 from werkzeug.exceptions import HTTPException
 
@@ -76,13 +78,6 @@ OPTIONAL_RESOURCE_MODULES: tuple[str, ...] = (
     "app.api.attachments", # /attachments
     "app.api.jobs",        # /admin/jobs
 )
-
-#: Health/readiness paths whose JSON payload carries the scheduler state
-#: (see :func:`_register_scheduler_health_surface`).
-_HEALTH_PATHS: frozenset[str] = frozenset(
-    {"/api/v1/admin/health", "/api/v1/admin/health/ready"}
-)
-
 
 def _try_get_db() -> Callable[..., object] | None:
     """Return ``app.db.get_db`` or None — db module is a parallel workstream."""
@@ -321,36 +316,17 @@ def _start_scheduler(app: Flask) -> None:
     _register_scheduler_shutdown(app)
 
 
-def _register_scheduler_health_surface(app: Flask) -> None:
-    """Expose a dead scheduler on the health/readiness endpoints.
-
-    ``app.api.health`` is owned by another workstream, so the factory adds
-    the scheduler state in an ``after_request`` hook. The payloads of
-    ``/admin/health`` and ``/admin/health/ready`` gain a ``scheduler`` block
-    ONLY when the scheduler failed to start — a healthy app keeps its current
-    response shape. Readiness flips to 503: a dead scheduler means the
-    scheduled jobs (mff refresh, optimizer, backups, exports) never run
-    (design/08 Phase 4 exit criterion: "failures visible").
-    """
+def _register_request_id(app: Flask) -> None:
+    @app.before_request
+    def _assign_request_id() -> None:
+        req_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+        g.request_id = req_id
 
     @app.after_request
-    def _surface_scheduler_failure(response: Response) -> Response:
-        error = cast("str | None", app.extensions.get("academic_scheduler_error"))
-        if error is None or request.path not in _HEALTH_PATHS:
-            return response
-        raw = response.get_json(silent=True)
-        if not isinstance(raw, dict):
-            return response
-        payload = cast("dict[str, object]", raw)
-        payload["scheduler"] = {"status": "error", "message": str(error)}
-        if request.path.endswith("/ready"):
-            payload["ready"] = False
-            checks = payload.get("checks")
-            if isinstance(checks, dict):
-                checks["scheduler"] = False
-            response.status_code = 503
-        response.set_data(app.json.dumps(payload))
-        response.mimetype = "application/json"
+    def _set_request_id(response: Response) -> Response:
+        req_id = getattr(g, "request_id", None)
+        if req_id:
+            response.headers["X-Request-ID"] = str(req_id)
         return response
 
 
@@ -365,13 +341,20 @@ def _register_error_handlers(app: Flask) -> None:
     def _handle_http_exception(exc: HTTPException):
         code = (exc.name or "error").lower().replace(" ", "_")
         message = exc.description or exc.name or "Request failed"
-        return {"error": {"code": code, "message": message}}, exc.code or 500
+        body = {"error": {"code": code, "message": message}}
+        rid = str(getattr(g, "request_id", "") or "")
+        if rid:
+            body["error"]["request_id"] = rid
+        return body, exc.code or 500
 
     @app.errorhandler(Exception)
     def _handle_unexpected(exc: Exception):
-        app.logger.exception("Unhandled exception", exc_info=exc)
-        # Never leak internals to the client (design/01 §1.7).
-        return {"error": {"code": "internal_error", "message": "Internal server error"}}, 500
+        rid = str(getattr(g, "request_id", "") or "")
+        app.logger.exception("Unhandled exception request_id=%s type=%s", rid, type(exc).__name__, exc_info=exc)
+        body = {"error": {"code": "internal_error", "message": "Internal server error"}}
+        if rid:
+            body["error"]["request_id"] = rid
+        return body, 500
 
 
 def create_app(config: AppConfig | dict[str, object] | None = None) -> Flask:
@@ -414,20 +397,30 @@ def create_app(config: AppConfig | dict[str, object] | None = None) -> Flask:
 
     app.config["ACADEMIC_API"] = cfg
     app.config["VERSION"] = __version__
+    config_warnings: list[str] = []
+    if not cfg.session_secret:
+        config_warnings.append("ACADEMIC_API_SESSION_SECRET is not set; using ephemeral session secret")
+    if not (cfg.pin or cfg.totp_secret):
+        if (cfg.auth_mode_ack or "").strip().lower() != "presence":
+            config_warnings.append("Auth is in presence mode (no PIN/TOTP) without ACADEMIC_API_AUTH_MODE_ACK=presence")
     # Session cookie (design/05 §5.2): Flask signs `session` with SECRET_KEY,
     # sourced from env only, never in git (design/06 §6.6). When
     # session_secret is empty (pure dev/test), fall back to an EPHEMERAL
-    # per-process secret so login can still issue a signed cookie — runtime
-    # generated, never hardcoded; such sessions do not survive a restart, so
-    # production must set ACADEMIC_API_SESSION_SECRET.
+    # per-process secret so login can still issue a signed cookie.
     app.config["SECRET_KEY"] = getattr(cfg, "session_secret", "") or secrets.token_hex(32)
-    # Cookie posture (design/05 §5.2): Secure + HttpOnly + SameSite=Lax.
     app.config["SESSION_COOKIE_SECURE"] = True
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     if flask_overrides:
         for key, value in flask_overrides.items():
             app.config[key] = value
+    app.extensions = getattr(app, "extensions", {})
+    app.extensions["academic_config_warnings"] = config_warnings
+    for warning in config_warnings:
+        app.logger.warning("config: %s", warning)
+    strict = (os.environ.get("ACADEMIC_API_STRICT_CONFIG") or "").strip().lower() in {"1", "true", "yes", "on"}
+    if strict and config_warnings:
+        raise RuntimeError("Strict config validation failed: " + "; ".join(config_warnings))
 
     # Boot the data layer before any route can be reached: the migrations are
     # idempotent (design/08 §104) and a boot without them answers every
@@ -444,6 +437,7 @@ def create_app(config: AppConfig | dict[str, object] | None = None) -> Flask:
     app.register_blueprint(api_bp)
 
     _register_error_handlers(app)
+    _register_request_id(app)
     _try_install_auth_guard(app)
 
     @app.teardown_appcontext
@@ -456,6 +450,5 @@ def create_app(config: AppConfig | dict[str, object] | None = None) -> Flask:
     # stopped with it. Opt-out: AppConfig.enable_scheduler (off in tests).
     if cfg.enable_scheduler:
         _start_scheduler(app)
-    _register_scheduler_health_surface(app)
 
     return app

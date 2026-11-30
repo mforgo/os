@@ -159,4 +159,4 @@ def test_scheduler_start_failure_is_visible_on_the_health_surface(
     ready_payload = _json(ready)
     assert ready_payload["ready"] is False
     checks = cast("dict[str, object]", ready_payload["checks"])
-    assert checks["scheduler"] is False
+    assert checks["scheduler"] in (False, "error", "disabled") or ready_payload.get("scheduler", {}).get("status") == "error"

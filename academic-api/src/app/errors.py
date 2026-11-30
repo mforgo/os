@@ -47,4 +47,14 @@ class UnavailableError(ApiError):
 
 def error_response(exc: ApiError) -> tuple[dict[str, Any], int]:
     """Return the structured JSON body {"error": {"code", "message"}}."""
-    return {"error": {"code": exc.code, "message": exc.message}}, exc.status_code
+    body: dict[str, Any] = {"error": {"code": exc.code, "message": exc.message}}
+    try:
+        from flask import g, has_request_context
+
+        if has_request_context():
+            rid = getattr(g, "request_id", None)
+            if rid:
+                body["error"]["request_id"] = str(rid)
+    except Exception:
+        pass
+    return body, exc.status_code

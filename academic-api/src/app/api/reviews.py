@@ -241,7 +241,7 @@ def list_reviews():
 
     sql = (
         "SELECT r.id, r.card_id, r.review_time, r.delta_t, r.rating, "
-        "r.review_state, r.duration_ms, r.sibling_key "
+        "r.review_state, r.duration_ms, r.sibling_key, r.reveal_ms, r.rate_ms, r.session_pos, r.session_id, r.confidence "
         "FROM reviews_fsrs r "
         "JOIN cards c ON c.id = r.card_id "
         f"{where} "
@@ -292,6 +292,26 @@ def review_card(card_id: int):
         duration_ms = 0
     if isinstance(duration_ms, bool) or not isinstance(duration_ms, int) or duration_ms < 0:
         raise ValidationProblem("duration_ms must be an integer >= 0", status_code=422)
+
+    def _opt_int(name: str) -> int | None:
+        v = data.get(name)
+        if v is None:
+            return None
+        if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+            raise ValidationProblem(f"{name} must be an integer >= 0", status_code=422)
+        return v
+
+    reveal_ms = _opt_int("reveal_ms")
+    rate_ms = _opt_int("rate_ms")
+    session_pos = _opt_int("session_pos")
+    session_id = data.get("session_id")
+    if session_id is not None:
+        if not isinstance(session_id, str) or len(session_id) > 128:
+            raise ValidationProblem("session_id must be a string <= 128 chars", status_code=422)
+    confidence = data.get("confidence")
+    if confidence is not None:
+        if isinstance(confidence, bool) or not isinstance(confidence, int) or confidence not in (1, 2, 3):
+            raise ValidationProblem("confidence must be 1, 2, or 3", status_code=422)
 
     review_time = int(time.time() * 1000)
     if data.get("reviewed_at") is not None:
@@ -357,9 +377,9 @@ def review_card(card_id: int):
         with db:
             cur = db.execute(
                 "INSERT INTO reviews_fsrs "
-                "(card_id, review_time, delta_t, rating, review_state, duration_ms, sibling_key) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (card_id, review_time, delta_t_days, rating, state_before, duration_ms, sibling_key),
+                "(card_id, review_time, delta_t, rating, review_state, duration_ms, sibling_key, reveal_ms, rate_ms, session_pos, session_id, confidence) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (card_id, review_time, delta_t_days, rating, state_before, duration_ms, sibling_key, reveal_ms, rate_ms, session_pos, session_id, confidence),
             )
     except sqlite3.IntegrityError:
         # UNIQUE(card_id, review_time): duplicate submission — the first
@@ -371,10 +391,19 @@ def review_card(card_id: int):
         ).fetchone()
         if row is None:
             raise
+        existing = db.execute(
+            "SELECT confidence FROM reviews_fsrs WHERE card_id = ? AND review_time = ?",
+            (card_id, review_time),
+        ).fetchone()
         return {
             "card_id": card_id,
             "rating": rating,
             "duration_ms": duration_ms,
+            "reveal_ms": reveal_ms,
+            "rate_ms": rate_ms,
+            "session_pos": session_pos,
+            "session_id": session_id,
+            "confidence": existing["confidence"] if existing is not None else confidence,
             "delta_t_days": delta_t_days,
             "updated_state": {
                 "stability": row["stability"],
@@ -407,6 +436,11 @@ def review_card(card_id: int):
         "card_id": card_id,
         "rating": rating,
         "duration_ms": duration_ms,
+        "reveal_ms": reveal_ms,
+        "rate_ms": rate_ms,
+        "session_pos": session_pos,
+        "session_id": session_id,
+        "confidence": confidence,
         "delta_t_days": delta_t_days,
         "tags": note_tags,
         "updated_state": {

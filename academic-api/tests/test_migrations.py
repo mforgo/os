@@ -82,8 +82,16 @@ def test_apply_migrations_idempotent(tmp_path: Path, name: str) -> None:
 
 def test_multiple_migrations_apply_in_ascending_order(tmp_path: Path) -> None:
     conn = open_db(tmp_path, "jobs")
-    assert apply_migrations(conn, "jobs") == [1, 2]
+    assert apply_migrations(conn, "jobs") == [1, 2, 3]
     assert apply_migrations(conn, "jobs") == []
+    conn.close()
+
+
+def test_cards_review_telemetry_migration(tmp_path: Path) -> None:
+    conn = open_db(tmp_path, "cards")
+    assert apply_migrations(conn, "cards") == [1, 2, 3]
+    cols = column_names(conn, "reviews_fsrs")
+    assert {"reveal_ms", "rate_ms", "session_pos", "session_id", "confidence"} <= cols
     conn.close()
 
 
@@ -443,7 +451,7 @@ def test_meta_v2_database_upgrades_to_v4(
     assert "solution" not in column_names(conn, "skill_problems")
 
     monkeypatch.setitem(MIGRATIONS, "meta", meta_schema.MIGRATIONS)
-    assert apply_migrations(conn, "meta") == [3, 4]
+    assert apply_migrations(conn, "meta") == [3, 4, 5]
     assert "statement" in column_names(conn, "skill_problems")
     assert {"solution", "solution_provenance", "solution_source"} <= set(
         column_names(conn, "skill_problems")
@@ -463,7 +471,7 @@ def test_meta_v3_database_upgrades_to_v4(
     assert "solution" not in column_names(conn, "skill_problems")
 
     monkeypatch.setitem(MIGRATIONS, "meta", meta_schema.MIGRATIONS)
-    assert apply_migrations(conn, "meta") == [4]
+    assert apply_migrations(conn, "meta") == [4, 5]
     assert {"solution", "solution_provenance", "solution_source"} <= set(
         column_names(conn, "skill_problems")
     )

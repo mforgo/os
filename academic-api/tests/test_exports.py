@@ -21,7 +21,40 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from compression import zstd
+try:
+    from compression import zstd
+except Exception:
+    import subprocess
+    import tempfile
+
+    class _ZstdCompat:
+        @staticmethod
+        def compress(data: bytes, level: int = 3) -> bytes:
+            with tempfile.NamedTemporaryFile(delete=False) as src, tempfile.NamedTemporaryFile(delete=False) as dst:
+                src.write(data)
+                src.flush()
+                src_path, dst_path = src.name, dst.name
+            try:
+                subprocess.run(["zstd", f"-{level}", "-f", "-q", src_path, "-o", dst_path], check=True)
+                return Path(dst_path).read_bytes()
+            finally:
+                Path(src_path).unlink(missing_ok=True)
+                Path(dst_path).unlink(missing_ok=True)
+
+        @staticmethod
+        def decompress(data: bytes) -> bytes:
+            with tempfile.NamedTemporaryFile(delete=False) as src, tempfile.NamedTemporaryFile(delete=False) as dst:
+                src.write(data)
+                src.flush()
+                src_path, dst_path = src.name, dst.name
+            try:
+                subprocess.run(["zstd", "-d", "-f", "-q", src_path, "-o", dst_path], check=True)
+                return Path(dst_path).read_bytes()
+            finally:
+                Path(src_path).unlink(missing_ok=True)
+                Path(dst_path).unlink(missing_ok=True)
+
+    zstd = _ZstdCompat()
 from flask import Flask
 from flask.testing import FlaskClient
 
@@ -135,14 +168,14 @@ def _seed_secret_config(app: Flask) -> None:
 def _extract_members(archive_bytes: bytes) -> dict[str, bytes]:
     """Raw member bytes as stored in the archive (.zst members stay compressed)."""
     members: dict[str, bytes] = {}
-    with zstd.ZstdFile(io.BytesIO(archive_bytes), "rb") as plain:
-        with tarfile.open(fileobj=plain, mode="r") as tar:
-            for member in tar.getmembers():
-                if not member.isfile():
-                    continue
-                extracted = tar.extractfile(member)
-                assert extracted is not None
-                members[member.name] = extracted.read()
+    plain = io.BytesIO(zstd.decompress(archive_bytes))
+    with tarfile.open(fileobj=plain, mode="r:") as tar:
+        for member in tar.getmembers():
+            if not member.isfile():
+                continue
+            extracted = tar.extractfile(member)
+            assert extracted is not None
+            members[member.name] = extracted.read()
     return members
 
 
@@ -189,9 +222,8 @@ def test_archive_is_tar_zst(export_app: Flask, export_client: FlaskClient) -> No
     archive = _download(export_client, body["export_id"])
 
     assert archive[:4] == _ZSTD_MAGIC
-    with zstd.ZstdFile(io.BytesIO(archive), "rb") as plain:
-        with tarfile.open(fileobj=plain, mode="r") as tar:
-            names = {member.name for member in tar.getmembers()}
+    with tarfile.open(fileobj=io.BytesIO(zstd.decompress(archive)), mode="r:") as tar:
+        names = {member.name for member in tar.getmembers()}
     assert "manifest.json" in names
 
 
@@ -654,3 +686,17 @@ def test_full_scope_records_unavailable_sources(
     members = _extract_members(_download(export_client, body["export_id"]))
     assert "fsrs/cards.json.zst" in members
     assert not any(name.startswith("vault:") for name in members)
+
+def test_export_manifest_survives_memory_clear(export_app: Flask, export_client: FlaskClient) -> None:
+    _seed_fsrs(export_app)
+    body = _create_export(export_client, ["fsrs"])
+    export_id = body["export_id"]
+    # simulate process restart / memory loss
+    from app.api import exports as exports_mod
+    exports_mod._EXPORTS.clear()
+    listed = export_client.get("/api/v1/export")
+    assert listed.status_code == 200
+    ids = [e["export_id"] for e in listed.get_json()["exports"]]
+    assert export_id in ids
+    dl = export_client.get(f"/api/v1/export/{export_id}")
+    assert dl.status_code == 200

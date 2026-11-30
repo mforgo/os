@@ -147,6 +147,17 @@ CREATE TABLE skill_checkpoints (
 );
 """
 
+_SCHEDULER_SESSIONS_SCHEMA = f"""\
+CREATE TABLE scheduler_sessions (
+    session_id    TEXT PRIMARY KEY,
+    created_at    TEXT NOT NULL DEFAULT ({_NOW}),
+    updated_at    TEXT NOT NULL DEFAULT ({_NOW}),
+    payload       TEXT NOT NULL DEFAULT '{{}}'
+);
+
+CREATE INDEX idx_scheduler_sessions_created ON scheduler_sessions(created_at);
+"""
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
         version=1,
@@ -175,5 +186,10 @@ MIGRATIONS: tuple[Migration, ...] = (
             "ALTER TABLE skill_problems ADD COLUMN solution_provenance TEXT NOT NULL DEFAULT '';"
             "ALTER TABLE skill_problems ADD COLUMN solution_source TEXT NOT NULL DEFAULT '';",
         ),
+    ),
+    Migration(
+        version=5,
+        name="scheduler_sessions",
+        up=lambda conn: run_script(conn, _SCHEDULER_SESSIONS_SCHEMA),
     ),
 )

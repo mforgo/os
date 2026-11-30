@@ -44,12 +44,8 @@ def get_study():
     except ApiError:
         raise
     except Exception as exc:  # noqa: BLE001 - surface as structured 500
-        current_app.logger.exception("Failed to build study overview")
-        raise ApiError(
-            f"Failed to build study overview: {exc}",
-            code="internal_error",
-            status_code=500,
-        ) from exc
+        current_app.logger.exception("Failed to build study overview: %s", type(exc).__name__)
+        raise ApiError("Failed to build study overview", code="internal_error", status_code=500) from exc
 
 
 @study_bp.route("/study/refresh", methods=["POST"])
@@ -60,12 +56,8 @@ def refresh_study():
     except ApiError:
         raise
     except Exception as exc:  # noqa: BLE001 - surface as structured 500
-        current_app.logger.exception("Failed to refresh study sources")
-        raise ApiError(
-            f"Failed to refresh study sources: {exc}",
-            code="internal_error",
-            status_code=500,
-        ) from exc
+        current_app.logger.exception("Failed to refresh study sources: %s", type(exc).__name__)
+        raise ApiError("Failed to refresh study sources", code="internal_error", status_code=500) from exc
 
 
 @study_bp.route("/study/courses/<int:course_id>/entries", methods=["POST"])

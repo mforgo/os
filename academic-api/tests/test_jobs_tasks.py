@@ -29,7 +29,7 @@ def test_job_runs_written_with_success_and_failure(tmp_path):
 
         res_fail = run_job_now(registry, "fail_job")
         assert not res_fail.ok
-        assert "deliberate failure" in res_fail.summary
+        assert res_fail.summary == "ValueError"
 
         # Check DB
         from app.db import get_db

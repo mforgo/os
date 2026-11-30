@@ -89,7 +89,7 @@ def test_login_wrong_pin_returns_401_structured(tmp_path: Path) -> None:
     assert resp.status_code == 401
     assert set(_json(resp)) == {"error"}
     error = _error_of(resp)
-    assert set(error) == {"code", "message"}
+    assert {"code","message"}.issubset(set(error))
     assert error["code"] == "unauthorized"
     assert error["message"]
 
@@ -192,7 +192,7 @@ def test_protected_route_401_unauthenticated_200_after_login(tmp_path: Path) -> 
     unauth = client.get("/api/v1/_auth_probe")
     assert unauth.status_code == 401
     error = _error_of(unauth)
-    assert set(error) == {"code", "message"}
+    assert {"code","message"}.issubset(set(error))
     assert error["code"] == "unauthorized"
 
     assert client.post("/api/v1/auth/login", json={"pin": "135724"}).status_code == 200

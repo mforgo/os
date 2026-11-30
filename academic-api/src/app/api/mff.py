@@ -61,12 +61,8 @@ def get_recodex_status():
     except Exception as e:
         # Reporting "ok" for a failed read would hide a broken grades.db
         # behind a healthy-looking status.
-        current_app.logger.exception("Failed to read ReCodEx sync status")
-        raise ApiError(
-            f"Failed to read ReCodEx sync status: {e}",
-            code="internal_error",
-            status_code=500,
-        ) from e
+        current_app.logger.exception("Failed to read ReCodEx sync status: %s", type(e).__name__)
+        raise ApiError("Failed to read ReCodEx sync status", code="internal_error", status_code=500) from e
 
 
 @mff_bp.route("/mff/owl", methods=["GET"])
@@ -85,12 +81,8 @@ def get_owl_overview():
     try:
         data = owl_store.overview(get_db("grades"))
     except Exception as e:
-        current_app.logger.exception("Failed to read OWL snapshot")
-        raise ApiError(
-            f"Failed to read OWL snapshot: {e}",
-            code="internal_error",
-            status_code=500,
-        ) from e
+        current_app.logger.exception("Failed to read OWL snapshot: %s", type(e).__name__)
+        raise ApiError("Failed to read OWL snapshot", code="internal_error", status_code=500) from e
 
     configured = False
     auth_mode = None

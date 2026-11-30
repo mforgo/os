@@ -10,9 +10,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable
 
+from app.logging_utils import get_logger, log_exception
+
 try:
     from app.db import get_db
-except Exception:  # pragma: no cover - defensive
+except ImportError:  # pragma: no cover - defensive
     get_db = None  # type: ignore
 
 
@@ -39,11 +41,10 @@ class JobContext:
     app: Any | None = None
 
     def __post_init__(self) -> None:
-        if self.get_db is None:
-            if get_db is not None:
-                self.get_db = get_db  # type: ignore
+        if self.get_db is None and get_db is not None:
+            self.get_db = get_db  # type: ignore
         if self.logger is None:
-            self.logger = logging.getLogger("academic.jobs")
+            self.logger = get_logger("academic.jobs")
 
 
 @dataclass
@@ -111,43 +112,42 @@ def _utcnow_iso() -> str:
 
 
 def _get_jobs_db(ctx: JobContext) -> sqlite3.Connection | None:
+    logger = ctx.logger or get_logger("academic.jobs")
     if ctx.get_db is not None:
         try:
             return ctx.get_db("jobs")
-        except Exception:
+        except Exception as exc:
+            log_exception(logger, "jobs.db_handle_failed", exc)
             return None
     if get_db is not None:
         try:
             return get_db("jobs")
-        except Exception:
+        except Exception as exc:
+            log_exception(logger, "jobs.db_default_failed", exc)
             return None
     return None
 
 
-def _ensure_job_row(conn: sqlite3.Connection, job_name: str) -> int | None:
+def _row_value(row: Any, key: str, index: int) -> Any:
+    if hasattr(row, "keys"):
+        return row[key]
+    return row[index]
+
+
+def _ensure_job_row(conn: sqlite3.Connection, job_name: str, logger: logging.Logger) -> int | None:
     try:
-        cur = conn.execute("SELECT id FROM jobs WHERE name = ?", (job_name,))
-        row = cur.fetchone()
+        row = conn.execute("SELECT id FROM jobs WHERE name = ?", (job_name,)).fetchone()
         if row is not None:
-            # sqlite3.Row or tuple
-            try:
-                return int(row["id"])  # type: ignore
-            except Exception:
-                return int(row[0])  # type: ignore
+            return int(_row_value(row, "id", 0))
         conn.execute(
             "INSERT OR IGNORE INTO jobs (name, kind, schedule, enabled, config, description) VALUES (?, ?, ?, ?, ?, ?)",
             (job_name, "recurring", None, 1, "{}", ""),
         )
         conn.commit()
-        cur = conn.execute("SELECT id FROM jobs WHERE name = ?", (job_name,))
-        row = cur.fetchone()
-        if row is None:
-            return None
-        try:
-            return int(row["id"])  # type: ignore
-        except Exception:
-            return int(row[0])  # type: ignore
-    except Exception:
+        row = conn.execute("SELECT id FROM jobs WHERE name = ?", (job_name,)).fetchone()
+        return int(_row_value(row, "id", 0)) if row is not None else None
+    except Exception as exc:
+        log_exception(logger, "jobs.ensure_job_row_failed", exc, job=job_name)
         return None
 
 
@@ -169,8 +169,8 @@ def run_job_now(
     """
     if ctx is None:
         ctx = JobContext()
-    if ctx.logger is None:
-        ctx.logger = logging.getLogger("academic.jobs")
+    logger = ctx.logger or get_logger("academic.jobs")
+    ctx.logger = logger
 
     job_def = registry.get(name)
     if job_def is None:
@@ -182,36 +182,25 @@ def run_job_now(
     existing_run_id = None
     if conn is not None and run_key is not None:
         try:
-            cur = conn.execute(
+            existing = conn.execute(
                 "SELECT id, status FROM job_runs WHERE job_name = ? AND run_key = ? ORDER BY id DESC LIMIT 1",
                 (name, run_key),
-            )
-            existing = cur.fetchone()
+            ).fetchone()
             if existing is not None:
-                try:
-                    existing_run_id = int(existing["id"])  # type: ignore
-                    existing_status = existing["status"]  # type: ignore
-                except Exception:
-                    existing_run_id = int(existing[0])  # type: ignore
-                    existing_status = existing[1]  # type: ignore
+                existing_run_id = int(_row_value(existing, "id", 0))
+                existing_status = _row_value(existing, "status", 1)
                 if existing_status == "succeeded" and not force:
-                    return JobResult(
-                        ok=True,
-                        summary="skipped (already succeeded)",
-                        counters={"skipped": 1},
-                        run_id=existing_run_id,
-                    )
-        except Exception:
-            existing_run_id = None
+                    return JobResult(ok=True, summary="skipped (already succeeded)", counters={"skipped": 1}, run_id=existing_run_id)
+        except Exception as exc:
+            log_exception(logger, "jobs.run_lookup_failed", exc, job=name, run_key=run_key)
 
     job_id = None
     run_id = None
     started_at = _utcnow_iso()
     if persistence_available and conn is not None:
         try:
-            job_id = _ensure_job_row(conn, name)
+            job_id = _ensure_job_row(conn, name, logger)
             if existing_run_id is not None:
-                # UNIQUE(job_name, run_key): a keyed retry/force reuses the row
                 conn.execute(
                     "UPDATE job_runs SET status = 'running', attempt = attempt + 1, started_at = ?, finished_at = NULL, error = NULL WHERE id = ?",
                     (started_at, existing_run_id),
@@ -222,19 +211,16 @@ def run_job_now(
                     "INSERT INTO job_runs (job_id, job_name, run_key, status, attempt, started_at, created_at) VALUES (?, ?, ?, 'running', 1, ?, ?)",
                     (job_id, name, run_key, started_at, started_at),
                 )
-                run_id = cur.lastrowid
+                run_id = int(cur.lastrowid)
             conn.commit()
-            # log start
             try:
-                conn.execute(
-                    "INSERT INTO job_logs (run_id, ts, level, message) VALUES (?, ?, 'info', ?)",
-                    (run_id, started_at, f"Job {name} started"),
-                )
+                conn.execute("INSERT INTO job_logs (run_id, ts, level, message) VALUES (?, ?, 'info', ?)", (run_id, started_at, f"Job {name} started"))
                 conn.commit()
-            except Exception:
-                pass
-        except Exception:
-            persistence_available = False  # mark as unavailable if writing fails
+            except Exception as exc:
+                log_exception(logger, "jobs.run_log_start_failed", exc, job=name, run_id=run_id)
+        except Exception as exc:
+            log_exception(logger, "jobs.run_persist_start_failed", exc, job=name, run_key=run_key)
+            persistence_available = False
 
     try:
         result = job_def.func(ctx)
@@ -242,36 +228,25 @@ def run_job_now(
         if persistence_available and conn is not None and run_id is not None:
             try:
                 status = "succeeded" if result.ok else "failed"
-                conn.execute(
-                    "UPDATE job_runs SET status = ?, finished_at = ?, error = ? WHERE id = ?",
-                    (status, finished_at, None if result.ok else result.summary, run_id),
-                )
-                conn.execute(
-                    "INSERT INTO job_logs (run_id, ts, level, message) VALUES (?, ?, ?, ?)",
-                    (run_id, finished_at, "info" if result.ok else "error", result.summary),
-                )
+                conn.execute("UPDATE job_runs SET status = ?, finished_at = ?, error = ? WHERE id = ?", (status, finished_at, None if result.ok else result.summary, run_id))
+                conn.execute("INSERT INTO job_logs (run_id, ts, level, message) VALUES (?, ?, ?, ?)", (run_id, finished_at, "info" if result.ok else "error", result.summary))
                 conn.commit()
-            except Exception:
-                pass
+            except Exception as exc:
+                log_exception(logger, "jobs.run_persist_finish_failed", exc, job=name, run_id=run_id)
         if result.run_id is None and run_id is not None:
             result.run_id = run_id
         return result
     except Exception as e:
         finished_at = _utcnow_iso()
-        err_msg = str(e)
+        err_msg = type(e).__name__
+        log_exception(logger, "jobs.run_exception", e, job=name, run_id=run_id, run_key=run_key)
         if persistence_available and conn is not None and run_id is not None:
             try:
-                conn.execute(
-                    "UPDATE job_runs SET status = 'failed', finished_at = ?, error = ? WHERE id = ?",
-                    (finished_at, err_msg, run_id),
-                )
-                conn.execute(
-                    "INSERT INTO job_logs (run_id, ts, level, message) VALUES (?, ?, 'error', ?)",
-                    (run_id, finished_at, err_msg),
-                )
+                conn.execute("UPDATE job_runs SET status = 'failed', finished_at = ?, error = ? WHERE id = ?", (finished_at, err_msg, run_id))
+                conn.execute("INSERT INTO job_logs (run_id, ts, level, message) VALUES (?, ?, 'error', ?)", (run_id, finished_at, err_msg))
                 conn.commit()
-            except Exception:
-                pass
+            except Exception as exc:
+                log_exception(logger, "jobs.run_persist_exception_failed", exc, job=name, run_id=run_id)
         return JobResult(ok=False, summary=err_msg, counters={}, run_id=run_id)
 
 
@@ -289,56 +264,37 @@ def enqueue_job(
     payload: dict[str, Any] | None = None,
     app: Any | None = None,
 ) -> int | None:
-    """Queue one job run and execute it on a daemon thread.
-
-    The ``job_runs`` row is created *synchronously* with status ``queued``
-    (keyed by ``run_key``), so callers can return a job id immediately and
-    poll it. The worker pushes the row to ``running`` via
-    :func:`run_job_now`, which also records the summary/error in
-    ``job_runs``/``job_logs``. A supplied Flask ``app`` is re-entered with
-    ``app.app_context()`` in the worker: per-request DB handles live on
-    Flask's ``g``, so the worker needs its own app context to see the same
-    data directory.
-
-    Returns the ``job_runs.id`` for the queued row, or ``None`` when the jobs
-    DB is unavailable (the worker still runs, just without persistence).
-    """
+    """Queue one job run and execute it on a daemon thread."""
     base_ctx = ctx or JobContext()
+    logger = base_ctx.logger or get_logger("academic.jobs")
 
     conn = _get_jobs_db(base_ctx)
     run_id: int | None = None
     if conn is not None:
         try:
-            job_pk = _ensure_job_row(conn, name)
+            job_pk = _ensure_job_row(conn, name, logger)
             existing = conn.execute(
-                "SELECT id FROM job_runs WHERE job_name = ? AND run_key = ? "
-                "ORDER BY id DESC LIMIT 1",
+                "SELECT id FROM job_runs WHERE job_name = ? AND run_key = ? ORDER BY id DESC LIMIT 1",
                 (name, run_key),
             ).fetchone()
             if existing is not None:
-                try:
-                    run_id = int(existing["id"])  # type: ignore
-                except Exception:
-                    run_id = int(existing[0])  # type: ignore
+                run_id = int(_row_value(existing, "id", 0))
                 conn.execute(
-                    "UPDATE job_runs SET status = 'queued', attempt = attempt + 1, "
-                    "started_at = NULL, finished_at = NULL, error = NULL WHERE id = ?",
+                    "UPDATE job_runs SET status = 'queued', attempt = attempt + 1, started_at = NULL, finished_at = NULL, error = NULL WHERE id = ?",
                     (run_id,),
                 )
             else:
                 cur = conn.execute(
-                    "INSERT INTO job_runs (job_id, job_name, run_key, status, attempt, created_at) "
-                    "VALUES (?, ?, ?, 'queued', 1, ?)",
+                    "INSERT INTO job_runs (job_id, job_name, run_key, status, attempt, created_at) VALUES (?, ?, ?, 'queued', 1, ?)",
                     (job_pk, name, run_key, _utcnow_iso()),
                 )
                 run_id = int(cur.lastrowid)
             conn.commit()
-        except Exception:
+        except Exception as exc:
+            log_exception(logger, "jobs.enqueue_persist_failed", exc, job=name, run_key=run_key)
             run_id = None
 
     def _worker() -> None:
-        # Imported here to keep `app.jobs.registry` importable without the
-        # tasks module (which imports this module).
         from contextlib import nullcontext
 
         nonlocal registry
@@ -356,80 +312,61 @@ def enqueue_job(
         app_ctx = app.app_context() if app is not None else nullcontext()
         with app_ctx:
             worker_ctx = JobContext(
-                config=(
-                    app.config.get("ACADEMIC_API")
-                    if app is not None and hasattr(app, "config")
-                    else None
-                )
-                or base_ctx.config,
+                config=(app.config.get("ACADEMIC_API") if app is not None and hasattr(app, "config") else None) or base_ctx.config,
                 get_db=base_ctx.get_db or get_db,
                 logger=base_ctx.logger,
                 payload=dict(payload or {}),
                 app=app if app is not None else base_ctx.app,
             )
             try:
-                run_job_now(
-                    registry, name, ctx=worker_ctx, force=True, run_key=run_key
-                )
-            except Exception:  # pragma: no cover - run_job_now normally absorbs
-                logger = worker_ctx.logger or logging.getLogger("academic.jobs")
-                logger.exception("Queued job %s failed before completion", name)
+                run_job_now(registry, name, ctx=worker_ctx, force=True, run_key=run_key)
+            except Exception as exc:  # pragma: no cover - run_job_now normally absorbs
+                log_exception(worker_ctx.logger or get_logger("academic.jobs"), "jobs.enqueue_worker_failed", exc, job=name, run_key=run_key)
 
-    threading.Thread(
-        target=_worker, name=f"job-{name}-{run_key[:8]}", daemon=True
-    ).start()
+    threading.Thread(target=_worker, name=f"job-{name}-{run_key[:8]}", daemon=True).start()
     return run_id
 
 
-def get_job_run(
-    name: str, run_key: str, ctx: JobContext | None = None
-) -> dict[str, Any] | None:
+def get_job_run(name: str, run_key: str, ctx: JobContext | None = None) -> dict[str, Any] | None:
     """Latest persisted run for ``(name, run_key)`` as a dict, or ``None``."""
-    conn = _get_jobs_db(ctx or JobContext())
+    base_ctx = ctx or JobContext()
+    conn = _get_jobs_db(base_ctx)
     if conn is None:
         return None
     try:
         row = conn.execute(
-            "SELECT id, status, attempt, started_at, finished_at, error "
-            "FROM job_runs WHERE job_name = ? AND run_key = ? ORDER BY id DESC LIMIT 1",
+            "SELECT id, status, attempt, started_at, finished_at, error FROM job_runs WHERE job_name = ? AND run_key = ? ORDER BY id DESC LIMIT 1",
             (name, run_key),
         ).fetchone()
-    except Exception:
+    except Exception as exc:
+        log_exception(base_ctx.logger or get_logger("academic.jobs"), "jobs.get_run_failed", exc, job=name, run_key=run_key)
         return None
     if row is None:
         return None
     return {
-        "id": row["id"] if hasattr(row, "keys") else row[0],
-        "status": row["status"] if hasattr(row, "keys") else row[1],
-        "attempt": row["attempt"] if hasattr(row, "keys") else row[2],
-        "started_at": row["started_at"] if hasattr(row, "keys") else row[3],
-        "finished_at": row["finished_at"] if hasattr(row, "keys") else row[4],
-        "error": row["error"] if hasattr(row, "keys") else row[5],
+        "id": _row_value(row, "id", 0),
+        "status": _row_value(row, "status", 1),
+        "attempt": _row_value(row, "attempt", 2),
+        "started_at": _row_value(row, "started_at", 3),
+        "finished_at": _row_value(row, "finished_at", 4),
+        "error": _row_value(row, "error", 5),
     }
 
 
-def get_job_run_logs(
-    run_id: int, ctx: JobContext | None = None, *, limit: int = 5
-) -> list[dict[str, Any]]:
+def get_job_run_logs(run_id: int, ctx: JobContext | None = None, *, limit: int = 5) -> list[dict[str, Any]]:
     """Last ``limit`` log entries of a run, oldest first."""
-    conn = _get_jobs_db(ctx or JobContext())
+    base_ctx = ctx or JobContext()
+    conn = _get_jobs_db(base_ctx)
     if conn is None:
         return []
     try:
         rows = conn.execute(
-            "SELECT ts, level, message FROM job_logs WHERE run_id = ? "
-            "ORDER BY id DESC LIMIT ?",
+            "SELECT ts, level, message FROM job_logs WHERE run_id = ? ORDER BY id DESC LIMIT ?",
             (run_id, max(1, int(limit))),
         ).fetchall()
-    except Exception:
+    except Exception as exc:
+        log_exception(base_ctx.logger or get_logger("academic.jobs"), "jobs.get_run_logs_failed", exc, run_id=run_id)
         return []
-    out = [
-        {
-            "ts": row["ts"] if hasattr(row, "keys") else row[0],
-            "level": row["level"] if hasattr(row, "keys") else row[1],
-            "message": row["message"] if hasattr(row, "keys") else row[2],
-        }
-        for row in rows
-    ]
+    out = [{"ts": _row_value(row, "ts", 0), "level": _row_value(row, "level", 1), "message": _row_value(row, "message", 2)} for row in rows]
     out.reverse()
     return out

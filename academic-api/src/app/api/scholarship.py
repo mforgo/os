@@ -43,7 +43,8 @@ def _compute_scholarship():
         from mffkit.calc.models import ScholarshipRequest, CourseResult
         from mffkit.calc.enums import ControlType, Group
     except Exception as e:
-        raise ApiError(f"mffkit.calc unavailable: {e}", code="unavailable", status_code=503)
+        current_app.logger.warning("mffkit.calc unavailable: %s", type(e).__name__)
+        raise ApiError("Scholarship calculation dependency unavailable", code="unavailable", status_code=503)
 
     data = request.get_json(silent=True) or {}
     try:
@@ -161,9 +162,9 @@ def _compute_scholarship():
         except Exception as e:
             # Never report a failed write as success: a 200 would tell the
             # client the result was stored when it was silently dropped.
-            current_app.logger.exception("Failed to persist scholarship result")
+            current_app.logger.exception("Failed to persist scholarship result: %s", type(e).__name__)
             raise ApiError(
-                f"Failed to persist scholarship result: {e}",
+                "Failed to persist scholarship result",
                 code="persistence_failed",
                 status_code=500,
             ) from e
@@ -179,4 +180,5 @@ def _compute_scholarship():
         # subclass, so it passes through here unchanged.
         raise
     except Exception as e:
-        raise ValidationProblem(str(e))
+        current_app.logger.warning("Scholarship calculation failed: %s", type(e).__name__)
+        raise ValidationProblem("Invalid scholarship calculation request")

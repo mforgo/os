@@ -73,6 +73,21 @@ CREATE INDEX idx_job_runs_job ON job_runs(job_name, created_at);
 CREATE INDEX idx_job_logs_run ON job_logs(run_id, ts);
 """
 
+_IMPORT_JOBS_SCHEMA = f"""\
+CREATE TABLE import_jobs (
+    job_id      TEXT PRIMARY KEY,
+    kind        TEXT NOT NULL,
+    status      TEXT NOT NULL,
+    run_id      INTEGER REFERENCES job_runs(id) ON DELETE SET NULL,
+    summary     TEXT NOT NULL DEFAULT '{{}}',
+    created_at  TEXT NOT NULL DEFAULT ({_NOW}),
+    updated_at  TEXT NOT NULL DEFAULT ({_NOW})
+);
+
+CREATE INDEX idx_import_jobs_created ON import_jobs(created_at DESC);
+CREATE INDEX idx_import_jobs_kind_status ON import_jobs(kind, status, created_at DESC);
+"""
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
         version=1,
@@ -83,5 +98,10 @@ MIGRATIONS: tuple[Migration, ...] = (
         version=2,
         name="jobs_monitoring_indexes",
         up=lambda conn: run_script(conn, _MONITORING_INDEXES),
+    ),
+    Migration(
+        version=3,
+        name="import_jobs",
+        up=lambda conn: run_script(conn, _IMPORT_JOBS_SCHEMA),
     ),
 )

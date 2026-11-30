@@ -122,6 +122,11 @@ class AppConfig:
     fsrsx_enable_rt: bool = False
     fsrsx_interleave_with_siblings: bool = False
 
+    # Explicit acknowledgement for presence mode (no PIN/TOTP). In production
+    # deploys, set ACADEMIC_API_AUTH_MODE_ACK=presence when intentionally
+    # relying on Tailscale-only app access.
+    auth_mode_ack: str = ""
+
     @classmethod
     def from_env(cls) -> AppConfig:
         """Build config from `ACADEMIC_API_*` / feature-flag env vars."""
@@ -154,6 +159,7 @@ class AppConfig:
             fsrsx_interleave_with_siblings=_env_bool(
                 "FSRSX_INTERLEAVE_WITH_SIBLINGS", False
             ),
+            auth_mode_ack=(os.environ.get("ACADEMIC_API_AUTH_MODE_ACK") or "").strip().lower(),
         )
 
     @classmethod
@@ -163,6 +169,7 @@ class AppConfig:
         *,
         fsrsx_enable_rt: bool = False,
         fsrsx_interleave_with_siblings: bool = False,
+        auth_mode_ack: str = "",
     ) -> AppConfig:
         """Config rooted in a tmp dir for tests: debug on, no secrets.
 
@@ -182,6 +189,7 @@ class AppConfig:
             seed_study_courses=False,
             fsrsx_enable_rt=fsrsx_enable_rt,
             fsrsx_interleave_with_siblings=fsrsx_interleave_with_siblings,
+            auth_mode_ack=auth_mode_ack,
         )
 
     @property
@@ -197,4 +205,7 @@ class AppConfig:
             "sis_automation": self.sis_automation,
             "fsrsx_enable_rt": self.fsrsx_enable_rt,
             "fsrsx_interleave_with_siblings": self.fsrsx_interleave_with_siblings,
+            "auth_mode": "presence" if not (self.pin or self.totp_secret) else "gate",
+            "auth_mode_ack": self.auth_mode_ack,
+            "session_secret_configured": bool(self.session_secret),
         }

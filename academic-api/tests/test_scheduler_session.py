@@ -1,3 +1,4 @@
+from flask import Flask
 """Session planner tests: endpoint + build_session (design/02 §2.5)."""
 
 import tempfile
@@ -72,7 +73,7 @@ def test_scheduler_session_with_explicit_cards_still_works():
         assert "queue" in data
 
 
-def test_scheduler_session_excludes_three_correct_tagged_cards():
+def test_scheduler_session_demotes_three_correct_tagged_cards():
     with tempfile.TemporaryDirectory() as td:
         app = create_app({"TESTING": True, "DATA_DIR": td})
         init_db(app)
@@ -103,8 +104,9 @@ def test_scheduler_session_excludes_three_correct_tagged_cards():
         assert r.status_code in (200, 201)
         queue = r.get_json()["queue"]
         ids = [card["id"] for card in queue]
-        assert 1 not in ids
-        assert 2 in ids
+        # A three-correct streak is no longer a reason to drop a card: it is
+        # demoted below fresh material so the session can still fill up.
+        assert ids == [2, 1]
 
 
 def test_scheduler_session_prioritizes_three_wrong_tagged_cards():
@@ -147,6 +149,37 @@ def test_scheduler_session_prioritizes_three_wrong_tagged_cards():
         queue = r.get_json()["queue"]
         ids = [card["id"] for card in queue]
         assert ids[:2] == [1, 2]
+
+
+def test_scheduler_session_uses_last_review_to_break_stability_ties():
+    with tempfile.TemporaryDirectory() as td:
+        app = create_app({"TESTING": True, "DATA_DIR": td})
+        init_db(app)
+        client = app.test_client()
+
+        with app.app_context():
+            db = get_db("cards")
+            deck_id = db.execute("INSERT INTO decks (name) VALUES (?)", ("D1",)).lastrowid
+            ids: list[int] = []
+            for label, last_review in (("older", 100), ("newer", 200)):
+                note_id = db.execute(
+                    "INSERT INTO notes (model_id, flds, sfld, tags, source) VALUES (?, ?, ?, ?, ?)",
+                    (1, f"{label}\x1fA", label, "", "manual"),
+                ).lastrowid
+                card_id = db.execute(
+                    "INSERT INTO cards (note_id, deck_id, ord, due, source) VALUES (?, ?, ?, ?, ?)",
+                    (note_id, deck_id, 0, None, "manual"),
+                ).lastrowid
+                db.execute(
+                    "INSERT INTO card_states (card_id, difficulty, stability, state, lapses, reps, last_review, migration_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (card_id, 5.0, 4.0, 1, 0, 1, last_review, "sm2"),
+                )
+                ids.append(card_id)
+            db.commit()
+
+        r = client.post("/api/v1/scheduler/session", json={"deck_id": deck_id, "max_cards": 10})
+        assert r.status_code in (200, 201)
+        assert [card["id"] for card in r.get_json()["queue"]] == ids
 
 
 def test_scheduler_session_filters_by_tags_inside_one_deck():
@@ -204,6 +237,48 @@ def test_scheduler_session_filters_by_tags_inside_one_deck():
         )
         assert bad.status_code == 400
         assert bad.get_json()["error"]["code"] == "validation_error"
+
+
+def test_scheduler_session_matches_tags_as_whole_names():
+    """`csju-5` must not pick up `csju-5-4` or `csju-6-5` cards."""
+    with tempfile.TemporaryDirectory() as td:
+        app = create_app({"TESTING": True, "DATA_DIR": td})
+        init_db(app)
+        client = app.test_client()
+
+        with app.app_context():
+            db = get_db("cards")
+            deck_id = db.execute("INSERT INTO decks (name) VALUES (?)", ("Judo",)).lastrowid
+            card_ids: dict[str, int] = {}
+            for label, tag in (
+                ("five", "csju-5"),
+                ("five-four", "csju-5-4"),
+                ("six-five", "csju-6-5"),
+            ):
+                note_id = db.execute(
+                    "INSERT INTO notes (model_id, flds, sfld, tags, source) VALUES (?, ?, ?, ?, ?)",
+                    (1, f"{label}\x1fA", label, f" judo {tag} ", "manual"),
+                ).lastrowid
+                card_ids[label] = db.execute(
+                    "INSERT INTO cards (note_id, deck_id, ord, due, source) VALUES (?, ?, ?, ?, ?)",
+                    (note_id, deck_id, 0, None, "manual"),
+                ).lastrowid
+            db.commit()
+
+        def ids(**payload: Any) -> list[int]:
+            r = client.post(
+                "/api/v1/scheduler/session",
+                json={"deck_id": deck_id, "max_cards": 10, **payload},
+            )
+            assert r.status_code == 201
+            return [card["id"] for card in r.get_json()["queue"]]
+
+        assert ids(tags="csju-5") == [card_ids["five"]]
+        assert ids(tags="csju-6-5") == [card_ids["six-five"]]
+        assert sorted(ids(tags=["csju-5", "csju-5-4"], tag_match="any")) == sorted(
+            [card_ids["five"], card_ids["five-four"]]
+        )
+        assert ids(tags=["csju-5", "csju-5-4"], tag_match="all") == []
 
 
 def test_scheduler_session_tag_filter_applies_to_explicit_cards():
@@ -366,3 +441,15 @@ def test_build_session_easy_day_keeps_reviews_when_factor_zero():
     ]
     out = [c["id"] for c in fsrs.build_session(cards, max_cards=10, easy_day_factor=0.0)]
     assert out == ["r1", "r2"]
+
+def test_scheduler_session_persists_across_cache_clear(app: Flask, api_client) -> None:
+    from app.db import init_db
+    init_db(app)
+    r = api_client.post("/scheduler/session", json={"mode": "balanced", "blocks": []})
+    assert r.status_code == 201
+    sid = r.get_json()["session_id"]
+    from app.api import scheduler as sched_mod
+    sched_mod._SESSIONS.clear()
+    r2 = api_client.get(f"/scheduler/session/{sid}")
+    assert r2.status_code == 200
+    assert r2.get_json()["session_id"] == sid

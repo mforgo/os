@@ -148,36 +148,39 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
         "required": ["version", "bind", "port", "debug", "flags"],
         "properties": {
             "version": {"type": "string"},
-            "bind": {"type": "string", "description": "Bind address (Tailscale-only posture, design/06 §6.2)."},
+            "bind": {"type": "string"},
             "port": {"type": "integer"},
             "debug": {"type": "boolean"},
             "flags": _ref("FeatureFlags"),
+            "warnings": {"type": "array", "items": {"type": "string"}},
         },
     },
     "Health": {
         "type": "object",
-        "description": "Liveness payload — the process is up and serving JSON.",
+        "description": "Liveness payload — process is up and serving JSON.",
         "required": ["status", "version"],
         "properties": {
             "status": {"type": "string", "examples": ["ok"]},
             "version": {"type": "string"},
+            "auth": {"type": "object", "additionalProperties": True},
+            "scheduler": {"type": "object", "additionalProperties": True},
+            "fsrs": {"type": "object", "additionalProperties": True},
+            "config": {"type": "object", "additionalProperties": True},
         },
     },
     "Readiness": {
         "type": "object",
-        "description": "Readiness payload — data dir present and DB integrity checked.",
+        "description": "Readiness payload with dependency checks.",
         "required": ["ready", "db", "checks"],
         "properties": {
             "ready": {"type": "boolean"},
-            "db": {
-                "type": "string",
-                "enum": ["ok", "error", "unavailable"],
-                "description": "`unavailable` while the db module is absent; `error` fails readiness.",
-            },
-            "checks": {
-                "type": "object",
-                "properties": {"data_dir": {"type": "boolean"}},
-            },
+            "db": {"type": "string", "enum": ["ok", "error", "unavailable"]},
+            "db_detail": {"type": "object", "additionalProperties": True},
+            "checks": {"type": "object", "additionalProperties": True},
+            "scheduler": {"type": "object", "additionalProperties": True},
+            "fsrs": {"type": "object", "additionalProperties": True},
+            "auth": {"type": "object", "additionalProperties": True},
+            "config": {"type": "object", "additionalProperties": True},
         },
     },
     "AuthStatus": {
@@ -339,15 +342,17 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
         "properties": {
             "id": {"type": "integer"},
             "card_id": {"type": "integer"},
-            "review_time": {
-                "type": "integer",
-                "description": "Epoch milliseconds UTC.",
-            },
+            "review_time": {"type": "integer", "description": "Epoch milliseconds UTC."},
             "delta_t": {"type": "number", "description": "Elapsed days between reviews."},
             "rating": {"type": "integer", "enum": [1, 2, 3, 4]},
             "review_state": {"type": "integer", "enum": [0, 1, 2, 3]},
             "duration_ms": {"type": "integer", "description": "Answer time in milliseconds."},
             "sibling_key": {"type": ["string", "null"], "description": "Sibling burst key (`nid:<note_id>`)."},
+            "reveal_ms": {"type": ["integer", "null"], "description": "Prompt->reveal milliseconds."},
+            "rate_ms": {"type": ["integer", "null"], "description": "Reveal->rating milliseconds."},
+            "session_pos": {"type": ["integer", "null"], "description": "0-based position in review session."},
+            "session_id": {"type": ["string", "null"], "description": "Client session id."},
+            "confidence": {"type": ["integer", "null"], "enum": [1, 2, 3, None], "description": "Pre-rating confidence: 1 guess, 2 unsure, 3 sure."},
         },
     },
     "ReviewList": {
@@ -364,14 +369,13 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
         "properties": {
             "rating": {"type": "integer", "enum": [1, 2, 3, 4], "description": "1 Again, 2 Hard, 3 Good, 4 Easy."},
             "duration_ms": {"type": "integer", "minimum": 0, "default": 0},
-            "reviewed_at": {
-                "type": ["integer", "string", "null"],
-                "description": "Epoch milliseconds or ISO 8601; defaults to now.",
-            },
-            "delta_t_days": {
-                "type": ["number", "null"],
-                "description": "Elapsed days — wins over the value derived from the card state.",
-            },
+            "reveal_ms": {"type": ["integer", "null"], "minimum": 0, "description": "Prompt->reveal ms."},
+            "rate_ms": {"type": ["integer", "null"], "minimum": 0, "description": "Reveal->rating ms."},
+            "session_pos": {"type": ["integer", "null"], "minimum": 0},
+            "session_id": {"type": ["string", "null"]},
+            "confidence": {"type": ["integer", "null"], "enum": [1, 2, 3, None], "description": "Optional pre-rating confidence: 1 guess, 2 unsure, 3 sure."},
+            "reviewed_at": {"type": ["integer", "string", "null"], "description": "Epoch milliseconds or ISO 8601; defaults to now."},
+            "delta_t_days": {"type": ["number", "null"], "description": "Elapsed days — wins over the value derived from the card state."},
         },
     },
     "ReviewResult": {
@@ -382,6 +386,11 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
             "card_id": {"type": "integer"},
             "rating": {"type": "integer", "enum": [1, 2, 3, 4]},
             "duration_ms": {"type": "integer"},
+            "reveal_ms": {"type": ["integer", "null"]},
+            "rate_ms": {"type": ["integer", "null"]},
+            "session_pos": {"type": ["integer", "null"]},
+            "session_id": {"type": ["string", "null"]},
+            "confidence": {"type": ["integer", "null"], "enum": [1, 2, 3, None]},
             "delta_t_days": {"type": "number"},
             "updated_state": _ref("CardState"),
         },
@@ -844,12 +853,7 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
     },
     "ImportJob": {
         "type": "object",
-        "description": (
-            "Import job status. .apkg imports are asynchronous and report "
-            "`queued` → `running` → `completed`/`failed` from jobs.db; "
-            "synchronous SIS/OWL imports report `completed` from the "
-            "process-local registry."
-        ),
+        "description": "Import job status. Async .apkg jobs report jobs.db status; durable import records are persisted in jobs.import_jobs.",
         "required": ["job_id", "status", "kind"],
         "properties": {
             "job_id": {"type": "string"},
@@ -884,7 +888,14 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
             "summary": {"type": "object", "additionalProperties": True},
             "merged": {"type": "object", "additionalProperties": {"type": "integer"}},
             "recorded_at": {"type": "string"},
+            "created_at": {"type": "string"},
+            "updated_at": {"type": "string"},
         },
+    },
+    "ImportJobList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": _ref("ImportJob")}},
     },
     "Attachment": {
         "type": "object",
@@ -1503,9 +1514,8 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
     ("/api/v1/admin/health/ready", "GET"): RouteDoc(
         summary="Readiness probe",
         description=(
-            "Checks that the data directory exists and that the database passes "
-            "`PRAGMA integrity_check`. Answers 200 when ready and 503 otherwise; a missing db "
-            "module degrades to `db: unavailable` while still reporting ready (design/01 §1.4)."
+            "Checks data directory and per-DB integrity, and reports scheduler/FSRS/auth/config "
+            "status. Answers 200 when ready and 503 otherwise."
         ),
         tags=("admin",),
         responses={
@@ -1883,13 +1893,24 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
         },
     ),
     # -- imports -----------------------------------------------------------
+    ("/api/v1/imports", "GET"): RouteDoc(
+        summary="List import jobs",
+        description="Returns recent durable import job records from jobs.import_jobs.",
+        tags=("imports",),
+        parameters=(
+            _query("limit", {"type": "integer", "default": 50, "minimum": 1, "maximum": 200}, "Maximum number of jobs to return."),
+        ),
+        responses={
+            "200": _json_response("Import jobs.", _ref("ImportJobList")),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
     ("/api/v1/import/<job_id>", "GET"): RouteDoc(
         summary="Poll the status of an import job",
         description=(
             "For queued .apkg imports this reads the durable jobs.db run and reports "
             "`queued` → `running` → `completed`/`failed`, including `error` and a short "
-            "`log` tail on failure. Synchronous SIS/OWL imports return their completed "
-            "process-local record."
+            "`log` tail on failure. Synchronous SIS/OWL imports return durable completed records."
         ),
         tags=("imports",),
         responses={

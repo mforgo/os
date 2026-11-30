@@ -35,7 +35,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
-from flask import Blueprint, request, send_file
+from flask import Blueprint, current_app, request, send_file
 from werkzeug.datastructures import FileStorage
 
 from app.errors import ApiError, NotFoundError, ValidationProblem, error_response
@@ -173,7 +173,7 @@ def _write_unique(root: Path, name: str, data: bytes) -> Path:
             continue
         except OSError as exc:
             raise ApiError(
-                f"Failed to store attachment: {exc}",
+                "Failed to store attachment",
                 code="persistence_failed",
                 status_code=500,
             ) from exc
@@ -186,7 +186,7 @@ def _write_unique(root: Path, name: str, data: bytes) -> Path:
             except OSError:
                 pass
             raise ApiError(
-                f"Failed to store attachment: {exc}",
+                "Failed to store attachment",
                 code="persistence_failed",
                 status_code=500,
             ) from exc

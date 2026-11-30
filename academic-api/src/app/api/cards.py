@@ -49,13 +49,18 @@ except ImportError:
 
 cards_bp = Blueprint("cards", __name__)
 
-# Card rows are always surfaced with their note fields and deck name.
+# Card rows are always surfaced with their note fields, deck name, and FSRS state.
 _CARD_SELECT = (
     "SELECT c.id, c.note_id, c.deck_id, c.ord, c.due, c.source, "
-    "       n.model_id, n.flds, n.sfld, n.tags, d.name AS deck_name "
+    "       n.model_id, n.flds, n.sfld, n.tags, d.name AS deck_name, "
+    "       s.difficulty, s.stability, s.state, s.lapses, s.reps, s.last_review, "
+    "       (SELECT r.rating FROM reviews_fsrs r "
+    "        WHERE r.card_id = c.id ORDER BY r.review_time DESC, r.id DESC LIMIT 1"
+    "       ) AS last_rating "
     "FROM cards c "
     "JOIN notes n ON n.id = c.note_id "
     "LEFT JOIN decks d ON d.id = c.deck_id "
+    "LEFT JOIN card_states s ON s.card_id = c.id "
 )
 
 
@@ -138,6 +143,13 @@ def _card_row(row: sqlite3.Row) -> dict[str, Any]:
         "sfld": row["sfld"],
         "tags": row["tags"],
         "deck_name": row["deck_name"],
+        "difficulty": row["difficulty"],
+        "stability": row["stability"],
+        "state": row["state"],
+        "lapses": row["lapses"],
+        "reps": row["reps"],
+        "last_review": row["last_review"],
+        "last_rating": row["last_rating"],
     }
 
 

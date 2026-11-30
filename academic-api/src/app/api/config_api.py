@@ -34,7 +34,8 @@ def get_config() -> dict[str, object]:
         "bind": cfg.bind,
         "port": cfg.port,
         "debug": cfg.debug,
-        "flags": cfg.public_flags,  # tailscale_only, sis_* — no secret/pin
+        "flags": cfg.public_flags,
+        "warnings": list(current_app.extensions.get("academic_config_warnings") or []),
     }
 
 

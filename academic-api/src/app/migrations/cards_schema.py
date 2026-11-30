@@ -90,6 +90,14 @@ CREATE TABLE IF NOT EXISTS reviews_fsrs (
     review_state INTEGER NOT NULL,
     duration_ms  INTEGER NOT NULL,
     sibling_key  TEXT,
+    -- Learning telemetry (additive, nullable; v2). reveal_ms = prompt->reveal,
+    -- rate_ms = reveal->rating, session_pos = 0-based index within session.
+    reveal_ms    INTEGER,
+    rate_ms      INTEGER,
+    session_pos  INTEGER,
+    session_id   TEXT,
+    -- Confidence before rating (1=guess,2=unsure,3=sure), nullable; v3.
+    confidence   INTEGER,
     -- design/05 §5.4 vocabulary as virtual aliases of the canonical
     -- apkg2fsrs columns (never stored twice, never divergent):
     delta_t_days REAL GENERATED ALWAYS AS (delta_t) VIRTUAL,
@@ -123,10 +131,33 @@ CREATE INDEX IF NOT EXISTS idx_reviews_time ON reviews_fsrs(review_time);
 CREATE INDEX IF NOT EXISTS idx_reviews_sibling ON reviews_fsrs(sibling_key);
 """
 
+def _apply_review_telemetry_v2(conn) -> None:
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(reviews_fsrs)").fetchall()}
+    for col, typ in [("reveal_ms","INTEGER"),("rate_ms","INTEGER"),("session_pos","INTEGER"),("session_id","TEXT")]:
+        if col not in cols:
+            conn.execute(f"ALTER TABLE reviews_fsrs ADD COLUMN {col} {typ}")
+
+
+def _apply_review_confidence_v3(conn) -> None:
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(reviews_fsrs)").fetchall()}
+    if "confidence" not in cols:
+        conn.execute("ALTER TABLE reviews_fsrs ADD COLUMN confidence INTEGER")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
         version=1,
         name="initial_cards_schema",
         up=lambda conn: run_script(conn, _INITIAL_SCHEMA),
+    ),
+    Migration(
+        version=2,
+        name="review_telemetry",
+        up=_apply_review_telemetry_v2,
+    ),
+    Migration(
+        version=3,
+        name="review_confidence",
+        up=_apply_review_confidence_v3,
     ),
 )

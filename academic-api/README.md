@@ -2,7 +2,7 @@
 
 **Purpose:** Flask REST API, auth (Tailscale-native + optional session), jobs (scheduler), business logic, integrates fsrsx+mffkit.
 
-**Current status:** Phase 4 complete, plus the Phase 5 attachment API (app factory with boot-time migrations, config layer, auth, `/api/v1` resource blueprints, jobs/scheduler, OpenAPI 3.1 description, attachment upload/list/download; test harness: 233 passed / 2 skipped)
+**Current status:** Phase 4 complete, plus the Phase 5 attachment API (app factory with boot-time migrations, config layer, auth, `/api/v1` resource blueprints, jobs/scheduler, OpenAPI 3.1 description, attachment upload/list/download, durable import/session state, review telemetry; test harness: 280 passed / 18 skipped across 31 modules)
 
 **Design docs:** See [../design/05-web-application.md](../design/05-web-application.md) for the API specification; network/secrets posture in [../design/06-infrastructure.md](../design/06-infrastructure.md) §6.2/§6.6 (Tailscale-only bind, no secrets in git).
 
@@ -20,11 +20,15 @@ app.run(host=cfg.bind, port=cfg.port)     # default 127.0.0.1:8080 (Tailscale on
 ```
 
 All routes live under the single base path `/api/v1`. Error responses use the
-structured shape `{"error": {"code": ..., "message": ...}}`. `GET /api/v1/admin/health`
-is liveness; `/api/v1/admin/health/ready` readiness; `/api/v1/admin/config`
-returns non-secret feature flags only. `GET /api/v1/openapi.json` serves the
-OpenAPI 3.1 description of the whole `/api/v1` surface, generated from the live
-Flask url_map so it never drifts from the running service.
+structured shape `{"error": {"code": ..., "message": ...}}`; errors and every
+response carry `X-Request-ID` (echoed from the request header when supplied).
+`GET /api/v1/admin/health` is liveness (auth mode, scheduler, FSRS bindings,
+config warnings); `/api/v1/admin/health/ready` readiness (per-DB integrity,
+data dir, scheduler); `/api/v1/admin/config` returns non-secret feature flags
+only. `GET /api/v1/openapi.json` serves the OpenAPI 3.1 description of the whole
+`/api/v1` surface, generated from the live Flask url_map so it never drifts from
+the running service. Long-running imports are polled via `GET /api/v1/imports`
+and `GET /api/v1/import/{job_id}`; job history is durable across restarts.
 
 ## Environment variables
 
@@ -37,6 +41,8 @@ Flask url_map so it never drifts from the running service.
 | `ACADEMIC_API_SESSION_SECRET` | (empty) | Session cookie secret — env/mounted files only, never committed |
 | `ACADEMIC_API_PIN` | (empty) | Optional login PIN — env only, never committed |
 | `ACADEMIC_API_TOTP_SECRET` | (empty) | TOTP shared secret for 2FA — env only, never committed |
+| `ACADEMIC_API_AUTH_MODE_ACK` | (empty) | Set to `presence` when intentionally running without PIN/TOTP (Tailscale-only posture) |
+| `ACADEMIC_API_STRICT_CONFIG` | `false` | Refuse to boot when config warnings are present (missing session secret, unacknowledged presence mode) |
 | `ACADEMIC_API_ENABLE_SCHEDULER` | `true` | Start the APScheduler background scheduler at boot (`0`/`false`/`no`/`off` disables) |
 | `ACADEMIC_API_SEED_STUDY` | `true` | Seed the personal default courses into an empty `grades.db` at boot (`0`/`false`/`no`/`off` disables; tests disable it and seed explicitly) |
 | `ACADEMIC_API_EXPORTS_DIR` | `<data_dir>/exports` | Directory for generated export archives |

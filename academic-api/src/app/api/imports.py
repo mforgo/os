@@ -82,8 +82,8 @@ _MAX_JOB_RECORDS = 256
 #: SQL expression for "now" (UTC ISO), matching the schema DEFAULTs.
 _SQL_NOW = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
 
-# Process-local registry of completed import jobs: job_id -> record.
-# Records survive only for this process (see module docstring).
+# Process-local cache for completed synchronous import jobs. Durable state is
+# stored in jobs.import_jobs so polling survives process restart.
 _IMPORT_JOBS: dict[str, dict[str, Any]] = {}
 
 
@@ -97,29 +97,77 @@ def _handle_api_error(exc: ApiError):
 # ---------------------------------------------------------------------------
 
 
+def _persist_import_job(job_id: str, kind: str, status: str, summary: dict[str, Any], run_id: int | None = None) -> None:
+    if get_db is None:
+        return
+    try:
+        db = get_db("jobs")
+        db.execute(
+            """
+            INSERT INTO import_jobs (job_id, kind, status, run_id, summary, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+            ON CONFLICT(job_id) DO UPDATE SET
+                kind = excluded.kind,
+                status = excluded.status,
+                run_id = COALESCE(excluded.run_id, import_jobs.run_id),
+                summary = excluded.summary,
+                updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')
+            """,
+            (job_id, kind, status, run_id, json.dumps(summary, ensure_ascii=False)),
+        )
+        db.commit()
+    except Exception as exc:
+        current_app.logger.warning("Failed to persist import job %s: %s", job_id, type(exc).__name__)
+
+
+def _load_import_job(job_id: str) -> dict[str, Any] | None:
+    if get_db is None:
+        return None
+    try:
+        db = get_db("jobs")
+        row = db.execute("SELECT job_id, kind, status, run_id, summary, created_at, updated_at FROM import_jobs WHERE job_id = ?", (job_id,)).fetchone()
+    except Exception as exc:
+        current_app.logger.warning("Failed to load import job %s: %s", job_id, type(exc).__name__)
+        return None
+    if row is None:
+        return None
+    try:
+        summary = json.loads(row["summary"] if hasattr(row, "keys") else row[4])
+    except Exception:
+        summary = {}
+    return {
+        "job_id": row["job_id"] if hasattr(row, "keys") else row[0],
+        "kind": row["kind"] if hasattr(row, "keys") else row[1],
+        "status": row["status"] if hasattr(row, "keys") else row[2],
+        "run_id": row["run_id"] if hasattr(row, "keys") else row[3],
+        "summary": summary,
+        "recorded_at": row["created_at"] if hasattr(row, "keys") else row[5],
+        "updated_at": row["updated_at"] if hasattr(row, "keys") else row[6],
+    }
+
+
 def _record_job(
     kind: str,
     summary: dict[str, Any],
     *,
     job_id: str | None = None,
     status: str = "completed",
+    run_id: int | None = None,
 ) -> str:
-    """Record an import job; returns its id.
-
-    Synchronous imports call this with ``status='completed'`` (and no explicit
-    id); the apkg path creates a ``queued`` record up front and the worker
-    flips it to ``completed``/``failed`` through :func:`_finish_import_job`.
-    """
+    """Record an import job; returns its id."""
     job_id = job_id or uuid.uuid4().hex
-    _IMPORT_JOBS[job_id] = {
+    record = {
         "job_id": job_id,
         "status": status,
         "kind": kind,
         "summary": summary,
         "recorded_at": datetime.now(timezone.utc).isoformat(),
+        "run_id": run_id,
     }
+    _IMPORT_JOBS[job_id] = record
     while len(_IMPORT_JOBS) > _MAX_JOB_RECORDS:
         _IMPORT_JOBS.pop(next(iter(_IMPORT_JOBS)))
+    _persist_import_job(job_id, kind, status, summary, run_id)
     return job_id
 
 
@@ -129,16 +177,21 @@ def _finish_import_job(
     summary: dict[str, Any],
     *,
     status: str = "completed",
+    run_id: int | None = None,
 ) -> None:
     """Update an existing record (or insert one when the process restarted)."""
-    previous = _IMPORT_JOBS.get(job_id, {})
+    previous = _IMPORT_JOBS.get(job_id) or _load_import_job(job_id) or {}
+    resolved_kind = previous.get("kind", kind)
+    resolved_run_id = run_id if run_id is not None else previous.get("run_id")
     _IMPORT_JOBS[job_id] = {
         "job_id": job_id,
         "status": status,
-        "kind": previous.get("kind", kind),
+        "kind": resolved_kind,
         "summary": summary,
         "recorded_at": previous.get("recorded_at", datetime.now(timezone.utc).isoformat()),
+        "run_id": resolved_run_id,
     }
+    _persist_import_job(job_id, resolved_kind, status, summary, resolved_run_id)
 
 
 def _import_job_ctx() -> JobContext | None:
@@ -308,7 +361,7 @@ def import_apkg():
     try:
         if enqueue_job is None:
             raise RuntimeError("jobs subsystem unavailable")
-        enqueue_job(
+        run_id = enqueue_job(
             _APKG_IMPORT_JOB,
             run_key=job_id,
             ctx=_import_job_ctx(),
@@ -316,10 +369,12 @@ def import_apkg():
             payload=payload,
             app=current_app._get_current_object(),
         )
+        _finish_import_job(job_id, "apkg", {"message": "queued"}, status="queued", run_id=run_id)
     except Exception as e:
         staged_path.unlink(missing_ok=True)
-        _finish_import_job(job_id, "apkg", {"error": str(e)}, status="failed")
-        raise ApiError(f"Failed to enqueue apkg import: {e}", code="internal_error", status_code=500)
+        _finish_import_job(job_id, "apkg", {"error": type(e).__name__}, status="failed")
+        current_app.logger.exception("Failed to enqueue apkg import", extra={"job_id": job_id, "error_type": type(e).__name__})
+        raise ApiError("Failed to enqueue apkg import", code="internal_error", status_code=500)
 
     return {"status": "queued", "job_id": job_id}, 202
 
@@ -366,14 +421,16 @@ def _parse_sis_payload(sis: Any) -> tuple[list[Any], dict[str, Any]]:
         except ValidationProblem:
             raise
         except Exception as e:
-            raise ValidationProblem(str(e))
+            current_app.logger.warning("Failed to parse SIS file upload: %s", type(e).__name__)
+            raise ValidationProblem("Invalid SIS import file")
 
     body = request.get_json(silent=True)
     if body:
         try:
             return sis.parse_json(json.dumps(body))
         except Exception as e:
-            raise ValidationProblem(str(e))
+            current_app.logger.warning("Failed to parse SIS JSON body: %s", type(e).__name__)
+            raise ValidationProblem("Invalid SIS import payload")
     raise ValidationProblem("file or JSON body required")
 
 
@@ -468,7 +525,8 @@ def import_sis():
     try:
         from mffkit import sis
     except Exception as e:
-        raise UnavailableError(f"mffkit.sis unavailable: {e}")
+        current_app.logger.warning("mffkit.sis unavailable: %s", type(e).__name__)
+        raise UnavailableError("SIS import dependency unavailable")
 
     grades, provenance = _parse_sis_payload(sis)
     inserted, updated = _upsert_sis_grades(get_db("grades"), grades)
@@ -871,7 +929,8 @@ def sync_recodex():
             ReCodexConfigError,
         )
     except Exception as e:
-        raise UnavailableError(f"mffkit.recodex unavailable: {e}")
+        current_app.logger.warning("mffkit.recodex unavailable: %s", type(e).__name__)
+        raise UnavailableError("ReCodEx sync dependency unavailable")
 
     body = request.get_json(silent=True) or {}
     if not isinstance(body, dict):
@@ -895,13 +954,17 @@ def sync_recodex():
     except ApiError:
         raise
     except ReCodexAuthError as e:
-        raise ApiError(f"ReCodEx rejected the access token: {e}", code="unauthorized", status_code=401)
+        current_app.logger.warning("ReCodEx auth rejected: %s", type(e).__name__)
+        raise ApiError("ReCodEx rejected the access token", code="unauthorized", status_code=401)
     except ReCodexConfigError as e:
-        raise UnavailableError(f"ReCodEx configuration invalid: {e}")
+        current_app.logger.warning("ReCodEx config invalid: %s", type(e).__name__)
+        raise UnavailableError("ReCodEx configuration invalid")
     except ReCodexApiError as e:
-        raise ApiError(f"ReCodEx API error: {e}", code="upstream_error", status_code=502)
+        current_app.logger.exception("ReCodEx API error: %s", type(e).__name__)
+        raise ApiError("ReCodEx API error", code="upstream_error", status_code=502)
     except httpx.HTTPError as e:
-        raise UnavailableError(f"ReCodEx unreachable: {e}")
+        current_app.logger.warning("ReCodEx unreachable: %s", type(e).__name__)
+        raise UnavailableError("ReCodEx unreachable")
 
     job_id = _record_job("recodex", counts)
     return {"status": "ok", "job_id": job_id, "synced": counts}, 200
@@ -943,12 +1006,14 @@ def sync_owl():
             OwlConfigError,
         )
     except Exception as e:
-        raise UnavailableError(f"mffkit.owl unavailable: {e}")
+        current_app.logger.warning("mffkit.owl unavailable: %s", type(e).__name__)
+        raise UnavailableError("OWL sync dependency unavailable")
 
     try:
         config = OwlConfig.from_env()
     except OwlConfigError as e:
-        raise UnavailableError(f"OWL configuration invalid: {e}")
+        current_app.logger.warning("OWL configuration invalid: %s", type(e).__name__)
+        raise UnavailableError("OWL configuration invalid")
 
     if not config.has_credentials:
         raise ApiError(
@@ -967,29 +1032,22 @@ def sync_owl():
         counts = owl_store.upsert_snapshot(db, snapshot, started_at=started_at)
     except OwlAuthError as e:
         _record_owl_failure(db, started_at, e)
-        raise ApiError(
-            f"OWL rejected the configured credentials: {e}",
-            code="unauthorized",
-            status_code=401,
-        )
+        current_app.logger.warning("OWL auth rejected: %s", type(e).__name__)
+        raise ApiError("OWL rejected the configured credentials", code="unauthorized", status_code=401)
     except OwlConfigError as e:
-        raise UnavailableError(f"OWL configuration invalid: {e}")
+        current_app.logger.warning("OWL configuration invalid: %s", type(e).__name__)
+        raise UnavailableError("OWL configuration invalid")
     except OwlApiError as e:
         _record_owl_failure(db, started_at, e)
-        raise ApiError(
-            f"OWL returned an error: {e}",
-            code="upstream_error",
-            status_code=502,
-        )
+        current_app.logger.exception("OWL API error: %s", type(e).__name__)
+        raise ApiError("OWL returned an error", code="upstream_error", status_code=502)
     except httpx.HTTPError as e:
         _record_owl_failure(db, started_at, e)
-        raise UnavailableError(f"OWL unreachable: {e}")
+        current_app.logger.warning("OWL unreachable: %s", type(e).__name__)
+        raise UnavailableError("OWL unreachable")
     except sqlite3.Error as e:
-        raise ApiError(
-            f"Failed to store the OWL snapshot: {e}",
-            code="internal_error",
-            status_code=500,
-        )
+        current_app.logger.exception("Failed to store OWL snapshot: %s", type(e).__name__)
+        raise ApiError("Failed to store the OWL snapshot", code="internal_error", status_code=500)
 
     job_id = _record_job("owl", counts)
     return {"status": "ok", "job_id": job_id, "synced": counts}, 200
@@ -1010,6 +1068,43 @@ _RUN_STATUS_TO_IMPORT_STATUS = {
 }
 
 
+
+
+@imports_bp.route("/imports", methods=["GET"])
+def list_imports():
+    """List recent import jobs (durable records from jobs.import_jobs)."""
+    if get_db is None:
+        raise ApiError("Database unavailable", code="unavailable", status_code=503)
+    try:
+        limit = int(request.args.get("limit", "50"))
+    except Exception:
+        limit = 50
+    limit = max(1, min(limit, 200))
+    try:
+        db = get_db("jobs")
+        rows = db.execute(
+            "SELECT job_id, kind, status, run_id, summary, created_at, updated_at FROM import_jobs ORDER BY created_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    except Exception as exc:
+        current_app.logger.warning("Failed to list import jobs: %s", type(exc).__name__)
+        raise ApiError("Failed to list import jobs", code="internal_error", status_code=500)
+    items = []
+    for row in rows:
+        try:
+            summary = json.loads(row["summary"] if hasattr(row, "keys") else row[4])
+        except Exception:
+            summary = {}
+        items.append({
+            "job_id": row["job_id"] if hasattr(row, "keys") else row[0],
+            "kind": row["kind"] if hasattr(row, "keys") else row[1],
+            "status": row["status"] if hasattr(row, "keys") else row[2],
+            "run_id": row["run_id"] if hasattr(row, "keys") else row[3],
+            "summary": summary,
+            "created_at": row["created_at"] if hasattr(row, "keys") else row[5],
+            "updated_at": row["updated_at"] if hasattr(row, "keys") else row[6],
+        })
+    return {"items": items}, 200
 @imports_bp.route("/import/<job_id>", methods=["GET"])
 def get_import_status(job_id: str):
     """Poll an import job.
@@ -1022,7 +1117,9 @@ def get_import_status(job_id: str):
     if get_db is None:
         raise ApiError("Database unavailable", code="unavailable", status_code=503)
 
-    record = _IMPORT_JOBS.get(job_id)
+    record = _IMPORT_JOBS.get(job_id) or _load_import_job(job_id)
+    if record is not None:
+        _IMPORT_JOBS.setdefault(job_id, record)
     ctx = _import_job_ctx()
     run = (
         get_job_run(_APKG_IMPORT_JOB, job_id, ctx)
