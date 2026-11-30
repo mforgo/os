@@ -6,7 +6,7 @@
   import Icon from '../lib/components/Icon.svelte';
   import PageHeader from '../lib/components/PageHeader.svelte';
   import StatCard from '../lib/components/StatCard.svelte';
-  import { analyzeReviews, lifecycleDistribution, ratingLabel } from '../lib/analytics';
+  import { analyzeReviews, findProblemCards, lifecycleDistribution, ratingLabel } from '../lib/analytics';
   import { api, errorMessage } from '../lib/api';
   import {
     formatDuration,
@@ -25,11 +25,13 @@
   let loading = $state(true);
   let error = $state('');
   let range = $state<Range>(90);
+  let taggingId = $state<number | null>(null);
 
   const days = $derived(range);
   const summary = $derived(analyzeReviews(reviews, cards, days));
   const lifecycle = $derived(lifecycleDistribution(queue));
   const queueTotal = $derived(queue.length);
+  const problemCards = $derived(findProblemCards(cards, reviews));
 
   const deckStats = $derived.by(() => {
     const cardDecks = new Map(cards.map((card) => [card.id, card.deck_name ?? 'Unfiled']));
@@ -94,6 +96,21 @@
       queue = session.queue;
     } catch (err) {
       toasts.error(errorMessage(err));
+    }
+  }
+
+  async function markRewrite(card: Card): Promise<void> {
+    taggingId = card.id;
+    try {
+      const tags = new Set((card.tags || '').split(/\s+/).filter(Boolean));
+      tags.add('needs-rewrite');
+      const updated = await api.updateCard(card.id, { tags: [...tags].join(' ') });
+      cards = cards.map((c) => (c.id === updated.id ? { ...c, ...updated } : c));
+      toasts.success('Tagged as needs-rewrite');
+    } catch (err) {
+      toasts.error(errorMessage(err));
+    } finally {
+      taggingId = null;
     }
   }
 
@@ -311,6 +328,124 @@
           {/if}
         </p>
       </div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top:1rem">
+    <div class="panel-head">
+      <div>
+        <span class="eyebrow">Leeches / rewrite candidates</span>
+        <h2>Cards fighting back.</h2>
+      </div>
+      <span class="badge">{problemCards.length} flagged</span>
+    </div>
+    {#if problemCards.length === 0}
+      <p class="muted" style="font-size:.78rem;padding:.5rem 0">No clear leeches detected. Cards are flagged by high lapses, low stability, poor recent retention, high Again rate, or slow-wrong answers.</p>
+    {:else}
+      <div class="problem-list">
+        {#each problemCards as p (p.card.id)}
+          <div class="problem-row">
+            <div class="problem-main">
+              <a class="problem-link" href={`#/cards?q=${encodeURIComponent(String(p.card.id))}&edit=${p.card.id}`}>{(p.card.sfld || `Card ${p.card.id}`).slice(0, 80)}</a>
+              <div class="problem-reasons">{#each p.reasons as r}<span class="badge">{r}</span>{/each}</div>
+            </div>
+            <div class="problem-meta mono">
+              <span>L{p.card.lapses ?? 0}</span>
+              <span>S{(p.card.stability ?? 0).toFixed(1)}d</span>
+              <span>{p.recentRetention === null ? '—' : `${Math.round(p.recentRetention * 100)}%`}</span>
+              <button class="btn btn-sm btn-ghost" type="button" disabled={taggingId === p.card.id || (p.card.tags||'').includes('needs-rewrite')} onclick={() => markRewrite(p.card)}>
+                {(p.card.tags||'').includes('needs-rewrite') ? 'Tagged' : taggingId === p.card.id ? '...' : 'Tag rewrite'}
+              </button>
+              <a class="btn btn-sm btn-ghost" href={`#/cards?q=${encodeURIComponent(String(p.card.id))}&edit=${p.card.id}`}>Open</a>
+            </div>
+          </div>
+        {/each}
+      </div>
+      <p class="panel-note">Action: rewrite ambiguous prompts, split overloaded cards, add mnemonic/media, or suspend if not worth keeping.</p>
+    {/if}
+  </section>
+
+  <div class="analytics-grid secondary" style="margin-top:1rem">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">Response latency</span>
+          <h2>Recall speed.</h2>
+        </div>
+        <span class="badge">{summary.telemetry.withTelemetry} timed reviews</span>
+      </div>
+      {#if summary.telemetry.withTelemetry === 0}
+        <p class="muted" style="font-size:.78rem;padding:.5rem 0">No reveal/rate telemetry yet. Do a review session after the telemetry update to collect it.</p>
+      {:else}
+        <div class="telemetry-kpis">
+          <div><strong>{formatDuration(summary.telemetry.avgRevealMs)}</strong><span>avg reveal</span></div>
+          <div><strong>{formatDuration(summary.telemetry.avgRateMs)}</strong><span>avg rate</span></div>
+        </div>
+        <div class="rating-list">
+          {#each summary.telemetry.latencyBuckets as b}
+            {@const max = Math.max(1, ...summary.telemetry.latencyBuckets.map(x => x.reviews))}
+            <div class="rating-row latency-row">
+              <span class="rating-label">{b.label}</span>
+              <div class="rating-meter tone-3"><span style={`width:${(b.reviews/max)*100}%`}></span></div>
+              <span class="rating-count mono">{b.reviews}</span>
+              <span class="rating-share mono">{formatPercent(b.retention, 0)}</span>
+            </div>
+          {/each}
+        </div>
+        <p class="panel-note">Buckets by prompt→reveal time. Right column is retention in that bucket.</p>
+      {/if}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">Fatigue curve</span>
+          <h2>Session position.</h2>
+        </div>
+        <span class="badge">by card #</span>
+      </div>
+      {#if summary.telemetry.sessionPosition.every(b => b.reviews === 0)}
+        <p class="muted" style="font-size:.78rem;padding:.5rem 0">No session-position data yet.</p>
+      {:else}
+        <div class="rating-list">
+          {#each summary.telemetry.sessionPosition as b}
+            {@const max = Math.max(1, ...summary.telemetry.sessionPosition.map(x => x.reviews))}
+            <div class="rating-row latency-row">
+              <span class="rating-label">{b.label}</span>
+              <div class="rating-meter tone-4"><span style={`width:${(b.reviews/max)*100}%`}></span></div>
+              <span class="rating-count mono">{b.reviews}</span>
+              <span class="rating-share mono">{formatPercent(b.retention, 0)}</span>
+            </div>
+          {/each}
+        </div>
+        <p class="panel-note">Retention by position in review session. A drop late in session suggests fatigue or session size is too large.</p>
+      {/if}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">Calibration</span>
+          <h2>Confidence vs recall.</h2>
+        </div>
+        <span class="badge">{summary.telemetry.withConfidence} rated</span>
+      </div>
+      {#if summary.telemetry.withConfidence === 0}
+        <p class="muted" style="font-size:.78rem;padding:.5rem 0">No confidence data yet. Set confidence before rating in Review to collect calibration signal.</p>
+      {:else}
+        <div class="rating-list">
+          {#each summary.telemetry.confidence as b}
+            {@const max = Math.max(1, ...summary.telemetry.confidence.map(x => x.reviews))}
+            <div class="rating-row latency-row">
+              <span class="rating-label">{b.label}</span>
+              <div class="rating-meter tone-{b.confidence === 3 ? '4' : b.confidence === 2 ? '3' : '1'}"><span style={`width:${(b.reviews/max)*100}%`}></span></div>
+              <span class="rating-count mono">{b.reviews}</span>
+              <span class="rating-share mono">{formatPercent(b.retention, 0)}</span>
+            </div>
+          {/each}
+        </div>
+        <p class="panel-note">Retention by self-reported confidence. "Sure" with low retention indicates illusion of knowing; "Guess" with high retention may indicate underconfidence.</p>
+      {/if}
     </section>
   </div>
 {/if}
@@ -572,6 +707,21 @@
     font-size: 0.66rem;
     line-height: 1.55;
   }
+
+  .telemetry-kpis { display:grid; grid-template-columns:repeat(2,1fr); gap:.75rem; margin-bottom:.75rem; }
+  .telemetry-kpis div { padding:.7rem .8rem; border:1px solid rgb(var(--line) / .55); border-radius:.7rem; background:rgb(var(--surface)); }
+  .telemetry-kpis strong { display:block; font-family:'Newsreader Variable',Georgia,serif; font-size:1.2rem; font-weight:550; }
+  .telemetry-kpis span { color:rgb(var(--muted)); font-size:.62rem; font-family:'IBM Plex Mono',monospace; text-transform:uppercase; letter-spacing:.05em; }
+  .latency-row { grid-template-columns: 3.5rem 1fr 3rem 3.2rem; }
+  .panel-note { margin-top:.7rem; color:rgb(var(--muted)); font-size:.68rem; line-height:1.45; }
+  .problem-list { display:flex; flex-direction:column; gap:.55rem; }
+  .problem-row { display:grid; grid-template-columns:1fr auto; gap:.75rem; padding:.7rem .8rem; border:1px solid rgb(var(--line) / .55); border-radius:.7rem; background:rgb(var(--surface)); }
+  .problem-main strong, .problem-link { display:block; font-size:.8rem; font-weight:560; margin-bottom:.35rem; color:inherit; text-decoration:none; }
+  .problem-link:hover { color:rgb(var(--accent)); text-decoration:underline; }
+  .problem-reasons { display:flex; flex-wrap:wrap; gap:.3rem; }
+  .problem-reasons .badge { font-size:.58rem; }
+  .problem-meta { display:flex; gap:.45rem; align-items:center; color:rgb(var(--muted)); font-size:.66rem; white-space:nowrap; flex-wrap:wrap; justify-content:flex-end; }
+  @media (max-width: 720px) { .problem-row { grid-template-columns:1fr; } }
 
   @media (max-width: 980px) {
     .analytics-grid,

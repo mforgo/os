@@ -8,8 +8,10 @@
   import { api, errorMessage } from '../lib/api';
   import { renderRichText } from '../lib/content';
   import { splitFields, tagsOf } from '../lib/flds';
+  import { tagLabel, tagStyle } from '../lib/tags';
   import { formatDuration, formatPercent, plural } from '../lib/format';
   import { decks } from '../lib/stores/decks.svelte';
+  import { router } from '../lib/router.svelte';
   import type { Card, CardTag } from '../lib/types';
 
   type Phase = 'setup' | 'loading' | 'review' | 'summary' | 'empty';
@@ -23,6 +25,7 @@
   let tagsLoading = $state(false);
   let tagError = $state('');
   let tagMenuRef = $state<HTMLDivElement | null>(null);
+  let tagInputRef = $state<HTMLInputElement | null>(null);
   let tagLoadSeq = 0;
   let tagMatch = $state<'all' | 'any'>('all');
   let maxCards = $state(20);
@@ -35,6 +38,9 @@
   let ratings = $state<number[]>([]);
   let startTime = $state(0);
   let cardStart = $state(0);
+  let revealedAt = $state(0);
+  let sessionId = $state('');
+  let confidence = $state<number | null>(null);
   let clock = $state(Date.now());
 
   const current = $derived(cards[index] ?? null);
@@ -65,6 +71,23 @@
       null,
     ),
   );
+
+  const sessionStreak = $derived.by(() => {
+    let good = 0;
+    let bad = 0;
+    for (let i = ratings.length - 1; i >= 0; i--) {
+      const r = ratings[i];
+      if (r >= 3) { if (bad > 0) break; good += 1; }
+      else { if (good > 0) break; bad += 1; }
+    }
+    let bestGood = 0;
+    let run = 0;
+    for (const r of ratings) {
+      if (r >= 3) { run += 1; if (run > bestGood) bestGood = run; }
+      else run = 0;
+    }
+    return { good, bad, bestGood, last: ratings.slice(-8) };
+  });
   const tagQuery = $derived(tagSearch.trim().toLowerCase());
   const filteredTags = $derived(
     availableTags.filter(
@@ -117,6 +140,28 @@
     if (!canAddCustomTag) return;
     toggleTag(customTag);
     tagSearch = '';
+    tagMenuOpen = true;
+    tagInputRef?.focus();
+  }
+
+  function onTagInputKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      tagMenuOpen = false;
+      return;
+    }
+    if (event.key === 'Enter' || event.key === ',') {
+      if (canAddCustomTag) {
+        event.preventDefault();
+        addCustomTag();
+      } else if (filteredTags.length === 1 && event.key === 'Enter') {
+        event.preventDefault();
+        toggleTag(filteredTags[0].name);
+        tagSearch = '';
+      }
+    }
+    if (event.key === 'Backspace' && !tagSearch && selectedTags.length) {
+      selectedTags = selectedTags.slice(0, -1);
+    }
   }
 
   function tagCount(name: string): number | null {
@@ -135,6 +180,16 @@
   }
 
   onMount(() => {
+    // Deep links such as #/review?tags=csju-6-5 prefill the setup form.
+    const linkedTags = router.current.query
+      .getAll('tags')
+      .flatMap((value) => value.split(','))
+      .map((tag) => tag.trim())
+      .filter(Boolean);
+    if (linkedTags.length) selectedTags = linkedTags;
+    const linkedMatch = router.current.query.get('tag_match');
+    if (linkedMatch === 'all' || linkedMatch === 'any') tagMatch = linkedMatch;
+
     void decks.ensure();
     window.addEventListener('click', closeTagMenu);
     const timer = window.setInterval(() => {
@@ -170,6 +225,8 @@
       startTime = Date.now();
       clock = startTime;
       cardStart = Date.now();
+      revealedAt = 0;
+      sessionId = (globalThis.crypto?.randomUUID?.() ?? `s-${Date.now()}-${Math.random().toString(36).slice(2)}`);
       phase = 'review';
     } catch (failure) {
       error = errorMessage(failure);
@@ -181,10 +238,21 @@
     if (!current || busy || !revealed) return;
     busy = true;
     error = '';
+    const now = Date.now();
+    const revealMs = revealedAt > 0 ? Math.max(0, revealedAt - cardStart) : Math.max(0, now - cardStart);
+    const rateMs = revealedAt > 0 ? Math.max(0, now - revealedAt) : 0;
     try {
-      await api.submitReview(current.id, rating, Date.now() - cardStart);
+      await api.submitReview(current.id, rating, now - cardStart, {
+        revealMs,
+        rateMs,
+        sessionPos: index,
+        sessionId,
+        confidence: confidence ?? undefined,
+      });
       ratings = [...ratings, rating];
       revealed = false;
+      revealedAt = 0;
+      confidence = null;
       if (index + 1 >= cards.length) {
         clock = Date.now();
         phase = 'summary';
@@ -200,7 +268,11 @@
   }
 
   function reveal(): void {
-    if (!busy) revealed = true;
+    if (!busy) {
+      revealed = true;
+      revealedAt = Date.now();
+      confidence = null;
+    }
   }
 
   function onkeydown(event: KeyboardEvent): void {
@@ -287,38 +359,46 @@
         <div class="field tag-field">
           <span class="label">Topic tags (optional)</span>
           <div class="tag-selector" bind:this={tagMenuRef}>
-            <button
-              class="input tag-trigger"
-              type="button"
-              aria-expanded={tagMenuOpen}
-              onclick={() => (tagMenuOpen = !tagMenuOpen)}
-            >
-              <span class:tag-placeholder={selectedTags.length === 0}>
-                {selectedTags.length ? selectedTags.join(' · ') : 'Choose from available tags…'}
-              </span>
+            <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+            <div class="input tag-combobox" class:open={tagMenuOpen} onclick={() => { tagMenuOpen = true; tagInputRef?.focus(); }}>
+              {#each selectedTags as tag (tag)}
+                <button
+                  class="chip selected-tag tag-colored"
+                  type="button"
+                  style={tagStyle(tag)}
+                  aria-label={`Remove ${tag}`}
+                  onclick={(e) => { e.stopPropagation(); toggleTag(tag); }}
+                >
+                  {tagLabel(tag)}
+                  <Icon name="x" size={12} />
+                </button>
+              {/each}
+              <input
+                bind:this={tagInputRef}
+                class="tag-input"
+                bind:value={tagSearch}
+                placeholder={selectedTags.length ? 'Add tag…' : 'Search or type tags…'}
+                aria-label="Search or add tags"
+                onfocus={() => (tagMenuOpen = true)}
+                onkeydown={onTagInputKeydown}
+              />
               <Icon name="chevron-down" size={15} />
-            </button>
+            </div>
 
             {#if tagMenuOpen}
               <div class="tag-popover">
-                <input
-                  class="input"
-                  bind:value={tagSearch}
-                  placeholder="Search tags…"
-                  aria-label="Search available tags"
-                />
                 <div class="tag-options">
                   {#if tagsLoading}
                     <p class="tag-empty"><Spinner size={14} /> Loading tags…</p>
                   {:else if tagError}
                     <p class="tag-empty tag-error">{tagError}</p>
                   {:else if filteredTags.length === 0 && !canAddCustomTag}
-                    <p class="tag-empty">No matching tags.</p>
+                    <p class="tag-empty">No matching tags. Type and press Enter to add.</p>
                   {/if}
 
                   {#each filteredTags as tag (tag.name)}
-                    <button class="tag-option" type="button" onclick={() => toggleTag(tag.name)}>
-                      <span>{tag.name}</span>
+                    <button class="tag-option" type="button" onclick={() => { toggleTag(tag.name); tagSearch = ''; tagInputRef?.focus(); }}>
+                      <span class="tag-name" style={tagStyle(tag.name)}>{tagLabel(tag.name)}</span>
                       <span class="badge">{tag.card_count}</span>
                     </button>
                   {/each}
@@ -333,26 +413,8 @@
             {/if}
           </div>
 
-          {#if selectedTags.length}
-            <div class="selected-tags">
-              {#each selectedTags as tag (tag)}
-                <button
-                  class="chip selected-tag"
-                  type="button"
-                  aria-label={`Remove ${tag}`}
-                  onclick={() => toggleTag(tag)}
-                >
-                  {tag}
-                  {#if tagCount(tag) !== null}<span class="badge">{tagCount(tag)}</span>{/if}
-                  <Icon name="x" size={12} />
-                </button>
-              {/each}
-            </div>
-          {/if}
-
           <span class="hint">
-            Pick existing tags above, or type a new one to add it. “All listed tags” requires every
-            selection; “Any listed tag” broadens the slice. Blank means every card in the selected deck(s).
+            Click once, type to search, Enter/comma to add. Backspace removes last tag. “All listed tags” requires every selection; blank means all cards in deck.
           </span>
         </div>
 
@@ -379,6 +441,13 @@
               <option value={1}>No limit</option>
             </select>
           </label>
+        </div>
+
+        <div class="rewrite-shortcut">
+          <button class="btn btn-sm btn-ghost" type="button" onclick={() => { if (!selectedTags.includes('needs-rewrite')) selectedTags = [...selectedTags, 'needs-rewrite']; }}>
+            <Icon name="edit" size={13} /> Include needs-rewrite
+          </button>
+          <a class="btn btn-sm btn-ghost" href="#/cards?tag=needs-rewrite"><Icon name="cards" size={13} /> Manage rewrites</a>
         </div>
 
         <div class="session-estimate">
@@ -448,8 +517,23 @@
         </span>
         <span class="mono muted">{index + 1} / {total}</span>
       </div>
-      <span class="chip">{current.deck_name ?? 'Unfiled'}</span>
+      <div class="review-meta-right">
+        {#if sessionStreak.good > 0}
+          <span class="chip streak-chip good" title="Current correct streak">🔥 {sessionStreak.good} streak</span>
+        {:else if sessionStreak.bad > 0}
+          <span class="chip streak-chip bad" title="Current missed streak">Reset streak: {sessionStreak.bad} miss</span>
+        {/if}
+        <span class="chip">{current.deck_name ?? 'Unfiled'}</span>
+      </div>
     </div>
+
+    {#if sessionStreak.last.length > 0}
+      <div class="session-pips" aria-label="Recent ratings">
+        {#each sessionStreak.last as r, i}
+          <span class="pip rating-{r}" title={ratingLabel(r)}>{r >= 3 ? '✓' : '✕'}</span>
+        {/each}
+      </div>
+    {/if}
 
     <article class="review-card">
       <div class="card-topline">
@@ -457,7 +541,7 @@
         {#if tagsOf(current).length}
           <span class="card-tags">
             {#each tagsOf(current).slice(0, 3) as tag}
-              <span class="badge">{tag}</span>
+              <span class="badge tag-colored" style={tagStyle(tag)}>{tagLabel(tag)}</span>
             {/each}
           </span>
         {/if}
@@ -482,6 +566,13 @@
           <div class="rating-heading">
             <span>How did that feel?</span>
             <span class="hint">Your rating schedules the next review.</span>
+          </div>
+          <div class="confidence-row" aria-label="Confidence before rating">
+            <span class="confidence-label">Confidence:</span>
+            <button class="confidence-btn" class:active={confidence === 1} type="button" onclick={() => confidence = confidence === 1 ? null : 1}>Guess</button>
+            <button class="confidence-btn" class:active={confidence === 2} type="button" onclick={() => confidence = confidence === 2 ? null : 2}>Unsure</button>
+            <button class="confidence-btn" class:active={confidence === 3} type="button" onclick={() => confidence = confidence === 3 ? null : 3}>Sure</button>
+            <span class="hint confidence-hint">optional</span>
           </div>
           <div class="rating-grid">
             <button class="rating-btn rating-again" type="button" onclick={() => rate(1)} disabled={busy}>
@@ -529,7 +620,8 @@
       <div class="summary-stats">
         <div><strong>{ratings.length}</strong><span>reviews</span></div>
         <div><strong>{formatDuration(elapsed * 1000)}</strong><span>session</span></div>
-        <div><strong>{summary.streak}d</strong><span>streak</span></div>
+        <div><strong>{sessionStreak.bestGood}</strong><span>best streak</span></div>
+        <div><strong>{summary.streak}d</strong><span>day streak</span></div>
       </div>
       <div class="summary-actions">
         <button class="btn btn-secondary" type="button" onclick={reset}>Another session</button>
@@ -575,19 +667,29 @@
     position: relative;
   }
 
-  .tag-trigger {
+  .tag-combobox {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    width: 100%;
-    text-align: left;
-    cursor: pointer;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    min-height: 2.7rem;
+    padding: 0.35rem 0.55rem;
+    cursor: text;
   }
-
-  .tag-placeholder {
-    color: rgb(var(--muted));
+  .tag-combobox.open { border-color: rgb(var(--accent) / 0.45); box-shadow: 0 0 0 3px rgb(var(--accent) / 0.08); }
+  .tag-input {
+    flex: 1 1 7rem;
+    min-width: 4rem;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: rgb(var(--ink));
+    font: inherit;
+    font-size: 0.82rem;
+    padding: 0.2rem 0;
   }
+  .tag-input::placeholder { color: rgb(var(--muted)); }
+  .selected-tag { cursor: pointer; padding: 0.12rem 0.45rem; font-size: 0.72rem; }
 
   .tag-popover {
     position: absolute;
@@ -655,16 +757,7 @@
     color: rgb(var(--rose));
   }
 
-  .selected-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    margin-top: 0.5rem;
-  }
-
-  .selected-tag {
-    cursor: pointer;
-  }
+  .tag-combobox .selected-tag { margin: 0; }
 
   .ritual-panel {
     display: flex;
@@ -732,6 +825,7 @@
     font-size: 0.6rem;
   }
 
+  .rewrite-shortcut { display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:.25rem; }
   .session-estimate {
     display: flex;
     gap: 0.8rem;
@@ -770,9 +864,20 @@
   .review-meta {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 1rem;
-    margin-bottom: 0.9rem;
+    margin-bottom: 0.6rem;
   }
+
+  .review-meta-right { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; justify-content:flex-end; }
+  .streak-chip.good { background: rgb(var(--sage) / .14); color: #3f6b54; border:1px solid rgb(var(--sage) / .25); font-weight:600; }
+  .streak-chip.bad { background: rgb(var(--rose) / .1); color: rgb(var(--rose)); border:1px solid rgb(var(--rose) / .2); }
+  .session-pips { display:flex; gap:.35rem; margin-bottom:.85rem; flex-wrap:wrap; }
+  .pip { width:1.45rem; height:1.45rem; display:grid; place-items:center; border-radius:999px; font-size:.62rem; font-weight:700; color:#fff; }
+  .pip.rating-1 { background: rgb(var(--rose) / .85); }
+  .pip.rating-2 { background: rgb(var(--amber) / .9); }
+  .pip.rating-3 { background: rgb(var(--sage) / .85); }
+  .pip.rating-4 { background: #3f6b54; }
 
   .review-progress {
     display: flex;
@@ -890,6 +995,22 @@
     font-size: 0.82rem;
     font-weight: 600;
   }
+
+  .confidence-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.75rem;
+    flex-wrap: wrap;
+  }
+  .confidence-label { font-size: 0.68rem; color: rgb(var(--muted)); font-family: 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: .04em; }
+  .confidence-btn {
+    padding: 0.22rem 0.55rem; border: 1px solid rgb(var(--line)); border-radius: 999px;
+    background: #fffdf8; color: rgb(var(--muted)); font-size: 0.66rem; cursor: pointer;
+  }
+  .confidence-btn:hover { color: rgb(var(--ink)); border-color: rgb(var(--ink) / 0.25); }
+  .confidence-btn.active { background: rgb(var(--ink)); color: rgb(var(--paper)); border-color: rgb(var(--ink)); }
+  .confidence-hint { font-size: 0.6rem; }
 
   .rating-grid {
     display: grid;

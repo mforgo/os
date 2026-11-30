@@ -27,6 +27,7 @@
   let job = $state<ImportJob | null>(null);
   let importError = $state('');
   let history = $state<ImportHistory[]>([]);
+  let historyLoading = $state(false);
   let apkgInput = $state<HTMLInputElement>();
   let attachmentInput = $state<HTMLInputElement>();
 
@@ -120,25 +121,15 @@
 
       if (final.status === 'failed') {
         result = { ...queued, status: 'failed', merged: {} };
-        saveHistory({
-          job_id: queued.job_id,
-          at: new Date().toISOString(),
-          filename,
-          status: final.status,
-          merged: {},
-        });
+        saveHistory({ job_id: queued.job_id, at: new Date().toISOString(), filename, status: final.status, merged: {} });
+        void loadHistory();
         throw new Error(final.error || 'Import job failed.');
       }
 
       const merged = final.merged ?? {};
       result = { ...queued, status: final.status, merged };
-      saveHistory({
-        job_id: queued.job_id,
-        at: new Date().toISOString(),
-        filename,
-        status: final.status,
-        merged,
-      });
+      saveHistory({ job_id: queued.job_id, at: new Date().toISOString(), filename, status: final.status, merged });
+      void loadHistory();
       const total = Object.values(merged).reduce((sum, value) => sum + Number(value || 0), 0);
       toasts.success(
         total > 0
@@ -212,9 +203,32 @@
     return 'file';
   }
 
+  async function loadHistory(): Promise<void> {
+    historyLoading = true;
+    try {
+      const resp = await api.listImports(20);
+      const serverItems = (resp.items ?? []).map((item) => ({
+        job_id: item.job_id,
+        at: item.updated_at || item.created_at || item.recorded_at || new Date().toISOString(),
+        filename: String((item.summary as any)?.filename || item.kind || 'import'),
+        status: item.status,
+        merged: (item.merged as Record<string, number>) || ((item.summary as any)?.merged as Record<string, number>) || {},
+      }));
+      const local = readHistory();
+      const byId = new Map<string, ImportHistory>();
+      for (const it of [...serverItems, ...local]) byId.set(it.job_id, it);
+      history = [...byId.values()].sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0, 12);
+    } catch {
+      history = readHistory();
+    } finally {
+      historyLoading = false;
+    }
+  }
+
   onMount(() => {
     history = readHistory();
     void loadAttachments();
+    void loadHistory();
   });
 </script>
 

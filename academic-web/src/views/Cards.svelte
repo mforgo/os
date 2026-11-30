@@ -21,6 +21,7 @@
   let loadError = $state('');
   let search = $state('');
   let deckFilter = $state('all');
+  let tagFilter = $state('all');
   let page = $state(1);
 
   let editorOpen = $state(false);
@@ -40,8 +41,11 @@
       if (deckFilter !== 'all' && deckFilter !== 'unfiled' && card.deck_id !== Number(deckFilter)) {
         return false;
       }
+      if (tagFilter === 'needs-rewrite' && !tagsOf(card).includes('needs-rewrite')) return false;
+      if (tagFilter !== 'all' && tagFilter !== 'needs-rewrite' && !tagsOf(card).includes(tagFilter)) return false;
       if (!term) return true;
       return (
+        String(card.id).includes(term) ||
         card.flds.toLowerCase().includes(term) ||
         card.sfld.toLowerCase().includes(term) ||
         card.tags.toLowerCase().includes(term) ||
@@ -62,7 +66,7 @@
     try {
       await decks.ensure();
       cards = await api.listAllCards();
-      applyInitialDeck();
+      applyInitialParams();
     } catch (error) {
       loadError = errorMessage(error);
     } finally {
@@ -70,21 +74,25 @@
     }
   }
 
-  function applyInitialDeck(): void {
+  function applyInitialParams(): void {
     const requested = router.current.query.get('deck');
-    if (!requested) return;
-    if (requested === 'unfiled') {
-      deckFilter = 'unfiled';
-      return;
+    if (requested) {
+      if (requested === 'unfiled') deckFilter = 'unfiled';
+      else if (/^\d+$/.test(requested)) deckFilter = requested;
+      else {
+        const match = decks.decks.find((d) => d.name.toLowerCase() === requested.toLowerCase());
+        if (match) deckFilter = String(match.id);
+      }
     }
-    if (/^\d+$/.test(requested)) {
-      deckFilter = requested;
-      return;
+    const q = router.current.query.get('q');
+    if (q) search = q;
+    const tag = router.current.query.get('tag');
+    if (tag) tagFilter = tag;
+    const editId = router.current.query.get('edit');
+    if (editId && /^\d+$/.test(editId)) {
+      const card = cards.find((c) => c.id === Number(editId));
+      if (card) openEdit(card);
     }
-    const match = decks.decks.find(
-      (deck) => deck.name.toLowerCase() === requested.toLowerCase(),
-    );
-    if (match) deckFilter = String(match.id);
   }
 
   function openCreate(): void {
@@ -153,7 +161,6 @@
         toasts.success('Card added.');
       }
       editorOpen = false;
-      applyInitialDeck();
     } catch (error) {
       editorError = errorMessage(error);
     } finally {
@@ -179,6 +186,11 @@
 
   function changeDeck(value: string): void {
     deckFilter = value;
+    page = 1;
+  }
+
+  function changeTag(value: string): void {
+    tagFilter = value;
     page = 1;
   }
 
@@ -241,6 +253,10 @@
       <option value="unfiled">Unfiled ({unfiled})</option>
     {/if}
   </select>
+  <select class="select deck-select" value={tagFilter} onchange={(event) => changeTag(event.currentTarget.value)} aria-label="Filter by tag">
+    <option value="all">All tags</option>
+    <option value="needs-rewrite">needs-rewrite</option>
+  </select>
   <span class="result-count">{plural(filtered.length, 'card')}</span>
 </section>
 
@@ -280,6 +296,7 @@
         onclick={() => {
           search = '';
           deckFilter = 'all';
+          tagFilter = 'all';
           page = 1;
         }}
       >

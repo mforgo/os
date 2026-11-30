@@ -2,6 +2,7 @@ export type RouteName =
   | 'dashboard'
   | 'study'
   | 'skills'
+  | 'judo'
   | 'review'
   | 'decks'
   | 'cards'
@@ -23,6 +24,7 @@ const ROUTES: Record<string, RouteName> = {
   '/dashboard': 'dashboard',
   '/study': 'study',
   '/skills': 'skills',
+  '/judo': 'judo',
   '/review': 'review',
   '/decks': 'decks',
   '/cards': 'cards',
@@ -84,6 +86,7 @@ export const navItems: NavItem[] = [
   { path: '/', label: 'Overview', route: 'dashboard', icon: 'home', group: 'workspace' },
   { path: '/study', label: 'Study', route: 'study', icon: 'spark', group: 'workspace' },
   { path: '/skills', label: 'Skills', route: 'skills', icon: 'award', group: 'workspace' },
+  { path: '/judo', label: 'Judo', route: 'judo', icon: 'flame', group: 'workspace' },
   { path: '/review', label: 'Review', route: 'review', icon: 'layers', group: 'workspace' },
   { path: '/decks', label: 'Decks', route: 'decks', icon: 'stack', group: 'workspace' },
   { path: '/cards', label: 'Cards', route: 'cards', icon: 'cards', group: 'workspace' },

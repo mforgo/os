@@ -33,6 +33,13 @@ export interface Card {
   sfld: string;
   tags: string;
   deck_name: string | null;
+  difficulty?: number | null;
+  stability?: number | null;
+  state?: number | null;
+  lapses?: number | null;
+  reps?: number | null;
+  last_review?: number | null;
+  last_rating?: number | null;
 }
 
 export interface CardPage {
@@ -71,6 +78,11 @@ export interface Review {
   review_state: number;
   duration_ms: number;
   sibling_key: string | null;
+  reveal_ms?: number | null;
+  rate_ms?: number | null;
+  session_pos?: number | null;
+  session_id?: string | null;
+  confidence?: number | null;
 }
 
 export interface ReviewPage {
@@ -82,6 +94,11 @@ export interface ReviewResult {
   card_id: number;
   rating: number;
   duration_ms: number;
+  reveal_ms?: number | null;
+  rate_ms?: number | null;
+  session_pos?: number | null;
+  session_id?: string | null;
+  confidence?: number | null;
   delta_t_days: number;
   updated_state: CardState;
 }
@@ -241,11 +258,17 @@ export interface ImportJob {
   kind: string;
   summary?: Record<string, unknown>;
   recorded_at?: string;
+  created_at?: string;
+  updated_at?: string;
   run_id?: number | null;
   run_status?: string | null;
   error?: string | null;
   log?: unknown;
   merged?: Record<string, number>;
+}
+
+export interface ImportJobList {
+  items: ImportJob[];
 }
 
 export interface ApkgImportResult {

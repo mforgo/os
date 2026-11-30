@@ -12,6 +12,7 @@
   import Decks from './views/Decks.svelte';
   import Export from './views/Export.svelte';
   import Import from './views/Import.svelte';
+  import Judo from './views/Judo.svelte';
   import Login from './views/Login.svelte';
   import Mff from './views/Mff.svelte';
   import NotFound from './views/NotFound.svelte';
@@ -52,6 +53,8 @@
       <Study />
     {:else if route.name === 'skills'}
       <Skills />
+    {:else if route.name === 'judo'}
+      <Judo />
     {:else if route.name === 'review'}
       <Review />
     {:else if route.name === 'decks'}

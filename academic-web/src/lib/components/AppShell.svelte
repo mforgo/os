@@ -24,21 +24,25 @@
       </span>
     </a>
 
-    <nav class="nav-group" aria-label="Primary">
-      <span class="nav-label">Workspace</span>
-      {#each workspaceItems as item}
-        <a class="nav-link" class:active={isActive(item.path)} href={`#${item.path}`}>
-          <Icon name={item.icon as ComponentProps<typeof Icon>['name']} size={17} class="nav-icon" />
-          <span>{item.label}</span>
-        </a>
-      {/each}
-      <span class="nav-label">Manage</span>
-      {#each manageItems as item}
-        <a class="nav-link" class:active={isActive(item.path)} href={`#${item.path}`}>
-          <Icon name={item.icon as ComponentProps<typeof Icon>['name']} size={17} class="nav-icon" />
-          <span>{item.label}</span>
-        </a>
-      {/each}
+    <nav class="sidebar-nav" aria-label="Primary">
+      <div class="nav-group">
+        <span class="nav-label">Workspace</span>
+        {#each workspaceItems as item}
+          <a class="nav-link" class:active={isActive(item.path)} href={`#${item.path}`}>
+            <Icon name={item.icon as ComponentProps<typeof Icon>['name']} size={17} class="nav-icon" />
+            <span>{item.label}</span>
+          </a>
+        {/each}
+      </div>
+      <div class="nav-group">
+        <span class="nav-label">Manage</span>
+        {#each manageItems as item}
+          <a class="nav-link" class:active={isActive(item.path)} href={`#${item.path}`}>
+            <Icon name={item.icon as ComponentProps<typeof Icon>['name']} size={17} class="nav-icon" />
+            <span>{item.label}</span>
+          </a>
+        {/each}
+      </div>
     </nav>
 
     <div class="sidebar-footer">

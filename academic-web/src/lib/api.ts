@@ -14,6 +14,7 @@ import type {
   ExportList,
   Health,
   ImportJob,
+  ImportJobList,
   JobDetail,
   JobList,
   JobRunResult,
@@ -394,10 +395,20 @@ export class ApiClient {
     return reviews;
   }
 
-  submitReview(cardId: number, rating: number, durationMs: number): Promise<ReviewResult> {
+  submitReview(
+    cardId: number,
+    rating: number,
+    durationMs: number,
+    extra: { revealMs?: number; rateMs?: number; sessionPos?: number; sessionId?: string; confidence?: number } = {},
+  ): Promise<ReviewResult> {
     return this.post<ReviewResult>(`/cards/${cardId}/review`, {
       rating,
       duration_ms: Math.max(0, Math.round(durationMs)),
+      reveal_ms: extra.revealMs == null ? undefined : Math.max(0, Math.round(extra.revealMs)),
+      rate_ms: extra.rateMs == null ? undefined : Math.max(0, Math.round(extra.rateMs)),
+      session_pos: extra.sessionPos,
+      session_id: extra.sessionId,
+      confidence: extra.confidence,
     });
   }
 
@@ -481,6 +492,10 @@ export class ApiClient {
 
   importJob(jobId: string): Promise<ImportJob> {
     return this.get<ImportJob>(`/import/${encodeURIComponent(jobId)}`);
+  }
+
+  listImports(limit = 20): Promise<ImportJobList> {
+    return this.get<ImportJobList>('/imports', { limit });
   }
 
   listAttachments(): Promise<AttachmentList> {
