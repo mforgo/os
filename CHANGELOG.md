@@ -1,6 +1,13 @@
 # Changelog
 
 ## [Unreleased]
+- api: request IDs on responses/errors, structured job + import logging, richer `/admin/health` and `/ready` (per-DB integrity, scheduler, FSRS, auth, config warnings), opt-in strict config validation
+- api: durable import job history (`GET /imports`) and persisted scheduler sessions (survive restarts)
+- api: review telemetry (`reveal_ms`, `rate_ms`, `session_pos`, `session_id`, `confidence`); cards schema v2/v3, meta v5, jobs v3 migrations
+- api: session queues demote three-correct cards instead of hiding them; tag filters match whole tag names; ordering uses last review time
+- web: response-latency/confidence/lifecycle analytics and flagged problem cards
+- web: Judo syllabus/rank view, review confidence + session streak + deep-link tag prefill, tag chips, YouTube embeds
+- ops: GitHub Actions CI, backup/restore/compose-smoke scripts
 - api: attachments + jobs worker, OpenAPI metadata
 - web: Svelte SPA (dashboard/review/decks/import/MFF/scholarship/analytics/export/admin)
 - ops: compose + Dockerfiles for api/web

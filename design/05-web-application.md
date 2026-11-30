@@ -38,7 +38,7 @@ Jobs: APScheduler for recurring (sync, optimize, backups, mff refresh). Long-run
 
 - Load `fsrsx-py` (PyO3) bindings.
 - On review: record `rating`, `delta_t_days` (computed from last review), `duration_ms` (from UI timer), `sibling_key` (nid). Call `scheduler.review()` → update card state (D,S). Persist to `reviews_fsrs`.
-- Session planner: `scheduler.build_session(max_cards, easy_day_factor, cooldown)` applies sibling cooldown + load balancing.
+- Session planner: `scheduler.build_session(max_cards, easy_day_factor, cooldown)` applies sibling cooldown + load balancing. `max_cards` is a cap, not a target: the queue can be shorter than the slice if few cards are available, but cards with a three-correct streak are only demoted to the end of the queue (never hidden), so they can fill leftover slots.
 - Optimizer: `scheduler.optimize(params)` callable via admin job (guardrails enforced).
 
 ## 5.5 Frontend (Svelte SPA)
