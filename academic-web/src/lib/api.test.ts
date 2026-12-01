@@ -167,6 +167,38 @@ describe('ApiClient', () => {
     });
   });
 
+  it('undoes a review by id', async () => {
+    const body = {
+      ok: true,
+      review_id: 7,
+      card_id: 3,
+      card: {
+        id: 3,
+        note_id: 2,
+        deck_id: 1,
+        ord: 0,
+        due: null,
+        source: 'apkg',
+        flds: 'front\x1fback',
+        sfld: 'front',
+        tags: '',
+        deck_name: 'Deck',
+      },
+    };
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => json(body));
+    const client = new ApiClient({
+      baseUrl: '/api/v1',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const result = await client.undoReview(7);
+
+    expect(result).toEqual(body);
+    const call = fetchMock.mock.calls[0];
+    expect(call[0]).toBe('/api/v1/reviews/7/undo');
+    expect(call[1]?.method).toBe('POST');
+  });
+
   it('encodes day-plan tag filters as query parameters', async () => {
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
       json({

@@ -37,7 +37,7 @@ Jobs: APScheduler for recurring (sync, optimize, backups, mff refresh). Long-run
 ## 5.4 FSRS Integration (fsrsx-py)
 
 - Load `fsrsx-py` (PyO3) bindings.
-- On review: record `rating`, `delta_t_days` (computed from last review), `duration_ms` (from UI timer), `sibling_key` (nid). Call `scheduler.review()` → update card state (D,S). Persist to `reviews_fsrs`.
+- On review: record `rating`, `delta_t_days` (computed from last review), `duration_ms` (from UI timer), `sibling_key` (nid). Call `scheduler.review()` → update card state (D,S). Persist to `reviews_fsrs`. Each row snapshots the pre-rating FSRS state (`undo_snapshot`, `prev_*` columns); `POST /reviews/<id>/undo` restores that snapshot and deletes the row, but only for the newest review of the card. Streak tags are recomputed from the remaining history, keeping manual tags. Review POST responses include `review_id` so a session can undo its own last rating.
 - Session planner: `scheduler.build_session(max_cards, easy_day_factor, cooldown)` applies sibling cooldown + load balancing. `max_cards` is a cap, not a target: the queue can be shorter than the slice if few cards are available, but cards with a three-correct streak are only demoted to the end of the queue (never hidden), so they can fill leftover slots.
 - Optimizer: `scheduler.optimize(params)` callable via admin job (guardrails enforced).
 

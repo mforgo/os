@@ -91,6 +91,7 @@ export interface ReviewPage {
 }
 
 export interface ReviewResult {
+  review_id?: number | null;
   card_id: number;
   rating: number;
   duration_ms: number;
@@ -101,6 +102,13 @@ export interface ReviewResult {
   confidence?: number | null;
   delta_t_days: number;
   updated_state: CardState;
+}
+
+export interface UndoResult {
+  ok: boolean;
+  review_id: number;
+  card_id: number;
+  card: Card;
 }
 
 export interface QueueCard {

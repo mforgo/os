@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+- web: inline tag/field editing during review (note-level), undo last rating with `U` or the header button
+- api: `POST /reviews/<id>/undo` restores the pre-rating FSRS snapshot, recomputes streak tags, cards schema v4; review responses now include `review_id`
 - api: request IDs on responses/errors, structured job + import logging, richer `/admin/health` and `/ready` (per-DB integrity, scheduler, FSRS, auth, config warnings), opt-in strict config validation
 - api: durable import job history (`GET /imports`) and persisted scheduler sessions (survive restarts)
 - api: review telemetry (`reveal_ms`, `rate_ms`, `session_pos`, `session_id`, `confidence`); cards schema v2/v3, meta v5, jobs v3 migrations

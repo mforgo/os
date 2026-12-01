@@ -27,6 +27,7 @@ import type {
   ReviewResult,
   RuntimeConfig,
   ScholarshipRequest,
+  UndoResult,
   ScholarshipResult,
   SessionPlan,
   SisGrade,
@@ -410,6 +411,10 @@ export class ApiClient {
       session_id: extra.sessionId,
       confidence: extra.confidence,
     });
+  }
+
+  undoReview(reviewId: number): Promise<UndoResult> {
+    return this.post<UndoResult>(`/reviews/${reviewId}/undo`, {});
   }
 
   createSession(input: {

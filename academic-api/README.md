@@ -2,7 +2,7 @@
 
 **Purpose:** Flask REST API, auth (Tailscale-native + optional session), jobs (scheduler), business logic, integrates fsrsx+mffkit.
 
-**Current status:** Phase 4 complete, plus the Phase 5 attachment API (app factory with boot-time migrations, config layer, auth, `/api/v1` resource blueprints, jobs/scheduler, OpenAPI 3.1 description, attachment upload/list/download, durable import/session state, review telemetry; test harness: 280 passed / 18 skipped across 31 modules)
+**Current status:** Phase 4 complete, plus the Phase 5 attachment API (app factory with boot-time migrations, config layer, auth, `/api/v1` resource blueprints, jobs/scheduler, OpenAPI 3.1 description, attachment upload/list/download, durable import/session state, review telemetry and last-rating undo; test harness: 284 passed / 18 skipped across 31 modules)
 
 **Design docs:** See [../design/05-web-application.md](../design/05-web-application.md) for the API specification; network/secrets posture in [../design/06-infrastructure.md](../design/06-infrastructure.md) §6.2/§6.6 (Tailscale-only bind, no secrets in git).
 

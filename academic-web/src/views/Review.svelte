@@ -1,13 +1,14 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import Icon from '../lib/components/Icon.svelte';
+  import Modal from '../lib/components/Modal.svelte';
   import PageHeader from '../lib/components/PageHeader.svelte';
   import RichText from '../lib/components/RichText.svelte';
   import Spinner from '../lib/components/Spinner.svelte';
   import { analyzeReviews, ratingLabel } from '../lib/analytics';
   import { api, errorMessage } from '../lib/api';
   import { renderRichText } from '../lib/content';
-  import { splitFields, tagsOf } from '../lib/flds';
+  import { FIELD_SEPARATOR, splitFields, tagsOf } from '../lib/flds';
   import { tagLabel, tagStyle } from '../lib/tags';
   import { formatDuration, formatPercent, plural } from '../lib/format';
   import { decks } from '../lib/stores/decks.svelte';
@@ -15,6 +16,7 @@
   import type { Card, CardTag } from '../lib/types';
 
   type Phase = 'setup' | 'loading' | 'review' | 'summary' | 'empty';
+  type UndoEntry = { reviewId: number; cardId: number; index: number };
 
   let phase = $state<Phase>('setup');
   let deckId = $state<number | null>(null);
@@ -42,6 +44,12 @@
   let sessionId = $state('');
   let confidence = $state<number | null>(null);
   let clock = $state(Date.now());
+  let undoStack = $state<UndoEntry[]>([]);
+  let notice = $state('');
+  let editorOpen = $state(false);
+  let editFields = $state<string[]>([]);
+  let editTags = $state('');
+  let editorTagRef = $state<HTMLInputElement | null>(null);
 
   const current = $derived(cards[index] ?? null);
   const currentFields = $derived(current ? splitFields(current.flds) : []);
@@ -221,6 +229,9 @@
       cards = hydrated;
       index = 0;
       ratings = [];
+      undoStack = [];
+      notice = '';
+      editorOpen = false;
       revealed = false;
       startTime = Date.now();
       clock = startTime;
@@ -242,13 +253,19 @@
     const revealMs = revealedAt > 0 ? Math.max(0, revealedAt - cardStart) : Math.max(0, now - cardStart);
     const rateMs = revealedAt > 0 ? Math.max(0, now - revealedAt) : 0;
     try {
-      await api.submitReview(current.id, rating, now - cardStart, {
+      const result = await api.submitReview(current.id, rating, now - cardStart, {
         revealMs,
         rateMs,
         sessionPos: index,
         sessionId,
         confidence: confidence ?? undefined,
       });
+      if (result.review_id) {
+        undoStack = [
+          ...undoStack,
+          { reviewId: result.review_id, cardId: current.id, index },
+        ];
+      }
       ratings = [...ratings, rating];
       revealed = false;
       revealedAt = 0;
@@ -267,6 +284,82 @@
     }
   }
 
+  async function undoLastRating(): Promise<void> {
+    const entry = undoStack.at(-1);
+    if (!entry || busy || editorOpen) return;
+    busy = true;
+    error = '';
+    try {
+      const result = await api.undoReview(entry.reviewId);
+      undoStack = undoStack.slice(0, -1);
+      ratings = ratings.slice(0, -1);
+      const position = cards.findIndex((card) => card.id === entry.cardId);
+      if (position >= 0) {
+        cards = cards.map((card, i) => (i === position ? result.card : card));
+      } else {
+        const next = [...cards];
+        next.splice(Math.min(entry.index, next.length), 0, result.card);
+        cards = next;
+      }
+      index = Math.min(entry.index, Math.max(0, cards.length - 1));
+      phase = 'review';
+      revealed = false;
+      revealedAt = 0;
+      confidence = null;
+      cardStart = Date.now();
+      notice = `Undone — card ${entry.cardId} is back in the queue.`;
+    } catch (failure) {
+      error = errorMessage(failure);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function openEditor(focusTags = false): void {
+    if (!current) return;
+    editFields = [...splitFields(current.flds)];
+    editTags = tagsOf(current).join(' ');
+    notice = '';
+    editorOpen = true;
+    if (focusTags) void tick().then(() => editorTagRef?.focus());
+  }
+
+  function toggleEditTag(tag: string): void {
+    const names = editTags.split(/\s+/).filter(Boolean);
+    editTags = names.includes(tag)
+      ? names.filter((name) => name !== tag).join(' ')
+      : [...names, tag].join(' ');
+  }
+
+  async function saveEditor(): Promise<void> {
+    if (!current || busy) return;
+    const fields = editFields.map((field) => field.trim());
+    if (!fields[0]) {
+      error = 'The front of the card cannot be empty.';
+      return;
+    }
+    busy = true;
+    error = '';
+    try {
+      const updated = await api.updateCard(current.id, {
+        flds: fields.join(FIELD_SEPARATOR),
+        sfld: fields[0],
+        tags: editTags.trim().split(/\s+/).filter(Boolean).join(' '),
+      });
+      cards = cards.map((card) =>
+        card.note_id === updated.note_id
+          ? { ...card, flds: updated.flds, sfld: updated.sfld, tags: updated.tags }
+          : card,
+      );
+      editorOpen = false;
+      notice = `Card ${updated.id} updated for the whole note.`;
+    } catch (failure) {
+      error = errorMessage(failure);
+    } finally {
+      busy = false;
+    }
+  }
+
   function reveal(): void {
     if (!busy) {
       revealed = true;
@@ -276,11 +369,11 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
+    if (editorOpen) return;
     if (event.key === 'Escape' && tagMenuOpen) {
       tagMenuOpen = false;
       return;
     }
-    if (phase !== 'review') return;
     const target = event.target;
     if (
       target instanceof HTMLInputElement ||
@@ -289,6 +382,12 @@
     ) {
       return;
     }
+    if (event.key.toLowerCase() === 'u' && undoStack.length > 0 && (phase === 'review' || phase === 'summary')) {
+      event.preventDefault();
+      void undoLastRating();
+      return;
+    }
+    if (phase !== 'review') return;
     if (!revealed && (event.code === 'Space' || event.key === 'Enter')) {
       event.preventDefault();
       reveal();
@@ -305,6 +404,9 @@
     cards = [];
     index = 0;
     ratings = [];
+    undoStack = [];
+    notice = '';
+    editorOpen = false;
     revealed = false;
     error = '';
   }
@@ -321,8 +423,18 @@
 >
   {#if phase === 'review'}
     <span class="chip mono"><Icon name="clock" size={13} /> {formatDuration(elapsed * 1000)}</span>
+    {#if undoStack.length > 0}
+      <button class="btn btn-secondary btn-sm" type="button" onclick={undoLastRating} disabled={busy} title="Undo the rating you just gave (U)">
+        <Icon name="history" size={14} /> Undo rating
+      </button>
+    {/if}
     <button class="btn btn-secondary" type="button" onclick={reset}>End session</button>
   {:else if phase === 'summary'}
+    {#if undoStack.length > 0}
+      <button class="btn btn-secondary btn-sm" type="button" onclick={undoLastRating} disabled={busy} title="Undo the last rating (U)">
+        <Icon name="history" size={14} /> Undo last rating
+      </button>
+    {/if}
     <button class="btn btn-secondary" type="button" onclick={reset}>New session</button>
     <a class="btn btn-primary" href="#/">Back to overview</a>
   {/if}
@@ -334,6 +446,59 @@
     <span>{error}</span>
   </div>
 {/if}
+
+{#if notice && (phase === 'review' || phase === 'summary')}
+  <div class="alert alert-success" role="status" style="margin-bottom:1rem">
+    <Icon name="check" size={17} />
+    <span>{notice}</span>
+    <button class="icon-btn" type="button" onclick={() => (notice = '')} aria-label="Dismiss message">
+      <Icon name="x" size={14} />
+    </button>
+  </div>
+{/if}
+
+<Modal
+  open={editorOpen}
+  title="Edit card"
+  subtitle="Fields and tags live on the note — every card made from it sees the change."
+  onclose={() => (editorOpen = false)}
+  wide
+>
+  <div class="editor-fields">
+    {#each editFields.keys() as position}
+      <label class="label">
+        {position === 0 ? 'Front' : `Field ${position + 1}`}
+        <textarea
+          class="textarea"
+          rows={position === 0 ? 4 : 6}
+          bind:value={editFields[position]}
+        ></textarea>
+      </label>
+    {/each}
+  </div>
+  <label class="label" style="margin-top:1rem">
+    Tags
+    <input class="input" bind:this={editorTagRef} bind:value={editTags} placeholder="space-separated tags" />
+  </label>
+  {#if availableTags.length > 0}
+    <div class="editor-tag-menu" aria-label="Existing tags">
+      {#each availableTags.slice(0, 24) as tag}
+        <button
+          class="badge tag-colored editor-tag"
+          type="button"
+          style={tagStyle(tag.name)}
+          onclick={() => toggleEditTag(tag.name)}
+        >
+          {tagLabel(tag.name)}
+        </button>
+      {/each}
+    </div>
+  {/if}
+  {#snippet footer()}
+    <button class="btn btn-secondary" type="button" onclick={() => (editorOpen = false)}>Cancel</button>
+    <button class="btn btn-primary" type="button" onclick={saveEditor} disabled={busy}>Save card</button>
+  {/snippet}
+</Modal>
 
 {#if phase === 'setup' || phase === 'loading'}
   <div class="setup-grid">
@@ -545,6 +710,14 @@
             {/each}
           </span>
         {/if}
+        <span class="card-tools">
+          <button class="btn btn-secondary btn-sm" type="button" onclick={() => openEditor(true)} title="Add or remove tags on this note">
+            <Icon name="plus" size={13} /> Tag
+          </button>
+          <button class="btn btn-secondary btn-sm" type="button" onclick={() => openEditor()} title="Edit the fields of this note">
+            <Icon name="edit" size={13} /> Edit
+          </button>
+        </span>
       </div>
 
       <div class="prompt">
@@ -932,6 +1105,34 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.3rem;
+  }
+
+  .card-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-left: auto;
+  }
+
+  .editor-fields {
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .editor-tag-menu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.7rem;
+  }
+
+  .editor-tag {
+    cursor: pointer;
+    border: 1px solid transparent;
+  }
+
+  .editor-tag:hover {
+    border-color: rgb(var(--ink) / 0.25);
   }
 
   .prompt,
