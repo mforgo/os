@@ -4,7 +4,8 @@ Covers: POST /cards/<id>/review persisting a ``reviews_fsrs`` row +
 upserting ``card_states``, repeated reviews advancing state, duplicate
 ``(card_id, review_time)`` submissions handled idempotently, GET /reviews
 filters (card_id, deck_id, dates) + keyset pagination without
-dupes/gaps, and strict validation (422) / missing card (404).
+dupes/gaps, strict validation (422) / missing card (404), and undoing the
+newest rating (state snapshot restore + streak tag recomputation).
 """
 
 from __future__ import annotations
@@ -366,3 +367,107 @@ def test_review_validation_and_missing_card(
     # Nothing was persisted for the failed requests.
     count = _fetch_one(review_app, "SELECT COUNT(*) AS n FROM reviews_fsrs")
     assert count["n"] == 0
+
+
+def test_undo_newest_rating_restores_previous_state(review_app: Flask, review_client: FlaskClient) -> None:
+    _seed_deck_note_card(review_app)
+    base = 1_700_000_000_000
+    first = review_client.post(
+        "/api/v1/cards/1/review", json={"rating": 3, "duration_ms": 100, "reviewed_at": base}
+    )
+    assert first.status_code == 201
+    before = _fetch_one(
+        review_app,
+        "SELECT difficulty, stability, state, lapses, reps, last_review FROM card_states WHERE card_id = 1",
+    )
+    assert before is not None
+
+    second = review_client.post(
+        "/api/v1/cards/1/review",
+        json={"rating": 4, "duration_ms": 200, "reviewed_at": base + 86_400_000},
+    )
+    assert second.status_code == 201
+    review_id = second.get_json()["review_id"]
+    advanced = _fetch_one(review_app, "SELECT reps, stability FROM card_states WHERE card_id = 1")
+    assert advanced["reps"] > before["reps"]
+
+    undone = review_client.post(f"/api/v1/reviews/{review_id}/undo")
+    assert undone.status_code == 200
+    body = undone.get_json()
+    assert body["ok"] is True
+    assert body["review_id"] == review_id
+    assert body["card"]["id"] == 1
+    assert body["card"]["note_id"] == 1
+
+    rows = _fetch_all(review_app, "SELECT id FROM reviews_fsrs ORDER BY id")
+    assert len(rows) == 1
+    assert rows[0]["id"] == first.get_json()["review_id"]
+    restored = _fetch_one(
+        review_app,
+        "SELECT difficulty, stability, state, lapses, reps, last_review FROM card_states WHERE card_id = 1",
+    )
+    assert restored is not None
+    for key in ("difficulty", "stability", "state", "lapses", "reps", "last_review"):
+        assert restored[key] == before[key]
+
+
+def test_undo_fresh_card_rating_removes_state_and_tags(review_app: Flask, review_client: FlaskClient) -> None:
+    _seed_deck_note_card(review_app)
+    submitted = review_client.post(
+        "/api/v1/cards/1/review", json={"rating": 1, "duration_ms": 100}
+    )
+    assert submitted.status_code == 201
+    assert _fetch_one(review_app, "SELECT card_id FROM card_states WHERE card_id = 1") is not None
+
+    undone = review_client.post(f"/api/v1/reviews/{submitted.get_json()['review_id']}/undo")
+    assert undone.status_code == 200
+    assert _fetch_one(review_app, "SELECT id FROM reviews_fsrs") is None
+    assert _fetch_one(review_app, "SELECT card_id FROM card_states WHERE card_id = 1") is None
+    note = _fetch_one(review_app, "SELECT tags FROM notes WHERE id = 1")
+    assert note["tags"].split() == []
+
+
+def test_undo_rejects_older_rating(review_app: Flask, review_client: FlaskClient) -> None:
+    _seed_deck_note_card(review_app)
+    base = 1_700_000_000_000
+    first = review_client.post(
+        "/api/v1/cards/1/review", json={"rating": 3, "duration_ms": 100, "reviewed_at": base}
+    )
+    review_client.post(
+        "/api/v1/cards/1/review",
+        json={"rating": 3, "duration_ms": 100, "reviewed_at": base + 86_400_000},
+    )
+    undone = review_client.post(f"/api/v1/reviews/{first.get_json()['review_id']}/undo")
+    assert undone.status_code == 409
+    assert undone.get_json()["error"]["code"] == "conflict"
+    count = _fetch_one(review_app, "SELECT COUNT(*) AS n FROM reviews_fsrs")
+    assert count["n"] == 2
+
+
+def test_undo_recomputes_streak_tags_without_dropping_manual_tags(
+    review_app: Flask, review_client: FlaskClient
+) -> None:
+    _seed_deck_note_card(review_app)
+    base = 1_700_000_000_000
+    for offset in (0, 86_400_000, 2 * 86_400_000):
+        r = review_client.post(
+            "/api/v1/cards/1/review",
+            json={"rating": 3, "duration_ms": 100, "reviewed_at": base + offset},
+        )
+        assert r.status_code == 201
+        last_id = r.get_json()["review_id"]
+    note = _fetch_one(review_app, "SELECT tags FROM notes WHERE id = 1")
+    assert "streak-correct-3" in note["tags"].split()
+
+    patched = review_client.patch(
+        "/api/v1/cards/1", json={"tags": " my-tag streak-correct-3 "}
+    )
+    assert patched.status_code == 200
+
+    undone = review_client.post(f"/api/v1/reviews/{last_id}/undo")
+    assert undone.status_code == 200
+    note = _fetch_one(review_app, "SELECT tags FROM notes WHERE id = 1")
+    tags = note["tags"].split()
+    assert "my-tag" in tags
+    assert "streak-correct-3" not in tags
+    assert "streak-wrong-3" not in tags

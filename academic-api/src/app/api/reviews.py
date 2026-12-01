@@ -372,14 +372,29 @@ def review_card(card_id: int):
     lapses = int(updated.lapses)
     reps = int(updated.reps)
     sibling_key = f"nid:{card['note_id']}"
+    # Snapshot the pre-rating state so the newest rating can be undone without
+    # trusting values kept in the browser. A fresh card has no snapshot values.
+    if card["stability"] is None:
+        snapshot: tuple[Any, ...] = (1, None, None, None, None, None, None)
+    else:
+        snapshot = (
+            1,
+            float(card["difficulty"]),
+            float(card["stability"]),
+            state_before,
+            int(card["lapses"]),
+            int(card["reps"]),
+            int(card["last_review"]),
+        )
 
     try:
         with db:
             cur = db.execute(
                 "INSERT INTO reviews_fsrs "
-                "(card_id, review_time, delta_t, rating, review_state, duration_ms, sibling_key, reveal_ms, rate_ms, session_pos, session_id, confidence) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (card_id, review_time, delta_t_days, rating, state_before, duration_ms, sibling_key, reveal_ms, rate_ms, session_pos, session_id, confidence),
+                "(card_id, review_time, delta_t, rating, review_state, duration_ms, sibling_key, reveal_ms, rate_ms, session_pos, session_id, confidence, "
+                "undo_snapshot, prev_difficulty, prev_stability, prev_state, prev_lapses, prev_reps, prev_last_review) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (card_id, review_time, delta_t_days, rating, state_before, duration_ms, sibling_key, reveal_ms, rate_ms, session_pos, session_id, confidence, *snapshot),
             )
     except sqlite3.IntegrityError:
         # UNIQUE(card_id, review_time): duplicate submission — the first
@@ -392,10 +407,11 @@ def review_card(card_id: int):
         if row is None:
             raise
         existing = db.execute(
-            "SELECT confidence FROM reviews_fsrs WHERE card_id = ? AND review_time = ?",
+            "SELECT id, confidence FROM reviews_fsrs WHERE card_id = ? AND review_time = ?",
             (card_id, review_time),
         ).fetchone()
         return {
+            "review_id": existing["id"] if existing is not None else None,
             "card_id": card_id,
             "rating": rating,
             "duration_ms": duration_ms,
@@ -433,6 +449,7 @@ def review_card(card_id: int):
         )
 
     return {
+        "review_id": int(cur.lastrowid or 0),
         "card_id": card_id,
         "rating": rating,
         "duration_ms": duration_ms,
@@ -451,3 +468,97 @@ def review_card(card_id: int):
             "state": state_int,
         },
     }, 201
+
+
+@reviews_bp.route("/reviews/<int:review_id>/undo", methods=["POST"])
+def undo_review(review_id: int):
+    """Undo the newest rating on a card.
+
+    The pre-rating FSRS state is snapshotted on the review row at submission
+    time, so undo restores it verbatim instead of replaying or trusting a
+    client-supplied state. Only the newest review can be undone; older ones
+    would leave their successors' state transitions inconsistent. Streak tags
+    are recomputed from the remaining history so tags added since the rating
+    are preserved.
+    """
+    if get_db is None:
+        raise ApiError("Database unavailable", code="unavailable", status_code=503)
+    db = get_db("cards")
+    row = db.execute(
+        "SELECT r.id, r.card_id, r.undo_snapshot, r.prev_difficulty, "
+        "r.prev_stability, r.prev_state, r.prev_lapses, r.prev_reps, "
+        "r.prev_last_review, c.note_id "
+        "FROM reviews_fsrs r JOIN cards c ON c.id = r.card_id WHERE r.id = ?",
+        (review_id,),
+    ).fetchone()
+    if row is None:
+        raise NotFoundError("Review not found")
+
+    card_id = int(row["card_id"])
+    latest = db.execute(
+        "SELECT id FROM reviews_fsrs WHERE card_id = ? ORDER BY review_time DESC, id DESC LIMIT 1",
+        (card_id,),
+    ).fetchone()
+    if latest is None or int(latest["id"]) != review_id:
+        raise ApiError(
+            "Only the most recent rating can be undone", code="conflict", status_code=409
+        )
+    if not row["undo_snapshot"]:
+        raise ApiError(
+            "Rating was recorded before undo support and has no state snapshot",
+            code="conflict",
+            status_code=409,
+        )
+
+    note_id = int(row["note_id"])
+    with db:
+        db.execute("DELETE FROM reviews_fsrs WHERE id = ?", (review_id,))
+        if row["prev_difficulty"] is None:
+            # The card had no FSRS state before this rating.
+            db.execute("DELETE FROM card_states WHERE card_id = ?", (card_id,))
+        else:
+            db.execute(
+                "INSERT INTO card_states "
+                "(card_id, difficulty, stability, state, lapses, reps, last_review, migration_path) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, 'new') "
+                "ON CONFLICT(card_id) DO UPDATE SET "
+                "difficulty = excluded.difficulty, stability = excluded.stability, "
+                "state = excluded.state, lapses = excluded.lapses, reps = excluded.reps, "
+                "last_review = excluded.last_review",
+                (
+                    card_id,
+                    row["prev_difficulty"],
+                    row["prev_stability"],
+                    row["prev_state"],
+                    row["prev_lapses"],
+                    row["prev_reps"],
+                    row["prev_last_review"],
+                ),
+            )
+        remaining = db.execute(
+            "SELECT rating FROM reviews_fsrs WHERE card_id = ? "
+            "ORDER BY review_time DESC, id DESC LIMIT 3",
+            (card_id,),
+        ).fetchall()
+        tag_row = db.execute("SELECT tags FROM notes WHERE id = ?", (note_id,)).fetchone()
+        kind: str | None = None
+        if len(remaining) >= 3:
+            outcomes = [bool(item["rating"] != 1) for item in remaining]
+            if all(outcomes):
+                kind = "correct"
+            elif not any(outcomes):
+                kind = "wrong"
+        _apply_streak_tag(
+            db, note_id, tag_row["tags"] if tag_row is not None else "", kind
+        )
+
+    # Return the refreshed card so the SPA can put it back in the queue.
+    from app.api.cards import _CARD_SELECT, _card_row  # noqa: PLC0415
+
+    card_row = db.execute(_CARD_SELECT + " WHERE c.id = ?", (card_id,)).fetchone()
+    return {
+        "ok": True,
+        "review_id": review_id,
+        "card_id": card_id,
+        "card": _card_row(card_row) if card_row is not None else None,
+    }

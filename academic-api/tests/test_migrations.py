@@ -89,9 +89,18 @@ def test_multiple_migrations_apply_in_ascending_order(tmp_path: Path) -> None:
 
 def test_cards_review_telemetry_migration(tmp_path: Path) -> None:
     conn = open_db(tmp_path, "cards")
-    assert apply_migrations(conn, "cards") == [1, 2, 3]
+    assert apply_migrations(conn, "cards") == [1, 2, 3, 4]
     cols = column_names(conn, "reviews_fsrs")
     assert {"reveal_ms", "rate_ms", "session_pos", "session_id", "confidence"} <= cols
+    assert {
+        "undo_snapshot",
+        "prev_difficulty",
+        "prev_stability",
+        "prev_state",
+        "prev_lapses",
+        "prev_reps",
+        "prev_last_review",
+    } <= cols
     conn.close()
 
 

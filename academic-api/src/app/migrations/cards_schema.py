@@ -98,6 +98,16 @@ CREATE TABLE IF NOT EXISTS reviews_fsrs (
     session_id   TEXT,
     -- Confidence before rating (1=guess,2=unsure,3=sure), nullable; v3.
     confidence   INTEGER,
+    -- Card-state snapshot taken before the rating (v4). Lets the newest
+    -- rating be undone without trusting client-side state; NULL values mean
+    -- the card had no card_states row yet (a fresh card).
+    undo_snapshot    INTEGER NOT NULL DEFAULT 0,
+    prev_difficulty  REAL,
+    prev_stability   REAL,
+    prev_state       INTEGER,
+    prev_lapses      INTEGER,
+    prev_reps        INTEGER,
+    prev_last_review INTEGER,
     -- design/05 §5.4 vocabulary as virtual aliases of the canonical
     -- apkg2fsrs columns (never stored twice, never divergent):
     delta_t_days REAL GENERATED ALWAYS AS (delta_t) VIRTUAL,
@@ -144,6 +154,21 @@ def _apply_review_confidence_v3(conn) -> None:
         conn.execute("ALTER TABLE reviews_fsrs ADD COLUMN confidence INTEGER")
 
 
+def _apply_review_undo_v4(conn) -> None:
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(reviews_fsrs)").fetchall()}
+    for col, typ in [
+        ("undo_snapshot", "INTEGER NOT NULL DEFAULT 0"),
+        ("prev_difficulty", "REAL"),
+        ("prev_stability", "REAL"),
+        ("prev_state", "INTEGER"),
+        ("prev_lapses", "INTEGER"),
+        ("prev_reps", "INTEGER"),
+        ("prev_last_review", "INTEGER"),
+    ]:
+        if col not in cols:
+            conn.execute(f"ALTER TABLE reviews_fsrs ADD COLUMN {col} {typ}")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
         version=1,
@@ -159,5 +184,10 @@ MIGRATIONS: tuple[Migration, ...] = (
         version=3,
         name="review_confidence",
         up=_apply_review_confidence_v3,
+    ),
+    Migration(
+        version=4,
+        name="review_undo_snapshot",
+        up=_apply_review_undo_v4,
     ),
 )

@@ -383,6 +383,7 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
         "description": "Outcome of a review submission including the updated FSRS state.",
         "required": ["card_id", "rating", "duration_ms", "delta_t_days", "updated_state"],
         "properties": {
+            "review_id": {"type": ["integer", "null"], "description": "Id of the new review row; pass it to the undo endpoint."},
             "card_id": {"type": "integer"},
             "rating": {"type": "integer", "enum": [1, 2, 3, 4]},
             "duration_ms": {"type": "integer"},
@@ -393,6 +394,17 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
             "confidence": {"type": ["integer", "null"], "enum": [1, 2, 3, None]},
             "delta_t_days": {"type": "number"},
             "updated_state": _ref("CardState"),
+        },
+    },
+    "UndoResult": {
+        "type": "object",
+        "description": "Outcome of undoing the newest rating on a card.",
+        "required": ["ok", "review_id", "card_id", "card"],
+        "properties": {
+            "ok": {"type": "boolean", "examples": [True]},
+            "review_id": {"type": "integer"},
+            "card_id": {"type": "integer"},
+            "card": _ref("Card"),
         },
     },
     "JobDefinition": {
@@ -2089,6 +2101,22 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
             "200": _json_response("A page of review records.", _ref("ReviewList")),
             "400": _error_response("Invalid cursor or filter value."),
             "422": _error_response("A date filter is neither epoch milliseconds nor ISO 8601."),
+            "503": _error_response("The database is unavailable."),
+        },
+    ),
+    ("/api/v1/reviews/<int:review_id>/undo", "POST"): RouteDoc(
+        summary="Undo the newest rating on a card",
+        description=(
+            "Deletes the review and restores the FSRS state snapshotted before it was submitted. "
+            "Streak tags are recomputed from the remaining history, preserving any tags added "
+            "since the rating. Only the newest review of the card can be undone; older reviews "
+            "and reviews recorded before undo support return 409."
+        ),
+        tags=("reviews",),
+        responses={
+            "200": _json_response("The rating was undone; `card` is the refreshed card.", _ref("UndoResult")),
+            "404": _error_response("No review with this id."),
+            "409": _error_response("The review is not the newest one or has no state snapshot."),
             "503": _error_response("The database is unavailable."),
         },
     ),
