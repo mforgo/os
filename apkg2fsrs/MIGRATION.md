@@ -4,9 +4,18 @@ See [fsrsx/MIGRATION.md](../fsrsx/MIGRATION.md) for overall approach.
 
 ## Usage
 ```bash
-apkg2fsrs import --apkg deck.apkg --out normalized.json
-apkg2fsrs export-sql --input normalized.json --db cards.db
+# from the repo root
+cargo build --release --manifest-path apkg2fsrs/Cargo.toml
+# binary: ./apkg2fsrs/target/release/apkg2fsrs
+# if it is not on PATH, prefix the commands below with ./apkg2fsrs/target/release/
+
+apkg2fsrs import --input deck.apkg --output normalized.json --validate --report
+apkg2fsrs export-sql --input deck.apkg --to cards_import.db
 ```
+
+`export-sql` reads the `.apkg` directly (it re-runs the import internally); pass
+the collection, not the normalized JSON. `import` writes the normalized JSON
+used for inspection or downstream tooling.
 
 ## Supported formats
 - APKG format variants encountered in the wild (all 3 common layouts). 

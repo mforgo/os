@@ -2,9 +2,12 @@
 
 ## Development
 ```bash
-cargo test
-cargo bench
+# from the repo root
+cargo test --manifest-path fsrsx/Cargo.toml
 ```
+
+Benchmarks are not checked in yet; see [BENCHMARKS.md](BENCHMARKS.md) for the
+current approach and how to add a Criterion suite.
 
 ## Style
 - Follow Rust API guidelines.

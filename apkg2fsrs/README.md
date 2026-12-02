@@ -28,6 +28,15 @@
 
 ## CLI
 
+Build the binary from the repo root (or run `cargo build --release` inside
+`apkg2fsrs/`):
+
+```bash
+cargo build --release --manifest-path apkg2fsrs/Cargo.toml
+# binary: ./apkg2fsrs/target/release/apkg2fsrs
+# if it is not on PATH, prefix the commands below with ./apkg2fsrs/target/release/
+```
+
 ```bash
 apkg2fsrs import --input deck.apkg --output ./import.json --validate --report
 apkg2fsrs inspect --input deck.apkg [--json]
@@ -50,4 +59,3 @@ apkg2fsrs export-sql --input deck.apkg --to ./cards_import.db
 - Tests use synthetic `.apkg` fixtures only (`crates/parser/src/fixtures.rs`) —
   no real user data. Coverage spans all 3 collection formats and all 3
   migration paths.
-git -C /home/mf/mffuk/os add apkg2fsrs/README.md && git commit -m "apkg2fsrs: expand README with quickstart" 2>&1 | tail -2

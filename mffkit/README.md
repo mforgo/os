@@ -74,6 +74,12 @@ off by default:
 
 ## Usage
 
+Install the package once from the repo root:
+
+```bash
+pip install ./mffkit            # add [dev] for tests, [xlsx] for XLSX import
+```
+
 ```python
 from mffkit.recodex import ReCodexClient, ReCodexConfig
 

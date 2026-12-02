@@ -13,7 +13,7 @@ Unified Academic OS is a self-hosted, multi-subproject academic OS that integrat
 | `mffkit` | Library | MFF UK integration: ReCodEx API client (sanctioned), SIS automation (experimental, feature-flagged), grade/credit extraction, scholarship calculator. | **Yes** (sanctioned parts; SIS automation behind opt-in + documented caveats) |
 | `academic-api` | Backend service | Flask REST API, auth (Tailscale-native + optional session), jobs (scheduler), business logic, integrates fsrsx+mffkit. | No (app-specific) |
 | `academic-web` | Frontend | Svelte SPA, KaTeX, drag-drop, session analytics/dashboard, export UI. | No |
-| `sync-ops` | Ops package | rclone configs, bisync wrapper, health checks, backup/export scripts, systemd units, Docker images per service. | Partially (hardened rclone recipes) |
+| `sync-ops` | Ops package | rclone configs, bisync wrapper, health checks, backup/export scripts, systemd units, Docker images per service. | **Yes** — scripts/units under MIT |
 | `academic-os` | Orchestrator | docker-compose (multi-service), env, secrets template, deployment manifests, integration tests. | No |
 
 ## Repo layout
@@ -27,8 +27,25 @@ os/
 ├── design/            # Authoritative design docs
 ├── fsrsx/             # FSRS engine (OSS)
 ├── mffkit/            # MFF UK integration (OSS)
-├── sync-ops/          # Ops package (partially OSS)
+├── sync-ops/          # Ops package (MIT)
 └── .gitignore
+```
+
+## Continuous integration
+
+GitLab CI is authoritative: `.gitlab-ci.yml` runs tests for every sub-project
+(Rust, Python, web, compose, skill-tree datasets) plus image builds. The GitHub
+workflow in `.github/workflows/ci.yml` only covers the API and web jobs; use
+the GitLab pipeline for a full check. Run the same commands locally from the
+repo root, for example:
+
+```bash
+cargo test --manifest-path fsrsx/Cargo.toml
+cargo test --manifest-path apkg2fsrs/Cargo.toml
+python -m pytest mffkit/tests -q
+python -m pytest academic-api/tests -q
+(cd academic-web && npm ci && npm run check && npm run test && npm run build)
+python -m pytest sync-ops/tests -q
 ```
 
 ## Status
@@ -41,5 +58,5 @@ This repo follows a "design before building" principle. All specifications live 
 
 ## Licensing
 
-- **Open-source candidates (MIT):** `fsrsx/`, `apkg2fsrs/`, `mffkit/` — Copyright (c) 2026 Academic OS contributors.
-- **App-specific (unlicensed / all rights reserved until decided):** `academic-api/`, `academic-web/`, `sync-ops/`, `academic-os/` — no LICENSE file included in these sub-projects at this time.
+- **Open-source candidates (MIT):** `fsrsx/`, `apkg2fsrs/`, `mffkit/`, `sync-ops/` — each ships its own MIT `LICENSE`; Copyright (c) 2026 Academic OS contributors.
+- **App-specific (unlicensed / all rights reserved until decided):** `academic-api/`, `academic-web/`, `academic-os/` — no LICENSE file included in these sub-projects at this time.

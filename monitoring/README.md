@@ -13,7 +13,7 @@ by this work. Enabling the timer remains a host-level operator decision.
 
 | Path | Purpose |
 |---|---|
-| `scripts/check_derp.py` | Stdlib Python 3.9+ check of `tailscale status --json`; warns after 30 continuous minutes on a DERP relay. |
+| `scripts/check_derp.py` | Stdlib Python 3.10+ check of `tailscale status --json`; warns after 30 continuous minutes on a DERP relay. |
 | `systemd/academic-derp.service` | Optional `Type=oneshot` user service running the check. |
 | `systemd/academic-derp.timer` | Optional 5-minute timer for that service. |
 | `systemd/derp-monitor.env.example` | Non-secret environment template (paths, threshold). |

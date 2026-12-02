@@ -25,6 +25,14 @@ reference commit and parity tolerances.
 
 ## Python quickstart
 
+Build and install the bindings from the repo root (Rust ≥ 1.88; maturin build
+isolation is handled by pip):
+
+```bash
+pip install ./fsrsx/crates/py
+cargo test --manifest-path fsrsx/Cargo.toml   # optional: core test suite
+```
+
 ```python
 from fsrsx import CardState, Scheduler
 
