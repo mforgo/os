@@ -716,7 +716,7 @@
   .panel-note { margin-top:.7rem; color:rgb(var(--muted)); font-size:.68rem; line-height:1.45; }
   .problem-list { display:flex; flex-direction:column; gap:.55rem; }
   .problem-row { display:grid; grid-template-columns:1fr auto; gap:.75rem; padding:.7rem .8rem; border:1px solid rgb(var(--line) / .55); border-radius:.7rem; background:rgb(var(--surface)); }
-  .problem-main strong, .problem-link { display:block; font-size:.8rem; font-weight:560; margin-bottom:.35rem; color:inherit; text-decoration:none; }
+  .problem-link { display:block; font-size:.8rem; font-weight:560; margin-bottom:.35rem; color:inherit; text-decoration:none; }
   .problem-link:hover { color:rgb(var(--accent)); text-decoration:underline; }
   .problem-reasons { display:flex; flex-wrap:wrap; gap:.3rem; }
   .problem-reasons .badge { font-size:.58rem; }

@@ -13,7 +13,7 @@
     label: string;
     value: string | number;
     detail?: string;
-    icon: 'layers' | 'chart' | 'flame' | 'clock' | 'cards' | 'book' | 'archive' | 'database';
+    icon: 'layers' | 'chart' | 'flame' | 'clock' | 'cards' | 'book' | 'archive' | 'database' | 'award' | 'calculator';
     tone?: 'ink' | 'accent' | 'sage' | 'amber';
     footer?: Snippet;
   } = $props();

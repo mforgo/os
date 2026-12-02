@@ -27,7 +27,6 @@
   let job = $state<ImportJob | null>(null);
   let importError = $state('');
   let history = $state<ImportHistory[]>([]);
-  let historyLoading = $state(false);
   let apkgInput = $state<HTMLInputElement>();
   let attachmentInput = $state<HTMLInputElement>();
 
@@ -204,7 +203,6 @@
   }
 
   async function loadHistory(): Promise<void> {
-    historyLoading = true;
     try {
       const resp = await api.listImports(20);
       const serverItems = (resp.items ?? []).map((item) => ({
@@ -220,8 +218,6 @@
       history = [...byId.values()].sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0, 12);
     } catch {
       history = readHistory();
-    } finally {
-      historyLoading = false;
     }
   }
 

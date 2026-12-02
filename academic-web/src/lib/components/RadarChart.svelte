@@ -50,7 +50,6 @@
 
   const rings = $derived(Array.from({ length: levels }, (_, i) => ((i + 1) / levels) * max));
   const dataPolygon = $derived(polygon(axes.map((axis) => axis.value)));
-  const outerPolygon = $derived(polygon(axes.map(() => max)));
 
   function labelPoint(index: number) {
     const angle = -Math.PI / 2 + index * angleStep;

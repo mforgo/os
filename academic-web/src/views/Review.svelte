@@ -16,7 +16,16 @@
   import type { Card, CardTag } from '../lib/types';
 
   type Phase = 'setup' | 'loading' | 'review' | 'summary' | 'empty';
-  type UndoEntry = { reviewId: number; cardId: number; index: number };
+  type UndoEntry = {
+    reviewId: number;
+    cardId: number;
+    index: number;
+    rating: number;
+    durationMs: number;
+    revealMs?: number | null;
+    rateMs?: number | null;
+    confidence?: number | null;
+  };
 
   let phase = $state<Phase>('setup');
   let deckId = $state<number | null>(null);
@@ -45,6 +54,7 @@
   let confidence = $state<number | null>(null);
   let clock = $state(Date.now());
   let undoStack = $state<UndoEntry[]>([]);
+  let redoEntry = $state<UndoEntry | null>(null);
   let notice = $state('');
   let editorOpen = $state(false);
   let editFields = $state<string[]>([]);
@@ -172,10 +182,6 @@
     }
   }
 
-  function tagCount(name: string): number | null {
-    return availableTags.find((tag) => tag.name.toLowerCase() === name.toLowerCase())?.card_count ?? null;
-  }
-
   function closeTagMenu(event: MouseEvent): void {
     if (
       tagMenuOpen &&
@@ -230,6 +236,7 @@
       index = 0;
       ratings = [];
       undoStack = [];
+      redoEntry = null;
       notice = '';
       editorOpen = false;
       revealed = false;
@@ -250,10 +257,11 @@
     busy = true;
     error = '';
     const now = Date.now();
-    const revealMs = revealedAt > 0 ? Math.max(0, revealedAt - cardStart) : Math.max(0, now - cardStart);
+    const durationMs = Math.max(0, now - cardStart);
+    const revealMs = revealedAt > 0 ? Math.max(0, revealedAt - cardStart) : durationMs;
     const rateMs = revealedAt > 0 ? Math.max(0, now - revealedAt) : 0;
     try {
-      const result = await api.submitReview(current.id, rating, now - cardStart, {
+      const result = await api.submitReview(current.id, rating, durationMs, {
         revealMs,
         rateMs,
         sessionPos: index,
@@ -263,9 +271,19 @@
       if (result.review_id) {
         undoStack = [
           ...undoStack,
-          { reviewId: result.review_id, cardId: current.id, index },
+          {
+            reviewId: result.review_id,
+            cardId: current.id,
+            index,
+            rating,
+            durationMs,
+            revealMs,
+            rateMs,
+            confidence,
+          },
         ];
       }
+      redoEntry = null;
       ratings = [...ratings, rating];
       revealed = false;
       revealedAt = 0;
@@ -307,7 +325,41 @@
       revealedAt = 0;
       confidence = null;
       cardStart = Date.now();
-      notice = `Undone — card ${entry.cardId} is back in the queue.`;
+      redoEntry = entry;
+      notice = `Undone: ${ratingLabel(entry.rating).toLowerCase()} on card ${entry.cardId} — it is back in the queue.`;
+    } catch (failure) {
+      error = errorMessage(failure);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function redoRating(): Promise<void> {
+    const entry = redoEntry;
+    if (!entry || busy || editorOpen) return;
+    busy = true;
+    error = '';
+    try {
+      const result = await api.submitReview(entry.cardId, entry.rating, entry.durationMs, {
+        revealMs: entry.revealMs ?? undefined,
+        rateMs: entry.rateMs ?? undefined,
+        sessionPos: entry.index,
+        sessionId,
+        confidence: entry.confidence ?? undefined,
+      });
+      if (result.review_id) {
+        undoStack = [...undoStack, { ...entry, reviewId: result.review_id }];
+      }
+      ratings = [...ratings, entry.rating];
+      redoEntry = null;
+      notice = `Re-applied ${ratingLabel(entry.rating).toLowerCase()} on card ${entry.cardId}.`;
+      if (index + 1 >= cards.length) {
+        clock = Date.now();
+        phase = 'summary';
+      } else {
+        index += 1;
+        cardStart = Date.now();
+      }
     } catch (failure) {
       error = errorMessage(failure);
     } finally {
@@ -320,6 +372,7 @@
     editFields = [...splitFields(current.flds)];
     editTags = tagsOf(current).join(' ');
     notice = '';
+    redoEntry = null;
     editorOpen = true;
     if (focusTags) void tick().then(() => editorTagRef?.focus());
   }
@@ -382,9 +435,15 @@
     ) {
       return;
     }
-    if (event.key.toLowerCase() === 'u' && undoStack.length > 0 && (phase === 'review' || phase === 'summary')) {
+    if (phase !== 'review' && phase !== 'summary') return;
+    if (event.key.toLowerCase() === 'u' && undoStack.length > 0) {
       event.preventDefault();
       void undoLastRating();
+      return;
+    }
+    if (event.key.toLowerCase() === 'r' && redoEntry) {
+      event.preventDefault();
+      void redoRating();
       return;
     }
     if (phase !== 'review') return;
@@ -405,6 +464,7 @@
     index = 0;
     ratings = [];
     undoStack = [];
+    redoEntry = null;
     notice = '';
     editorOpen = false;
     revealed = false;
@@ -451,7 +511,12 @@
   <div class="alert alert-success" role="status" style="margin-bottom:1rem">
     <Icon name="check" size={17} />
     <span>{notice}</span>
-    <button class="icon-btn" type="button" onclick={() => (notice = '')} aria-label="Dismiss message">
+    {#if redoEntry}
+      <button class="btn btn-secondary btn-sm" type="button" onclick={redoRating} disabled={busy} title="Re-apply the rating you just undid">
+        <Icon name="refresh" size={13} /> Redo rating
+      </button>
+    {/if}
+    <button class="icon-btn" type="button" onclick={() => { notice = ''; redoEntry = null; }} aria-label="Dismiss message">
       <Icon name="x" size={14} />
     </button>
   </div>
@@ -524,7 +589,8 @@
         <div class="field tag-field">
           <span class="label">Topic tags (optional)</span>
           <div class="tag-selector" bind:this={tagMenuRef}>
-            <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
             <div class="input tag-combobox" class:open={tagMenuOpen} onclick={() => { tagMenuOpen = true; tagInputRef?.focus(); }}>
               {#each selectedTags as tag (tag)}
                 <button
@@ -654,7 +720,7 @@
       </ol>
       <div class="ritual-note">
         <Icon name="spark" size={16} />
-        Keyboard: <span class="mono">Space</span> to reveal, <span class="mono">1–4</span> to rate.
+        Keyboard: <span class="mono">Space</span> reveal, <span class="mono">1–4</span> rate, <span class="mono">U</span> undo.
       </div>
     </aside>
   </div>
@@ -691,10 +757,16 @@
         <span class="chip">{current.deck_name ?? 'Unfiled'}</span>
       </div>
     </div>
+    <div class="review-shortcuts" aria-label="Keyboard shortcuts">
+      <span><span class="kbd">Space</span> reveal</span>
+      <span><span class="kbd">1</span>–<span class="kbd">4</span> rate</span>
+      <span><span class="kbd">U</span> undo</span>
+      {#if redoEntry}<span><span class="kbd">R</span> redo</span>{/if}
+    </div>
 
     {#if sessionStreak.last.length > 0}
       <div class="session-pips" aria-label="Recent ratings">
-        {#each sessionStreak.last as r, i}
+        {#each sessionStreak.last as r}
           <span class="pip rating-{r}" title={ratingLabel(r)}>{r >= 3 ? '✓' : '✕'}</span>
         {/each}
       </div>
@@ -1043,6 +1115,15 @@
   }
 
   .review-meta-right { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; justify-content:flex-end; }
+  .review-shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.9rem;
+    margin: -0.15rem 0 0.8rem;
+    font-size: 0.72rem;
+    color: rgb(var(--muted));
+  }
+  .review-shortcuts > span { display: inline-flex; align-items: center; gap: 0.3rem; }
   .streak-chip.good { background: rgb(var(--sage) / .14); color: #3f6b54; border:1px solid rgb(var(--sage) / .25); font-weight:600; }
   .streak-chip.bad { background: rgb(var(--rose) / .1); color: rgb(var(--rose)); border:1px solid rgb(var(--rose) / .2); }
   .session-pips { display:flex; gap:.35rem; margin-bottom:.85rem; flex-wrap:wrap; }

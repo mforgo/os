@@ -259,7 +259,12 @@
     return map;
   });
 
-  const chartRows = $derived(judoCards.map(c => ({ status: cardStatus(c) })));
+  const filteredReference = $derived.by(() => {
+    const q = search.trim().toLowerCase();
+    return allReference.filter((t) =>
+      !q || [t.name, t.jp, t.group, t.gokyo ?? '', t.type].some((v) => v.toLowerCase().includes(q)),
+    );
+  });
 
   const filteredSyllabus = $derived.by(() => {
     const q = search.trim().toLowerCase();
@@ -378,25 +383,53 @@
       <p class="muted" style="margin-top:.35rem;font-size:.78rem">Zkušební řád Juda ČSJu – část I, platný od 1.6.2025. Zobrazeno přesně podle zadaného obsahu. Syllabus rows are exam requirements, not one review card each — only linked technique cards can be queued.</p>
     </div>
     <div class="row" style="gap:.5rem; align-items:center; flex-wrap:wrap; justify-content:flex-end">
-      {#if activeKyu !== 'all'}
+      <div class="view-toggle" role="group" aria-label="Technique list view">
+        <button type="button" class:active={viewMode === 'csju'} onclick={() => viewMode = 'csju'}>Syllabus</button>
+        <button type="button" class:active={viewMode === 'all'} onclick={() => viewMode = 'all'}>All reference</button>
+      </div>
+      {#if viewMode === 'csju' && activeKyu !== 'all'}
         <a class="btn btn-sm btn-primary" href={`#/review?tags=${encodeURIComponent(rankTag(activeKyu))}`}>
           Review {activeKyu}
         </a>
       {/if}
-      <span class="badge">{allSyllabusStatuses.length} items</span>
+      <span class="badge">{viewMode === 'all' ? `${allReference.length} techniques` : `${allSyllabusStatuses.length} items`}</span>
     </div>
   </div>
   <div class="panel-body">
     <div class="filter-bar">
-      <label class="field search-field"><span class="label">Search</span><input class="input" type="search" placeholder="Technique, group, kyu..." bind:value={search} /></label>
-      <div class="kyu-filters" role="group" aria-label="Filter by kyu">
-        <button class="filter-chip" class:active={activeKyu === 'all'} type="button" onclick={() => activeKyu = 'all'}>All</button>
-        {#each csjuRanks as rank}
-          <button class="filter-chip" class:active={activeKyu === rank.rank} type="button" style={`--chip:${rank.accent}`} onclick={() => activeKyu = activeKyu === rank.rank ? 'all' : rank.rank}>{rank.rank}</button>
-        {/each}
-      </div>
+      <label class="field search-field"><span class="label">Search</span><input class="input" type="search" placeholder={viewMode === 'all' ? 'Technique, group, gokyo, type...' : 'Technique, group, kyu...'} bind:value={search} /></label>
+      {#if viewMode === 'csju'}
+        <div class="kyu-filters" role="group" aria-label="Filter by kyu">
+          <button class="filter-chip" class:active={activeKyu === 'all'} type="button" onclick={() => activeKyu = 'all'}>All</button>
+          {#each csjuRanks as rank}
+            <button class="filter-chip" class:active={activeKyu === rank.rank} type="button" style={`--chip:${rank.accent}`} onclick={() => activeKyu = activeKyu === rank.rank ? 'all' : rank.rank}>{rank.rank}</button>
+          {/each}
+        </div>
+      {:else}
+        <span class="hint">Full Kodokan reference — throws, pins, chokes and joint locks. Grouped by gokyo where listed.</span>
+      {/if}
     </div>
 
+    {#if viewMode === 'all'}
+      <div class="tech-table-wrap">
+        <table class="tech-table">
+          <thead><tr><th>Technique</th><th>Kanji</th><th>Group</th><th>Gokyo</th><th>Type</th></tr></thead>
+          <tbody>
+            {#each filteredReference as t (t.name + t.group)}
+              <tr>
+                <td><strong style="font-size:.8rem">{t.name}</strong></td>
+                <td class="jp">{t.jp}</td>
+                <td><span class="badge">{t.group}</span></td>
+                <td class="muted">{t.gokyo ?? '—'}</td>
+                <td><span class={`badge ${typeBadge(t.type)}`}>{t.type}</span></td>
+              </tr>
+            {:else}
+              <tr><td colspan="5" class="muted" style="padding:1rem">No reference techniques match the current filter.</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {:else}
     <div class="kyu-list">
       {#each filteredSyllabus as sec (sec.rank)}
         {@const rank = csjuRanks.find(r=>r.rank===sec.rank)}
@@ -426,6 +459,7 @@
         <p class="muted" style="padding:1rem 0">No syllabus items match the current filter.</p>
       {/each}
     </div>
+    {/if}
   </div>
 </section>
 
@@ -464,6 +498,5 @@
   .view-toggle { display:flex; border:1px solid rgb(var(--line)); border-radius:.5rem; overflow:hidden; }
   .view-toggle button { padding:.35rem .65rem; font-size:.72rem; background:transparent; color:rgb(var(--muted)); border:0; cursor:pointer; }
   .view-toggle button.active { background:rgb(var(--accent)/.12); color:rgb(var(--accent)); font-weight:550; }
-  code { font-family:'IBM Plex Mono',monospace; font-size:.92em; background:rgb(var(--line)/.3); padding:.05rem .25rem; border-radius:.2rem; }
   @media (max-width:980px) { .diamond-grid { grid-template-columns:1fr; } }
 </style>
