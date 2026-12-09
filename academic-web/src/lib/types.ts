@@ -726,108 +726,6 @@ export interface ScholarshipResult {
   result_id?: number | null;
 }
 
-// -- math skill tree (design/09 §8) ----------------------------------------
-
-export type SkillStatus = 'mastered' | 'available' | 'locked';
-export type SkillKind = 'concept' | 'skill' | 'checkpoint';
-export type SkillCheckpointStatus = 'not-attempted' | 'passed' | 'failed';
-
-export interface SkillGate {
-  min_solved: number | null;
-  min_stars: number | null;
-  checkpoint: string | null;
-}
-
-export interface SkillSource {
-  ref?: string;
-  lecture?: number | string;
-  items?: string[];
-  [key: string]: unknown;
-}
-
-export type SkillSolutionProvenance =
-  | 'official'
-  | 'official-hint'
-  | 'official-answer'
-  | 'authored'
-  | '';
-
-export interface SkillProblem {
-  id: string;
-  stars: number;
-  solved: boolean;
-  solved_at: string | null;
-  statement: string;
-  solution: string;
-  solution_provenance: SkillSolutionProvenance;
-  solution_source: string;
-}
-
-export interface SkillProgress {
-  solved: number;
-  stars: number;
-  required_solved: number | null;
-  required_stars: number | null;
-  met: boolean;
-  checkpoint_status: SkillCheckpointStatus | null;
-  score: number | null;
-  max_score: number | null;
-  attempted_at: string | null;
-  note: string;
-}
-
-export interface SkillNode {
-  id: string;
-  branch: string;
-  name: string;
-  tags: string[];
-  kind: SkillKind;
-  prereq: string[];
-  unlock: string[];
-  gate: SkillGate;
-  sources: SkillSource[];
-  problems: SkillProblem[];
-  status: SkillStatus;
-  progress: SkillProgress;
-}
-
-export interface SkillEdge {
-  source: string;
-  target: string;
-}
-
-export interface SkillBranch {
-  id: string;
-  title: string;
-  description: string;
-  data_version: number;
-  synced_at: string;
-  node_count: number;
-  counts: {
-    mastered: number;
-    available: number;
-    locked: number;
-  };
-}
-
-export interface SkillSummary {
-  nodes: number;
-  mastered: number;
-  available: number;
-  locked: number;
-  solved_problems: number;
-  checkpoints_passed: number;
-  branches: number;
-  edges: number;
-}
-
-export interface SkillTree {
-  branches: SkillBranch[];
-  nodes: SkillNode[];
-  edges: SkillEdge[];
-  summary: SkillSummary;
-}
-
 export interface SkillCheckpointInput {
   status: SkillCheckpointStatus;
   score?: number | null;
@@ -2014,4 +1912,110 @@ export interface DueMaintenanceRule {
   target_id: number | null;
   next_due_on: string;
   days_away: number;
+}
+
+// -- Ego Jinpachi (design/11) ----------------------------------------------
+
+export type EgoTone = 'full' | 'firm' | 'supportive';
+export type EgoChannel = 'web' | 'telegram';
+export type EgoNudgeStatus = 'pending' | 'sent' | 'failed' | 'skipped';
+
+export interface EgoFinding {
+  severity: number;
+  kind: string;
+  title: string;
+  detail: string;
+  commitment_id?: number;
+  goal_id?: number;
+  study_id?: string;
+}
+
+export interface EgoQuietHours {
+  start: string;
+  end: string;
+  active: boolean;
+}
+
+export interface EgoStatus {
+  enabled: boolean;
+  tone: EgoTone;
+  gemini_configured: boolean;
+  gemini_model: string;
+  telegram_configured: boolean;
+  quiet_hours: EgoQuietHours;
+  min_gap_minutes: number;
+  nudges_today: number;
+  last_nudge_at: string | null;
+  web_message_count: number;
+}
+
+export interface EgoMessage {
+  id: number;
+  conversation_id: number;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  meta: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface EgoMessageList {
+  channel: string;
+  external_id: string;
+  messages: EgoMessage[];
+}
+
+export interface EgoChatResult {
+  reply: string;
+  conversation_id: number;
+  channel: string;
+  degraded: boolean;
+  delivered: boolean | null;
+  delivery_error: string | null;
+  context_summary: string;
+}
+
+export interface EgoScanResult {
+  date: string;
+  findings: EgoFinding[];
+  severity: number;
+  quiet_hours: EgoQuietHours;
+  cooldown_minutes_remaining: number;
+  eligible: boolean;
+}
+
+export interface EgoNudge {
+  id: number;
+  kind: string;
+  severity: number;
+  dedupe_key: string;
+  message: string;
+  context: Record<string, unknown>;
+  channel: string;
+  status: EgoNudgeStatus;
+  error: string | null;
+  sent_at: string | null;
+  created_at: string;
+}
+
+export interface EgoNudgeList {
+  nudges: EgoNudge[];
+}
+
+export interface EgoNudgeResult {
+  status: string;
+  reason: string | null;
+  delivered?: boolean;
+  degraded?: boolean;
+  findings: EgoFinding[];
+  severity: number;
+  nudge?: EgoNudge;
+  channel?: string;
+}
+
+export interface EgoTelegramTestResult {
+  status: string;
+  reason?: string;
+  error?: string;
+  chunks?: number;
+  message_ids?: number[];
 }

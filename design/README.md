@@ -42,6 +42,7 @@ This document is the index for the full design plan requested: a complete techni
 8. [08-roadmap.md](./08-roadmap.md) — Phased plan with acceptance criteria, time-boxed spikes, parallelization, definition of done
 9. [09-math-skill-tree.md](./09-math-skill-tree.md) — Math skill tree: solve-to-unlock problem-based progression, MFF first-year spine (Hencl MA 1 / Stovíček LA 1 / Fiala DM) + Řešitel competition gates
 10. [10-life-os.md](./10-life-os.md) — Whole-life Personal OS: Plan/Time/Money/Body/Mind/Life domains, Obsidian journal contract, integrations, data model, phases and acceptance criteria (Phases A–H implemented)
+11. [11-ego-jinpachi.md](./11-ego-jinpachi.md) — Ego Jinpachi: whole-life mentor and accountability agent (Gemini brain, Telegram transport, deterministic nudge engine, meta.db v7, API, jobs, privacy/safety)
 
 ## 5. Decision Log
 
@@ -55,4 +56,4 @@ This document is the index for the full design plan requested: a complete techni
 | Tailscale-native auth, no JWT inside mesh | Redundant complexity; add second factor at app if needed. | Approved |
 | Backups/monitoring/export required; offline low priority | Matches user requirements. | Approved |
 
-**Last updated:** 2026-10-31
+**Last updated:** 2026-12-09

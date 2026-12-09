@@ -93,6 +93,18 @@ services:
       OS_FITBIT_USER_ID: "${OS_FITBIT_USER_ID:-}"
       OS_STRAVA_TOKEN: "${OS_STRAVA_TOKEN:-}"
       OS_OWNCLOUD_ICS_URL: "${OS_OWNCLOUD_ICS_URL:-}"
+      # Ego Jinpachi (design/11): Gemini brain + Telegram transport. Empty
+      # values keep the deterministic fallback; nudges report `skipped`.
+      OS_EGO_ENABLED: "${OS_EGO_ENABLED:-1}"
+      OS_GEMINI_API_KEY: "${OS_GEMINI_API_KEY:-}"
+      OS_GEMINI_MODEL: "${OS_GEMINI_MODEL:-gemini-2.5-flash}"
+      OS_TELEGRAM_BOT_TOKEN: "${OS_TELEGRAM_BOT_TOKEN:-}"
+      OS_TELEGRAM_CHAT_ID: "${OS_TELEGRAM_CHAT_ID:-}"
+      OS_EGO_TONE: "${OS_EGO_TONE:-full}"
+      OS_EGO_MIN_GAP_MINUTES: "${OS_EGO_MIN_GAP_MINUTES:-120}"
+      OS_EGO_QUIET_START: "${OS_EGO_QUIET_START:-23:00}"
+      OS_EGO_QUIET_END: "${OS_EGO_QUIET_END:-07:00}"
+      OS_EGO_DAILY_BRIEF: "${OS_EGO_DAILY_BRIEF:-1}"
       OWL_ACCESS_KEY: "${OWL_ACCESS_KEY:-}"
       OWL_SESSION_COOKIE: "${OWL_SESSION_COOKIE:-}"
     volumes:
@@ -205,6 +217,18 @@ services:
       OS_FITBIT_USER_ID: "${OS_FITBIT_USER_ID:-}"
       OS_STRAVA_TOKEN: "${OS_STRAVA_TOKEN:-}"
       OS_OWNCLOUD_ICS_URL: "${OS_OWNCLOUD_ICS_URL:-}"
+      # Ego Jinpachi (design/11): the worker runs the nudge/brief/poll jobs,
+      # so it needs the same Gemini + Telegram credentials as the api.
+      OS_EGO_ENABLED: "${OS_EGO_ENABLED:-1}"
+      OS_GEMINI_API_KEY: "${OS_GEMINI_API_KEY:-}"
+      OS_GEMINI_MODEL: "${OS_GEMINI_MODEL:-gemini-2.5-flash}"
+      OS_TELEGRAM_BOT_TOKEN: "${OS_TELEGRAM_BOT_TOKEN:-}"
+      OS_TELEGRAM_CHAT_ID: "${OS_TELEGRAM_CHAT_ID:-}"
+      OS_EGO_TONE: "${OS_EGO_TONE:-full}"
+      OS_EGO_MIN_GAP_MINUTES: "${OS_EGO_MIN_GAP_MINUTES:-120}"
+      OS_EGO_QUIET_START: "${OS_EGO_QUIET_START:-23:00}"
+      OS_EGO_QUIET_END: "${OS_EGO_QUIET_END:-07:00}"
+      OS_EGO_DAILY_BRIEF: "${OS_EGO_DAILY_BRIEF:-1}"
       OWL_ACCESS_KEY: "${OWL_ACCESS_KEY:-}"
       OWL_SESSION_COOKIE: "${OWL_SESSION_COOKIE:-}"
     volumes:

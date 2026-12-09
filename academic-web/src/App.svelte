@@ -15,6 +15,7 @@
   import Cards from './views/Cards.svelte';
   import Dashboard from './views/Dashboard.svelte';
   import Decks from './views/Decks.svelte';
+  import Ego from './views/Ego.svelte';
   import Export from './views/Export.svelte';
   import Import from './views/Import.svelte';
   import Judo from './views/Judo.svelte';
@@ -74,6 +75,8 @@
   <AppShell currentPath={route.path}>
     {#if route.name === 'today'}
       <Today />
+    {:else if route.name === 'ego'}
+      <Ego />
     {:else if route.name === 'weekly-review'}
       <WeeklyReview />
     {:else if route.name === 'plan'}

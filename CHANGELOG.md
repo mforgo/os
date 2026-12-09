@@ -1,6 +1,9 @@
 # Changelog
 
 ## [Unreleased]
+- api: Ego Jinpachi (`design/11`) — whole-life mentor with a deterministic accountability scan (overdue commitments, today's plan, habits, goals, study deadlines, inbox), Gemini-generated nudges/chat with a deterministic fallback, Telegram delivery + message polling, in-app mirror, `meta.db` v7 (`ego_conversations`/`ego_messages`/`ego_nudges`/`ego_state`) and scheduled `ego_nudge`/`ego_daily_brief`/`ego_telegram_poll` jobs; `/api/v1/ego/*` documented and module-gated
+- web: Ego view — chat with the mentor, accountability findings, force-nudge/manual push, Telegram test, recent nudges with honest delivery status
+- ops: `OS_EGO_*` / `OS_GEMINI_*` / `OS_TELEGRAM_*` wired through `.env.example` and both `api`/`jobs` compose services
 - web: redo the last rating with `R` (and undo with `U`), with rating/duration context and a keyboard-shortcut legend
 - web: full Kodokan technique reference view on the Judo page; cleaner `svelte-check` output (0 errors/0 warnings) and released stat-card icon types
 - docs: OSS release polish — GitLab CI documented as authoritative, runnable README examples, corrected apkg2fsrs CLI/migration flags and fsrsx benchmark instructions, root license list reconciled with `sync-ops/LICENSE`

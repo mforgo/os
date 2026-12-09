@@ -312,6 +312,61 @@ INSERT OR IGNORE INTO sources (kind, name, enabled) VALUES
     ('owncloud', 'ownCloud CalDAV', 0);
 """
 
+# Ego Jinpachi accountability agent (design/11 §11.5). Conversations are
+# per-channel; nudges carry a unique dedupe key so a retried job can never
+# send the same pressure twice. `ego_state` is a generic key/value cursor
+# store (Telegram update offset, last nudge timestamp).
+_EGO_SCHEMA = f"""\
+CREATE TABLE IF NOT EXISTS ego_conversations (
+    id          INTEGER PRIMARY KEY,
+    channel     TEXT NOT NULL,
+    external_id TEXT,
+    title       TEXT NOT NULL DEFAULT '',
+    created_at  TEXT NOT NULL DEFAULT ({_NOW}),
+    updated_at  TEXT NOT NULL DEFAULT ({_NOW}),
+    UNIQUE (channel, external_id)
+);
+
+CREATE TABLE IF NOT EXISTS ego_messages (
+    id              INTEGER PRIMARY KEY,
+    conversation_id INTEGER NOT NULL REFERENCES ego_conversations(id) ON DELETE CASCADE,
+    role            TEXT NOT NULL,
+    content         TEXT NOT NULL,
+    meta_json       TEXT NOT NULL DEFAULT '{{}}',
+    created_at      TEXT NOT NULL DEFAULT ({_NOW})
+);
+
+CREATE INDEX IF NOT EXISTS idx_ego_messages_conversation
+    ON ego_messages(conversation_id, id);
+
+CREATE TABLE IF NOT EXISTS ego_nudges (
+    id           INTEGER PRIMARY KEY,
+    kind         TEXT NOT NULL,
+    severity     INTEGER NOT NULL DEFAULT 1,
+    dedupe_key   TEXT NOT NULL UNIQUE,
+    message      TEXT NOT NULL,
+    context_json TEXT NOT NULL DEFAULT '{{}}',
+    channel      TEXT NOT NULL DEFAULT 'telegram',
+    status       TEXT NOT NULL DEFAULT 'pending',
+    error        TEXT,
+    sent_at      TEXT,
+    created_at   TEXT NOT NULL DEFAULT ({_NOW})
+);
+
+CREATE INDEX IF NOT EXISTS idx_ego_nudges_created ON ego_nudges(created_at);
+
+CREATE TABLE IF NOT EXISTS ego_state (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT ({_NOW})
+);
+"""
+
+_EGO_MODULE_SEED = """\
+INSERT OR IGNORE INTO modules (name, enabled, experimental, position) VALUES
+    ('ego', 1, 0, 9);
+"""
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
         version=1,
@@ -356,5 +411,10 @@ MIGRATIONS: tuple[Migration, ...] = (
             + _VOCAB_SEED
             + _SOURCE_SEED,
         ),
+    ),
+    Migration(
+        version=7,
+        name="ego_jinpachi",
+        up=lambda conn: run_script(conn, _EGO_SCHEMA + _EGO_MODULE_SEED),
     ),
 )

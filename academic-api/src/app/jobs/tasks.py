@@ -893,6 +893,93 @@ def finance_recurring_task(ctx: JobContext) -> JobResult:
     return JobResult(ok=True, summary="finance_recurring OK", counters=counters)
 
 
+def _ego_config(ctx: JobContext):
+    """Resolve AppConfig for an Ego job (worker ctx has no direct config)."""
+    from app.ego.service import config_from_ctx
+
+    return config_from_ctx(ctx)
+
+
+def _ego_result(result: dict) -> JobResult:
+    status = str(result.get("status") or "unknown")
+    reason = result.get("reason") or ""
+    summary = f"ego {status}: {reason}" if reason else f"ego {status}"
+    counters = {
+        "status": status,
+        "findings": len(result.get("findings") or []),
+        "severity": result.get("severity", 0),
+        "delivered": bool(result.get("delivered")),
+    }
+    return JobResult(ok=status not in ("failed",), summary=summary, counters=counters)
+
+
+def ego_nudge_task(ctx: JobContext) -> JobResult:
+    """Accountability scan + Telegram nudge (design/11 §11.7, §11.9)."""
+    logger = _get_logger(ctx)
+    cfg = _ego_config(ctx)
+    if cfg is None:
+        return JobResult(ok=False, summary="ego nudge failed: config unavailable")
+    if not getattr(cfg, "ego_enabled", True):
+        return JobResult(ok=True, summary="ego nudge skipped: disabled", counters={"status": "disabled"})
+    if ctx.get_db is None:
+        return JobResult(ok=False, summary="ego nudge failed: database unavailable")
+    try:
+        from app.ego import service
+
+        result = service.nudge(ctx.get_db, cfg, kind="accountability")
+    except Exception as exc:  # noqa: BLE001 - job must not crash the scheduler
+        logger.warning("ego nudge failed: %s", exc)
+        return JobResult(ok=False, summary=f"ego nudge failed: {exc}")
+    return _ego_result(result)
+
+
+def ego_daily_brief_task(ctx: JobContext) -> JobResult:
+    """Morning brief: today's plan + one demand (design/11 §11.9)."""
+    logger = _get_logger(ctx)
+    cfg = _ego_config(ctx)
+    if cfg is None:
+        return JobResult(ok=False, summary="ego brief failed: config unavailable")
+    if not getattr(cfg, "ego_enabled", True):
+        return JobResult(ok=True, summary="ego brief skipped: disabled", counters={"status": "disabled"})
+    if not getattr(cfg, "ego_daily_brief", True):
+        return JobResult(ok=True, summary="ego brief skipped: disabled by config", counters={"status": "disabled"})
+    if ctx.get_db is None:
+        return JobResult(ok=False, summary="ego brief failed: database unavailable")
+    try:
+        from app.ego import service
+
+        result = service.nudge(ctx.get_db, cfg, kind="daily_brief", force=True)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("ego brief failed: %s", exc)
+        return JobResult(ok=False, summary=f"ego brief failed: {exc}")
+    return _ego_result(result)
+
+
+def ego_telegram_poll_task(ctx: JobContext) -> JobResult:
+    """Answer pending Telegram messages (design/11 §11.9)."""
+    logger = _get_logger(ctx)
+    cfg = _ego_config(ctx)
+    if cfg is None:
+        return JobResult(ok=False, summary="ego telegram poll failed: config unavailable")
+    if not getattr(cfg, "ego_enabled", True):
+        return JobResult(ok=True, summary="ego telegram poll skipped: disabled", counters={"status": "disabled"})
+    if ctx.get_db is None:
+        return JobResult(ok=False, summary="ego telegram poll failed: database unavailable")
+    try:
+        from app.ego import service
+
+        result = service.telegram_poll(ctx.get_db, cfg)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("ego telegram poll failed: %s", exc)
+        return JobResult(ok=False, summary=f"ego telegram poll failed: {exc}")
+    status = str(result.get("status") or "unknown")
+    return JobResult(
+        ok=status in ("ok", "partial", "skipped", "disabled"),
+        summary=f"ego telegram poll {status}",
+        counters=dict(result),
+    )
+
+
 def register_default_jobs(registry: JobRegistry) -> None:
     # Manual-only: POST /import/apkg enqueues this job with a unique run key.
     # It is registered but disabled so the background scheduler never fires it
@@ -1004,4 +1091,32 @@ def register_default_jobs(registry: JobRegistry) -> None:
         schedule={"type": "cron", "hour": 4, "minute": 0},
         idempotency_scope="scheduled",
         enabled_by_default=True,
+    )
+    # Ego Jinpachi (design/11 §11.9). The poller is only scheduled when a bot
+    # token exists, so a fresh install does not write a no-op job run every
+    # 30 seconds.
+    registry.register(
+        "ego_nudge",
+        ego_nudge_task,
+        description="accountability scan and Telegram nudge",
+        schedule={"type": "cron", "minute": "*/20", "hour": "7-22"},
+        idempotency_scope="scheduled",
+        enabled_by_default=True,
+    )
+    registry.register(
+        "ego_daily_brief",
+        ego_daily_brief_task,
+        description="morning brief with today's plan and one demand",
+        schedule={"type": "cron", "hour": 7, "minute": 30},
+        idempotency_scope="scheduled",
+        enabled_by_default=True,
+    )
+    registry.register(
+        "ego_telegram_poll",
+        ego_telegram_poll_task,
+        description="answer pending Telegram messages",
+        schedule={"type": "interval", "seconds": 30},
+        idempotency_scope="scheduled",
+        enabled_by_default=True,
+        enabled=bool(os.environ.get("OS_TELEGRAM_BOT_TOKEN", "").strip()),
     )

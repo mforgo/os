@@ -31,6 +31,10 @@ legacy ``ACADEMIC_API_*`` names untouched (D6): ``OS_JOURNAL_DIR``,
 ``OS_JOURNAL_WRITE_DIR``, ``OS_AGE_RECIPIENT``, ``OS_AGE_IDENTITY``,
 ``OS_SMTP_HOST``/``PORT``/``USER``/``PASSWORD`` and ``OS_NOTIFY_EMAIL``.
 Secrets (SMTP password, age identity) are env-sourced only, never committed.
+
+Ego Jinpachi (design/11) adds `OS_EGO_*`, `OS_GEMINI_*` and `OS_TELEGRAM_*`
+settings. The Gemini key and Telegram bot token are secrets: env-sourced only,
+never stored in the database and never returned by the API.
 """
 
 from __future__ import annotations
@@ -157,6 +161,27 @@ class AppConfig:
     # presence mode has no app-level factor to step up and ignores this value.
     reauth_minutes: int = 0
 
+    # --- Ego Jinpachi accountability agent (design/11) -------------------
+    # Master switch. The API/jobs are also no-ops when the credentials below
+    # are absent, so enabling this on a fresh install is harmless.
+    ego_enabled: bool = True
+    # Gemini brain (secret key env-only). Empty key => deterministic fallback
+    # voice, never a crash and never an outbound request.
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+    # Telegram transport (bot token is a secret; chat id identifies the
+    # private chat Ego is allowed to message).
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+    # Voice: 'full' (Ego Jinpachi), 'firm', 'supportive' (design/11 §11.4).
+    ego_tone: str = "full"
+    # Minimum minutes between automatic nudges; quiet hours suppress auto
+    # nudges entirely (manual triggers still work).
+    ego_min_gap_minutes: int = 120
+    ego_quiet_start: str = "23:00"
+    ego_quiet_end: str = "07:00"
+    ego_daily_brief: bool = True
+
     def __post_init__(self) -> None:
         """Medical records need an age recipient before they can be enabled (D8).
 
@@ -170,6 +195,21 @@ class AppConfig:
             )
         if self.reauth_minutes < 0 or self.reauth_minutes > 1440:
             raise ValueError("OS_REAUTH_MINUTES must be 0 (off) or 1..1440")
+        if self.ego_tone not in ("full", "firm", "supportive"):
+            raise ValueError("OS_EGO_TONE must be full, firm or supportive")
+        if self.ego_min_gap_minutes < 0 or self.ego_min_gap_minutes > 1440:
+            raise ValueError("OS_EGO_MIN_GAP_MINUTES must be 0..1440")
+        for name, value in (
+            ("OS_EGO_QUIET_START", self.ego_quiet_start),
+            ("OS_EGO_QUIET_END", self.ego_quiet_end),
+        ):
+            try:
+                hour_s, minute_s = value.split(":", 1)
+                hour, minute = int(hour_s), int(minute_s)
+            except (ValueError, AttributeError):
+                raise ValueError(f"{name} must be HH:MM") from None
+            if not (0 <= hour <= 23 and 0 <= minute <= 59):
+                raise ValueError(f"{name} must be HH:MM")
 
     @classmethod
     def from_env(cls) -> AppConfig:
@@ -223,6 +263,20 @@ class AppConfig:
             notify_email=os.environ.get("OS_NOTIFY_EMAIL", "").strip(),
             medical_enabled=_env_bool("OS_MEDICAL_ENABLED", False),
             reauth_minutes=int(os.environ.get("OS_REAUTH_MINUTES") or "0"),
+            ego_enabled=_env_bool("OS_EGO_ENABLED", True),
+            gemini_api_key=os.environ.get("OS_GEMINI_API_KEY", "").strip(),
+            gemini_model=(
+                os.environ.get("OS_GEMINI_MODEL", "").strip() or "gemini-2.5-flash"
+            ),
+            telegram_bot_token=os.environ.get("OS_TELEGRAM_BOT_TOKEN", "").strip(),
+            telegram_chat_id=os.environ.get("OS_TELEGRAM_CHAT_ID", "").strip(),
+            ego_tone=(os.environ.get("OS_EGO_TONE", "").strip().lower() or "full"),
+            ego_min_gap_minutes=int(os.environ.get("OS_EGO_MIN_GAP_MINUTES") or "120"),
+            ego_quiet_start=(
+                os.environ.get("OS_EGO_QUIET_START", "").strip() or "23:00"
+            ),
+            ego_quiet_end=os.environ.get("OS_EGO_QUIET_END", "").strip() or "07:00",
+            ego_daily_brief=_env_bool("OS_EGO_DAILY_BRIEF", True),
         )
 
     @classmethod
@@ -273,4 +327,11 @@ class AppConfig:
             "session_secret_configured": bool(self.session_secret),
             "medical_enabled": self.medical_enabled,
             "reauth_minutes": self.reauth_minutes,
+            "ego_enabled": self.ego_enabled,
+            "ego_tone": self.ego_tone,
+            "ego_daily_brief": self.ego_daily_brief,
+            "gemini_configured": bool(self.gemini_api_key),
+            "telegram_configured": bool(
+                self.telegram_bot_token and self.telegram_chat_id
+            ),
         }

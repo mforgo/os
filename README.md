@@ -2,6 +2,8 @@
 
 Unified Academic OS is a self-hosted Personal OS that grew out of an academic workspace. It covers Plan, Time, Money, Body, Mind, Life and Study in one system, while keeping the existing MFF UK integrations (ReCodEx + Postal Owl + experimental SIS), research-grade FSRS engine, rclone-based sync for CESNET ownCloud, and production-grade operations (backups, monitoring, data export). The journal stays in Obsidian; the OS only connects to it.
 
+**Ego Jinpachi** is the accountability layer: a whole-life mentor that reads the real state of the OS, decides when a commitment is slipping, and texts you on Telegram in a deliberately harsh voice (configurable). Gemini writes the message; a deterministic engine decides when it is warranted, so an LLM outage never silences accountability. See [design/11-ego-jinpachi.md](design/11-ego-jinpachi.md).
+
 **Design before building.** The authoritative design index is [design/README.md](design/README.md).
 
 ## Sub-project map

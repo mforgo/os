@@ -1,5 +1,6 @@
 export type RouteName =
   | 'today'
+  | 'ego'
   | 'weekly-review'
   | 'plan'
   | 'calendar'
@@ -30,8 +31,6 @@ export type RouteName =
   | 'decks'
   | 'cards'
   | 'analytics'
-  | 'study'
-  | 'skills'
   | 'import'
   | 'mff'
   | 'export'
@@ -49,6 +48,7 @@ export interface Route {
 const ROUTES: Record<string, RouteName> = {
   '/': 'today',
   '/today': 'today',
+  '/ego': 'ego',
   '/weekly-review': 'weekly-review',
   '/plan': 'plan',
   '/calendar': 'calendar',
@@ -82,8 +82,6 @@ const ROUTES: Record<string, RouteName> = {
   '/decks': 'decks',
   '/cards': 'cards',
   '/analytics': 'analytics',
-  '/study': 'study',
-  '/skills': 'skills',
   '/import': 'import',
   '/mff': 'mff',
   '/export': 'export',
@@ -150,6 +148,10 @@ export interface NavGroup {
  * and Life in Phase F. Czech labels are used where they read naturally.
  */
 export const navGroups: NavGroup[] = [
+  {
+    label: 'Mentor',
+    items: [{ path: '/ego', label: 'Ego Jinpachi', route: 'ego', icon: 'spark' }],
+  },
   {
     label: 'Today',
     items: [

@@ -1490,6 +1490,7 @@ TAGS: list[dict[str, str]] = [
     {"name": "today", "description": "Daily dashboard and weekly review (design/10 §10.15)."},
     {"name": "plan", "description": "Areas, goals, projects and commitments (design/10 §10.14)."},
     {"name": "system", "description": "Modules, vocabularies, sources, notifications and search (design/10 §10.14)."},
+    {"name": "ego", "description": "Ego Jinpachi: whole-life mentor, accountability scan, nudges and Telegram chat (design/11)."},
 ]
 
 
@@ -3815,6 +3816,108 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
         tags=("system",),
         responses={
             "200": _json_response("Vault status.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/ego/status", "GET"): RouteDoc(
+        summary="Ego Jinpachi status",
+        description=(
+            "Non-secret configuration posture: tone, whether Gemini/Telegram are configured, quiet hours, last nudge and today's nudge count (design/11 §11.8)."
+        ),
+        tags=("ego",),
+        responses={
+            "200": _json_response("Ego status.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/ego/messages", "GET"): RouteDoc(
+        summary="Ego conversation history",
+        description="Messages for one channel (`web` or `telegram`), oldest first.",
+        tags=("ego",),
+        parameters=(
+            {"name": "channel", "in": "query", "schema": {"type": "string", "enum": ["web", "telegram"]}},
+            {"name": "external_id", "in": "query", "schema": {"type": "string"}},
+            {"name": "limit", "in": "query", "schema": {"type": "integer"}},
+        ),
+        responses={
+            "200": _json_response("Conversation history.", {"type": "object"}),
+            "400": _error_response("Invalid channel."),
+        },
+    ),
+    ("/api/v1/ego/chat", "POST"): RouteDoc(
+        summary="Talk to Ego Jinpachi",
+        description=(
+            "Stores the user turn, answers it with Gemini (or a deterministic fallback when no key is configured) and returns the reply, context summary and delivery result."
+        ),
+        tags=("ego",),
+        request_body=_json_body(
+            {
+                "type": "object",
+                "required": ["message"],
+                "properties": {
+                    "message": {"type": "string"},
+                    "channel": {"type": "string", "enum": ["web", "telegram"]},
+                    "external_id": {"type": "string"},
+                },
+            }
+        ),
+        responses={
+            "200": _json_response("Assistant reply.", {"type": "object"}),
+            "400": _error_response("Missing message or invalid channel."),
+            "409": _error_response("Ego is disabled."),
+        },
+    ),
+    ("/api/v1/ego/scan", "POST"): RouteDoc(
+        summary="Run the accountability scan",
+        description=(
+            "Returns ranked findings (overdue commitments, missed habits, goals, study deadlines, inbox) and whether an automatic nudge is currently allowed."
+        ),
+        tags=("ego",),
+        request_body=_json_body({"type": "object"}, required=False),
+        responses={
+            "200": _json_response("Scan result.", {"type": "object"}),
+            "409": _error_response("Ego is disabled."),
+        },
+    ),
+    ("/api/v1/ego/nudge", "POST"): RouteDoc(
+        summary="Force a nudge",
+        description=(
+            "Manually triggers one accountability message, bypassing quiet hours and cooldown but keeping delivery honest (`sent`, `failed` or `skipped`)."
+        ),
+        tags=("ego",),
+        request_body=_json_body({"type": "object"}, required=False),
+        responses={
+            "200": _json_response("Nudge result.", {"type": "object"}),
+            "409": _error_response("Ego is disabled."),
+        },
+    ),
+    ("/api/v1/ego/nudges", "GET"): RouteDoc(
+        summary="Recent nudges",
+        description="Recent accountability/daily-brief messages with their delivery status.",
+        tags=("ego",),
+        parameters=(
+            {"name": "limit", "in": "query", "schema": {"type": "integer"}},
+        ),
+        responses={
+            "200": _json_response("Recent nudges.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/ego/context", "GET"): RouteDoc(
+        summary="Ego context snapshot",
+        description=(
+            "The bounded, read-only snapshot Ego uses: overdue/today commitments, habits, goals, study deadlines, budget overruns, body summary and inbox counts."
+        ),
+        tags=("ego",),
+        responses={
+            "200": _json_response("Context snapshot.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/ego/telegram/test", "POST"): RouteDoc(
+        summary="Send a Telegram test message",
+        description="Verifies the bot token/chat id; returns `skipped` when Telegram is not configured.",
+        tags=("ego",),
+        request_body=_json_body({"type": "object"}, required=False),
+        responses={
+            "200": _json_response("Delivery result.", {"type": "object"}),
+            "409": _error_response("Ego is disabled."),
         },
     ),
 

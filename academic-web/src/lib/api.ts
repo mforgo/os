@@ -36,6 +36,14 @@ import type {
   Document,
   DocumentInput,
   DueMaintenanceRule,
+  EgoChannel,
+  EgoChatResult,
+  EgoMessageList,
+  EgoNudgeList,
+  EgoNudgeResult,
+  EgoScanResult,
+  EgoStatus,
+  EgoTelegramTestResult,
   ExpiringDocument,
   ExportCreated,
   ExportEntry,
@@ -730,14 +738,6 @@ export class ApiClient {
   }
 
   // -- skills (design/09 §8) ---------------------------------------------
-
-  getSkillTree(): Promise<SkillTree> {
-    return this.get<SkillTree>('/skills');
-  }
-
-  getSkillNode(nodeId: string): Promise<SkillNode> {
-    return this.get<SkillNode>(`/skills/${encodeURIComponent(nodeId)}`);
-  }
 
   markProblemSolved(
     problemId: string,
@@ -1462,6 +1462,46 @@ export class ApiClient {
 
   setModule(name: string, enabled: boolean): Promise<ModuleToggle> {
     return this.patch<ModuleToggle>(`/system/modules/${encodeURIComponent(name)}`, { enabled });
+  }
+
+  // -- Ego Jinpachi (design/11) --------------------------------------------
+
+  getEgoStatus(): Promise<EgoStatus> {
+    return this.get<EgoStatus>('/ego/status');
+  }
+
+  getEgoContext(): Promise<Record<string, unknown>> {
+    return this.get<Record<string, unknown>>('/ego/context');
+  }
+
+  getEgoMessages(
+    query: { channel?: EgoChannel; external_id?: string; limit?: number } = {},
+  ): Promise<EgoMessageList> {
+    return this.get<EgoMessageList>('/ego/messages', query);
+  }
+
+  chatWithEgo(input: {
+    message: string;
+    channel?: EgoChannel;
+    external_id?: string;
+  }): Promise<EgoChatResult> {
+    return this.post<EgoChatResult>('/ego/chat', input);
+  }
+
+  scanEgo(): Promise<EgoScanResult> {
+    return this.post<EgoScanResult>('/ego/scan', {});
+  }
+
+  nudgeEgo(): Promise<EgoNudgeResult> {
+    return this.post<EgoNudgeResult>('/ego/nudge', {});
+  }
+
+  getEgoNudges(limit = 20): Promise<EgoNudgeList> {
+    return this.get<EgoNudgeList>('/ego/nudges', { limit });
+  }
+
+  testEgoTelegram(): Promise<EgoTelegramTestResult> {
+    return this.post<EgoTelegramTestResult>('/ego/telegram/test', {});
   }
 }
 

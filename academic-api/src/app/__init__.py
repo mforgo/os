@@ -87,6 +87,7 @@ OPTIONAL_RESOURCE_MODULES: tuple[str, ...] = (
     "app.api.life",        # /life — contacts, documents, inventory, maintenance (Phase F)
     "app.api.system",      # /system
     "app.api.today",       # /today, /review
+    "app.api.ego",         # /ego — Ego Jinpachi (design/11)
 )
 
 def _try_get_db() -> Callable[..., object] | None:
