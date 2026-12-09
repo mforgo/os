@@ -884,13 +884,13 @@ export class ApiClient {
     status?: Commitment['status'];
     importance?: number;
     urgency?: number;
-    due_date?: string;
-    due_at?: string;
-    scheduled_date?: string;
-    notes?: string;
-    recurrence_rrule?: string;
-    habit_target_count?: number;
-    habit_unit?: string;
+    due_date?: string | null;
+    due_at?: string | null;
+    scheduled_date?: string | null;
+    notes?: string | null;
+    recurrence_rrule?: string | null;
+    habit_target_count?: number | null;
+    habit_unit?: string | null;
   }): Promise<Commitment> {
     return this.post<Commitment>('/plan/commitments', input);
   }

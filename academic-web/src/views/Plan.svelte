@@ -2,6 +2,7 @@
   import type { ComponentProps } from 'svelte';
   import { onMount } from 'svelte';
   import Icon from '../lib/components/Icon.svelte';
+  import Modal from '../lib/components/Modal.svelte';
   import MonthGrid from '../lib/components/MonthGrid.svelte';
   import PageHeader from '../lib/components/PageHeader.svelte';
   import { api, errorMessage } from '../lib/api';
@@ -42,6 +43,55 @@
     delegate: { importance: 1, urgency: 4 },
     eliminate: { importance: 1, urgency: 1 },
   };
+  const quadrantHints: Record<Quadrant, string> = {
+    do: 'Important · urgent',
+    schedule: 'Important · not urgent',
+    delegate: 'Urgent · not important',
+    eliminate: 'Neither important nor urgent',
+  };
+  const kindLabels: Record<Commitment['kind'], string> = {
+    task: 'Task',
+    habit: 'Habit',
+    deadline: 'Deadline',
+    chore: 'Chore',
+    renewal: 'Renewal',
+    errand: 'Errand',
+  };
+  const statusLabels: Record<Commitment['status'], string> = {
+    inbox: 'Inbox',
+    todo: 'To do',
+    doing: 'In progress',
+    waiting: 'Waiting',
+    done: 'Done',
+    cancelled: 'Cancelled',
+  };
+  const kindOptions: Commitment['kind'][] = ['task', 'deadline', 'chore', 'errand', 'renewal', 'habit'];
+  const statusOptions: Commitment['status'][] = ['todo', 'doing', 'waiting', 'inbox'];
+  const openStatuses: Commitment['status'][] = ['todo', 'doing', 'waiting'];
+  const importanceLabels: Record<number, string> = {
+    1: 'Nice to have',
+    2: 'Normal',
+    3: 'Important',
+    4: 'Critical',
+  };
+  const urgencyLabels: Record<number, string> = {
+    1: 'Whenever',
+    2: 'Soon',
+    3: 'Urgent',
+    4: 'Now',
+  };
+
+  type TaskForm = {
+    title: string;
+    kind: Commitment['kind'];
+    area_id: number;
+    status: Commitment['status'];
+    importance: number;
+    urgency: number;
+    due_date: string;
+    scheduled_date: string;
+    notes: string;
+  };
 
   let tab = $state<Tab>('tasks');
   let loading = $state(true);
@@ -57,24 +107,38 @@
   let busy = $state<string | null>(null);
 
   let captureTitle = $state('');
+  let captureNotice = $state('');
+  let showCompleted = $state(false);
+  let editorOpen = $state(false);
+  let editingId = $state<number | null>(null);
+  let saving = $state(false);
+  let formError = $state('');
+  let form = $state<TaskForm>(blankForm());
   let habitTitle = $state('');
   let habitTarget = $state(1);
   let goalTitle = $state('');
   let projectTitle = $state('');
 
   const areaName = $derived(new Map(areas.map((area) => [area.id, area.name])));
+  const openCommitments = $derived(
+    commitments.filter((item) => openStatuses.includes(item.status)),
+  );
+  const completedCommitments = $derived(
+    commitments.filter((item) => item.status === 'done' || item.status === 'cancelled'),
+  );
+  const formQuadrant = $derived(quadrantFor(form.importance, form.urgency));
   const grouped = $derived.by(() => {
     const columns = Object.fromEntries(quadrantOrder.map((q) => [q, [] as Commitment[]])) as Record<
       Quadrant,
       Commitment[]
     >;
-    for (const item of commitments) columns[item.quadrant]?.push(item);
+    for (const item of openCommitments) columns[item.quadrant]?.push(item);
     return columns;
   });
   // Scheduled slots win over due dates so one commitment never occupies two cells.
   const calendarItems = $derived<MonthGridItem[]>(
     commitments.flatMap((item) => {
-      if (item.deleted_at) return [];
+      if (item.deleted_at || item.status === 'done' || item.status === 'cancelled') return [];
       const day = item.scheduled_date || item.due_date;
       if (!day) return [];
       return [{
@@ -92,6 +156,129 @@
     return Number.isNaN(date.getTime())
       ? day
       : new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(date);
+  }
+
+  function quadrantFor(importance: number, urgency: number): Quadrant {
+    const highImportance = importance >= 3;
+    const highUrgency = urgency >= 3;
+    if (highImportance && highUrgency) return 'do';
+    if (highImportance) return 'schedule';
+    if (highUrgency) return 'delegate';
+    return 'eliminate';
+  }
+
+  function blankForm(overrides: Partial<TaskForm> = {}): TaskForm {
+    return {
+      title: '',
+      kind: 'task',
+      area_id: areas[0]?.id ?? 1,
+      status: 'todo',
+      importance: 3,
+      urgency: 2,
+      due_date: '',
+      scheduled_date: '',
+      notes: '',
+      ...overrides,
+    };
+  }
+
+  function openCreate(initial: Partial<TaskForm> = {}): void {
+    editingId = null;
+    form = blankForm(initial);
+    formError = '';
+    editorOpen = true;
+  }
+
+  function openEdit(item: Commitment): void {
+    editingId = item.id;
+    form = {
+      title: item.title,
+      kind: item.kind,
+      area_id: item.area_id,
+      status: item.status,
+      importance: item.importance,
+      urgency: item.urgency,
+      due_date: item.due_date ?? '',
+      scheduled_date: item.scheduled_date ?? '',
+      notes: item.notes ?? '',
+    };
+    formError = '';
+    editorOpen = true;
+  }
+
+  function setQuadrant(quadrant: Quadrant): void {
+    const preset = triagePresets[quadrant];
+    form.importance = preset.importance;
+    form.urgency = preset.urgency;
+  }
+
+  async function saveTask(): Promise<void> {
+    const title = form.title.trim();
+    if (!title) {
+      formError = 'Add a title first.';
+      return;
+    }
+    saving = true;
+    formError = '';
+    try {
+      const payload = {
+        title,
+        kind: form.kind,
+        area_id: form.area_id,
+        status: form.status,
+        importance: form.importance,
+        urgency: form.urgency,
+        due_date: form.due_date || null,
+        scheduled_date: form.scheduled_date || null,
+        notes: form.notes,
+        ...(editingId === null && form.kind === 'habit'
+          ? { recurrence_rrule: 'FREQ=DAILY' }
+          : {}),
+      };
+      if (editingId === null) {
+        await api.createCommitment(payload);
+      } else {
+        await api.updateCommitment(editingId, payload);
+      }
+      editorOpen = false;
+      tab = form.status === 'inbox' ? 'inbox' : 'tasks';
+      await load();
+    } catch (failure) {
+      formError = errorMessage(failure);
+    } finally {
+      saving = false;
+    }
+  }
+
+  async function deleteById(id: number, title: string): Promise<void> {
+    if (!window.confirm(`Delete “${title}”? This cannot be undone.`)) return;
+    busy = `delete-${id}`;
+    try {
+      await api.deleteCommitment(id);
+      if (editingId === id) editorOpen = false;
+      await load();
+    } catch (failure) {
+      error = errorMessage(failure);
+    } finally {
+      busy = null;
+    }
+  }
+
+  async function removeTask(): Promise<void> {
+    if (editingId === null) return;
+    await deleteById(editingId, form.title);
+  }
+
+  async function reopenTask(item: Commitment): Promise<void> {
+    busy = `reopen-${item.id}`;
+    try {
+      await api.reopenCommitment(item.id);
+      await load();
+    } catch (failure) {
+      error = errorMessage(failure);
+    } finally {
+      busy = null;
+    }
   }
 
   async function loadPart<T>(request: () => Promise<T>, apply: (value: T) => void): Promise<void> {
@@ -122,8 +309,10 @@
     if (!title) return;
     busy = 'capture';
     try {
-      await api.createCommitment({ title });
+      const created = await api.createCommitment({ title });
       captureTitle = '';
+      captureNotice = `“${created.title}” saved to Inbox. Choose Do, Schedule, Delegate or Eliminate below to turn it into a task.`;
+      tab = 'inbox';
       await load();
     } catch (failure) {
       error = errorMessage(failure);
@@ -254,7 +443,7 @@
     class="input"
     type="text"
     bind:value={captureTitle}
-    placeholder="Rychlý záznam — jen název…"
+    placeholder="Quick capture to Inbox — just a title…"
     aria-label="Quick capture"
     onkeydown={(event) => {
       if (event.key === 'Enter') void capture();
@@ -263,7 +452,32 @@
   <button class="btn btn-primary btn-sm" type="button" onclick={capture} disabled={busy === 'capture' || !captureTitle.trim()}>
     Capture
   </button>
+  <button
+    class="btn btn-secondary btn-sm"
+    type="button"
+    onclick={() => {
+      const title = captureTitle.trim();
+      captureTitle = '';
+      openCreate(title ? { title } : {});
+    }}
+  >
+    <Icon name="edit" size={14} />
+    Details
+  </button>
 </section>
+<p class="hint capture-hint">
+  <strong>Capture</strong> saves to Inbox for triage. <strong>Details</strong> lets you set type,
+  dates and priority right away.
+</p>
+{#if captureNotice}
+  <div class="capture-note" role="status">
+    <Icon name="archive" size={15} />
+    <span>{captureNotice}</span>
+    <button class="icon-btn" type="button" aria-label="Dismiss" onclick={() => (captureNotice = '')}>
+      <Icon name="x" size={14} />
+    </button>
+  </div>
+{/if}
 
 <nav class="tabs" aria-label="Plan sections">
   {#each tabs as entry (entry.id)}
@@ -294,7 +508,7 @@
         </div>
         <div class="panel-body tight">
           {#if grouped[quadrant].length === 0}
-            <p class="muted" style="padding:0.8rem 0">Empty.</p>
+            <p class="muted" style="padding:0.8rem 0">No open tasks here.</p>
           {:else}
             {#each grouped[quadrant] as item (item.id)}
               <div class="task-row">
@@ -310,10 +524,21 @@
                 <div class="task-copy">
                   <strong>{item.title}</strong>
                   <span class="muted">
-                    {areaName.get(item.area_id) ?? 'Inbox'} · {item.kind} · {item.priority_score}
+                    {areaName.get(item.area_id) ?? 'Inbox'} · {statusLabels[item.status]} ·
+                    {kindLabels[item.kind]} · P{item.priority_score}
+                    {#if item.due_date}· due {item.due_date}{/if}
                   </span>
                 </div>
                 {#if item.overdue}<span class="badge badge-rose">overdue</span>{/if}
+                <button
+                  class="icon-btn"
+                  type="button"
+                  aria-label={`Edit ${item.title}`}
+                  title="Edit task"
+                  onclick={() => openEdit(item)}
+                >
+                  <Icon name="edit" size={14} />
+                </button>
               </div>
             {/each}
           {/if}
@@ -321,6 +546,60 @@
       </section>
     {/each}
   </div>
+
+  <section class="panel completed-panel">
+    <div class="panel-header">
+      <div>
+        <div class="eyebrow">Archive</div>
+        <h2 style="margin-top:.3rem">Completed</h2>
+      </div>
+      <button
+        class="btn btn-sm btn-ghost"
+        type="button"
+        onclick={() => (showCompleted = !showCompleted)}
+      >
+        {showCompleted ? 'Hide' : 'Show'} ({completedCommitments.length})
+      </button>
+    </div>
+    {#if showCompleted}
+      <div class="panel-body tight">
+        {#if completedCommitments.length === 0}
+          <p class="muted" style="padding:1rem 0">Nothing completed yet.</p>
+        {:else}
+          {#each completedCommitments as item (item.id)}
+            <div class="task-row completed-row">
+              <Icon name="check" size={15} />
+              <div class="task-copy">
+                <strong>{item.title}</strong>
+                <span class="muted">
+                  {statusLabels[item.status]} · {areaName.get(item.area_id) ?? 'Inbox'}
+                  {#if item.completed_at}· {item.completed_at.slice(0, 10)}{/if}
+                </span>
+              </div>
+              <button
+                class="btn btn-sm btn-ghost"
+                type="button"
+                disabled={busy === `reopen-${item.id}`}
+                onclick={() => reopenTask(item)}
+              >
+                Reopen
+              </button>
+              <button
+                class="icon-btn"
+                type="button"
+                aria-label={`Delete ${item.title}`}
+                title="Delete task"
+                disabled={busy === `delete-${item.id}`}
+                onclick={() => deleteById(item.id, item.title)}
+              >
+                <Icon name="trash" size={14} />
+              </button>
+            </div>
+          {/each}
+        {/if}
+      </div>
+    {/if}
+  </section>
 {:else if tab === 'inbox'}
   <section class="panel">
     <div class="panel-header">
@@ -340,6 +619,15 @@
               <strong>{item.title}</strong>
               <span class="muted">{item.created_at.slice(0, 10)} · captured</span>
             </div>
+            <button
+              class="icon-btn"
+              type="button"
+              aria-label={`Edit ${item.title}`}
+              title="Edit details"
+              onclick={() => openEdit(item)}
+            >
+              <Icon name="edit" size={14} />
+            </button>
             {#each quadrantOrder as quadrant (quadrant)}
               <button
                 class="btn btn-sm btn-ghost"
@@ -544,6 +832,135 @@
   </section>
 {/if}
 
+<Modal
+  open={editorOpen}
+  title={editingId === null ? 'New task' : 'Edit task'}
+  subtitle={editingId === null
+    ? 'Set what it is, when it matters, and how urgent it is. It goes straight to your task list.'
+    : 'Change anything — type, area, status, priority or dates.'}
+  wide
+  onclose={() => (editorOpen = false)}
+>
+  <form
+    id="task-form"
+    onsubmit={(event) => {
+      event.preventDefault();
+      void saveTask();
+    }}
+  >
+    <div class="form-grid">
+      <label class="field" style="grid-column:1 / -1">
+        <span class="label">Title</span>
+        <input class="input" bind:value={form.title} placeholder="What needs doing?" />
+      </label>
+      <label class="field">
+        <span class="label">Type</span>
+        <select class="select" bind:value={form.kind}>
+          {#each kindOptions as kind (kind)}
+            <option value={kind}>{kindLabels[kind]}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="field">
+        <span class="label">Area</span>
+        <select class="select" bind:value={form.area_id}>
+          {#each areas as area (area.id)}
+            <option value={area.id}>{area.name}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="field">
+        <span class="label">Status</span>
+        <select class="select" bind:value={form.status}>
+          {#each statusOptions as status (status)}
+            <option value={status}>{statusLabels[status]}</option>
+          {/each}
+        </select>
+        <span class="hint">Inbox = triage later. To do = ready to work.</span>
+      </label>
+      <label class="field">
+        <span class="label">Due date <span class="hint">(hard deadline)</span></span>
+        <input class="input" type="date" bind:value={form.due_date} />
+      </label>
+      <label class="field">
+        <span class="label">Work on <span class="hint">(scheduled date)</span></span>
+        <input class="input" type="date" bind:value={form.scheduled_date} />
+      </label>
+    </div>
+
+    <div class="priority-block">
+      <span class="label">Priority</span>
+      <p class="hint">Importance × urgency chooses the quadrant. Pick one, or fine-tune below.</p>
+      <div class="quadrant-choice">
+        {#each quadrantOrder as quadrant (quadrant)}
+          <button
+            class="quadrant-choice-btn"
+            class:active={formQuadrant === quadrant}
+            type="button"
+            onclick={() => setQuadrant(quadrant)}
+          >
+            <strong>{quadrantLabels[quadrant]}</strong>
+            <span>{quadrantHints[quadrant]}</span>
+          </button>
+        {/each}
+      </div>
+      <div class="form-grid" style="margin-top:.8rem">
+        <label class="field">
+          <span class="label">Importance</span>
+          <select class="select" bind:value={form.importance}>
+            {#each [1, 2, 3, 4] as value (value)}
+              <option value={value}>{value} · {importanceLabels[value]}</option>
+            {/each}
+          </select>
+        </label>
+        <label class="field">
+          <span class="label">Urgency</span>
+          <select class="select" bind:value={form.urgency}>
+            {#each [1, 2, 3, 4] as value (value)}
+              <option value={value}>{value} · {urgencyLabels[value]}</option>
+            {/each}
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <label class="field" style="margin-top:.9rem">
+      <span class="label">Notes</span>
+      <textarea
+        class="textarea"
+        bind:value={form.notes}
+        placeholder="Optional context, link, or next step…"
+      ></textarea>
+    </label>
+    {#if form.kind === 'habit'}
+      <p class="hint" style="margin-top:.5rem">
+        New habits repeat daily. Manage habit targets in the Návyky tab.
+      </p>
+    {/if}
+    {#if formError}<p class="alert alert-error" style="margin-top:.8rem">{formError}</p>{/if}
+  </form>
+  {#snippet footer()}
+    {#if editingId !== null}
+      <button class="btn btn-danger" type="button" onclick={() => void removeTask()} disabled={saving}>
+        <Icon name="trash" size={14} />
+        Delete
+      </button>
+      <span style="flex:1"></span>
+    {/if}
+    <button class="btn btn-ghost" type="button" onclick={() => (editorOpen = false)} disabled={saving}>
+      Cancel
+    </button>
+    <button
+      class="btn btn-primary"
+      type="submit"
+      form="task-form"
+      disabled={saving || !form.title.trim()}
+    >
+      {saving ? 'Saving…' : editingId === null ? 'Create task' : 'Save changes'}
+    </button>
+  {/snippet}
+</Modal>
+
 <style>
   .capture {
     display: flex;
@@ -561,6 +978,78 @@
     border: 0;
     background: transparent;
     box-shadow: none;
+  }
+
+  .capture-hint {
+    margin: -0.35rem 0 0.9rem 2.4rem;
+  }
+
+  .capture-note {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 1rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid rgb(var(--sage) / 0.35);
+    border-radius: 0.7rem;
+    background: rgb(var(--sage) / 0.08);
+    font-size: 0.76rem;
+  }
+
+  .capture-note span {
+    flex: 1;
+  }
+
+  .priority-block {
+    margin-top: 1rem;
+  }
+
+  .quadrant-choice {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  .quadrant-choice-btn {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid rgb(var(--line));
+    border-radius: 0.6rem;
+    text-align: left;
+    background: rgb(var(--surface));
+    cursor: pointer;
+  }
+
+  .quadrant-choice-btn strong {
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+
+  .quadrant-choice-btn span {
+    color: rgb(var(--muted));
+    font-size: 0.64rem;
+  }
+
+  .quadrant-choice-btn:hover {
+    border-color: rgb(var(--accent) / 0.5);
+  }
+
+  .quadrant-choice-btn.active {
+    border-color: rgb(var(--accent));
+    background: rgb(var(--accent) / 0.06);
+    box-shadow: 0 0 0 2px rgb(var(--accent) / 0.12);
+  }
+
+  .completed-panel {
+    margin-top: 1rem;
+  }
+
+  .completed-row strong {
+    color: rgb(var(--muted));
+    text-decoration: line-through;
   }
 
   .tabs {
@@ -712,6 +1201,16 @@
   @media (max-width: 940px) {
     .quadrants {
       grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 620px) {
+    .quadrant-choice {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .capture-hint {
+      margin-left: 0;
     }
   }
 </style>

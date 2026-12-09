@@ -19,6 +19,8 @@
   let error = $state('');
   let data = $state<TodayPayload | null>(null);
   let captureTitle = $state('');
+  let captureNotice = $state('');
+  let inboxItems = $state<Commitment[]>([]);
   let capturing = $state(false);
   let busy = $state<string | null>(null);
 
@@ -71,6 +73,11 @@
     } finally {
       loading = false;
     }
+    try {
+      inboxItems = (await api.getInbox(5)).commitments;
+    } catch {
+      inboxItems = [];
+    }
   }
 
   async function capture(): Promise<void> {
@@ -79,8 +86,9 @@
     capturing = true;
     error = '';
     try {
-      await api.createCommitment({ title });
+      const created = await api.createCommitment({ title });
       captureTitle = '';
+      captureNotice = `“${created.title}” saved to Inbox. Triage it in Plán to give it a date and priority.`;
       await load();
     } catch (failure) {
       error = errorMessage(failure);
@@ -147,7 +155,7 @@
     class="input"
     type="text"
     bind:value={captureTitle}
-    placeholder="Capture anything — just a title is enough…"
+    placeholder="Capture to Inbox — just a title…"
     aria-label="Quick capture"
     onkeydown={(event) => {
       if (event.key === 'Enter') void capture();
@@ -157,6 +165,19 @@
     {capturing ? 'Adding…' : 'Capture'}
   </button>
 </section>
+<p class="hint capture-hint">
+  Capture saves to Inbox. Triage it in Plán to schedule it for today.
+</p>
+{#if captureNotice}
+  <div class="capture-note" role="status">
+    <Icon name="archive" size={15} />
+    <span>{captureNotice}</span>
+    <a class="btn btn-sm btn-ghost" href="#/plan">Triage in Plán</a>
+    <button class="icon-btn" type="button" aria-label="Dismiss" onclick={() => (captureNotice = '')}>
+      <Icon name="x" size={14} />
+    </button>
+  </div>
+{/if}
 
 {#if loading}
   <div class="stack">
@@ -187,6 +208,37 @@
       <span class="muted">waiting for triage</span>
     </div>
   </section>
+
+  {#if inboxItems.length > 0}
+    <section class="panel inbox-panel" aria-label="Inbox waiting for triage">
+      <div class="panel-header">
+        <div>
+          <div class="eyebrow">Inbox</div>
+          <h2 style="margin-top:.3rem">{inboxCount} waiting for triage</h2>
+        </div>
+        <a class="btn btn-sm btn-ghost" href="#/plan">
+          Triage
+          <Icon name="arrow-right" size={14} />
+        </a>
+      </div>
+      <div class="panel-body tight">
+        {#each inboxItems as item (item.id)}
+          <div class="task-row">
+            <Icon name="archive" size={15} />
+            <div class="task-copy">
+              <strong>{item.title}</strong>
+              <span class="muted">captured {item.created_at.slice(0, 10)}</span>
+            </div>
+          </div>
+        {/each}
+        {#if inboxCount > inboxItems.length}
+          <p class="muted" style="padding:.5rem 0">
+            +{inboxCount - inboxItems.length} more in Plán
+          </p>
+        {/if}
+      </div>
+    </section>
+  {/if}
 
   <section class="grid grid-2" aria-label="Commitments">
     <div class="panel">
@@ -469,6 +521,30 @@
     box-shadow: none;
   }
 
+  .capture-hint {
+    margin: -0.35rem 0 0.9rem 2.4rem;
+  }
+
+  .capture-note {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 1rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid rgb(var(--sage) / 0.35);
+    border-radius: 0.7rem;
+    background: rgb(var(--sage) / 0.08);
+    font-size: 0.76rem;
+  }
+
+  .capture-note span {
+    flex: 1;
+  }
+
+  .inbox-panel {
+    margin-bottom: 1rem;
+  }
+
   .summary {
     margin-bottom: 1rem;
   }
@@ -565,5 +641,11 @@
   .notice-row .muted {
     margin-left: auto;
     font-size: 0.62rem;
+  }
+
+  @media (max-width: 620px) {
+    .capture-hint {
+      margin-left: 0;
+    }
   }
 </style>
