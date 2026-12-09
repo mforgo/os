@@ -122,11 +122,13 @@ def test_bisync_hardened_argv(tmp_path, fake_rclone):
         "--resilient",
         "--recover",
         "--check-access",
+        "--check-filename",
         "--slow-hash-sync-only",
         "--create-empty-src-dirs",
         "--track-renames",
     ]:
         assert flag in argv
+    assert _flag_value(argv, "--check-filename") == ".rclone-check"
     assert _flag_value(argv, "--max-lock") == "2m"
     assert _flag_value(argv, "--conflict-resolve") == "newer"
     assert _flag_value(argv, "--conflict-loser") == "num"

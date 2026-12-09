@@ -1,8 +1,9 @@
-"""Lightweight SQLite migration runner for the four academic-api databases.
+"""Lightweight SQLite migration runner for the six academic-api databases.
 
 Design: design/01 §1.4 (cards.db / grades.db / jobs.db / meta.db, WAL,
-foreign keys on), design/05 §5.9 (simple SQL migrations — no alembic),
-design/03 §3.4 (idempotent imports and checksummed provenance).
+foreign keys on), design/10 §10.6 (life.db + finance.db), design/05 §5.9
+(simple SQL migrations — no alembic), design/03 §3.4 (idempotent imports and
+checksummed provenance).
 
 Contract:
 - Every database carries its own ``migrations`` bookkeeping table with
@@ -24,7 +25,14 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import cards_schema, grades_schema, jobs_schema, meta_schema
+from . import (
+    cards_schema,
+    finance_schema,
+    grades_schema,
+    jobs_schema,
+    life_schema,
+    meta_schema,
+)
 from .base import Migration, MigrationError, utcnow
 
 __all__ = [
@@ -44,12 +52,14 @@ CREATE TABLE IF NOT EXISTS migrations (
     PRIMARY KEY (db_name, version)
 )"""
 
-#: Registry of migrations per database name (design/01 §1.4).
+#: Registry of migrations per database name (design/01 §1.4, design/10 §10.6).
 MIGRATIONS: dict[str, tuple[Migration, ...]] = {
     "cards": cards_schema.MIGRATIONS,
     "grades": grades_schema.MIGRATIONS,
     "jobs": jobs_schema.MIGRATIONS,
     "meta": meta_schema.MIGRATIONS,
+    "life": life_schema.MIGRATIONS,
+    "finance": finance_schema.MIGRATIONS,
 }
 
 

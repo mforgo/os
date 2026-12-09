@@ -24,6 +24,15 @@ scopes' data plus a ``manifest.json`` (design/07 §7.3.2). Supported scopes:
 - ``full`` — every non-secret source above in one archive. The constituent
   scope names stay in the manifest notes when a source is unavailable; the
   ``full`` scope itself remains supported as long as any source works.
+- Life OS scopes (design/10 §10.20): ``plan``, ``time``, ``body``, ``mind``,
+  ``life`` — slices of ``life.db``; ``money`` — ``finance.db``; ``medical`` —
+  ``medical_records`` + ``data/medical/`` (encrypted only: never emitted in
+  plaintext, so it is reported unsupported until an age-encrypted delivery
+  channel exists); ``vault:journal`` — the ``OS_JOURNAL_DIR`` subtree.
+
+Life OS scopes export canonical JSON plus a consistent ``.backup`` snapshot
+and the raw on-disk image, mirroring the FSRS/grades scopes. Cross-database
+references are soft (no FKs), so each scope is self-contained.
 
 Archive format (design/07 §7.3.1): the container is a **tar.zst** archive
 (zstd level 19) and every data member inside it is *itself* zstd-compressed,
@@ -139,6 +148,15 @@ SUPPORTED_SCOPES: tuple[str, ...] = (
     "vault:academic",
     "vault:obsidian",
     "full",
+    # Life OS (design/10 §10.20)
+    "plan",
+    "time",
+    "money",
+    "body",
+    "mind",
+    "life",
+    "medical",
+    "vault:journal",
 )
 
 #: Scope name for the user's own vault subtree (design/07 §7.3.1).
@@ -173,6 +191,9 @@ _OBSIDIAN_PATH_ENV_NAMES = (
     "OBSIDIAN_ROOT",
 )
 
+#: Scope name for the Obsidian journal subtree (design/10 §10.16/§10.20).
+_JOURNAL_SCOPE = "vault:journal"
+
 #: zstd compression level for the container and every member (design/07 §7.3.1
 #: specifies ``zstd -19``).
 _ZSTD_LEVEL = 19
@@ -185,7 +206,17 @@ _MAX_VAULT_BYTES = 256 * 1024 * 1024
 #: Schema versions actually used by the migrations (cards_schema v1,
 #: grades_schema v1). The design example shows ``{"fsrs": 2, "grades": 1}``;
 #: the real cards.db schema is version 1, so the manifest reports the truth.
-SCHEMA_VERSIONS: dict[str, int] = {"fsrs": 1, "grades": 1}
+SCHEMA_VERSIONS: dict[str, int] = {
+    "fsrs": 1,
+    "grades": 1,
+    "plan": 1,
+    "time": 1,
+    "money": 1,
+    "body": 1,
+    "mind": 1,
+    "life": 1,
+    "medical": 1,
+}
 
 #: Canonical table order per database for the JSON export.
 _DB_TABLES: dict[str, tuple[str, ...]] = {
@@ -208,6 +239,81 @@ _DB_TABLES: dict[str, tuple[str, ...]] = {
         "scholarship_results",
     ),
     "jobs": ("jobs", "job_runs", "job_logs"),
+    # Life OS: life.db holds Plan/Time/Body/Mind/Life (design/10 §10.6).
+    "life": (
+        "areas",
+        "goals",
+        "projects",
+        "commitments",
+        "commitment_dependencies",
+        "commitment_logs",
+        "tags",
+        "commitment_tags",
+        "calendars",
+        "events",
+        "time_entries",
+        "measurements",
+        "workouts",
+        "nutrition_entries",
+        "food_cache",
+        "journal_index",
+        "reading_items",
+        "learning_tracks",
+        "contacts",
+        "contact_interactions",
+        "documents",
+        "inventory_items",
+        "maintenance_rules",
+    ),
+    # Medical records live in life.db but are exported only via the encrypted
+    # `medical` scope — deliberately excluded from the `body` scope below.
+    "life_medical": ("medical_records",),
+    # Money: finance.db (design/10 §10.9).
+    "finance": (
+        "accounts",
+        "account_balances",
+        "categories",
+        "transactions",
+        "import_profiles",
+        "import_batches",
+        "transaction_rules",
+        "budgets",
+        "recurring_series",
+    ),
+}
+
+#: Life OS scope -> (database name, table key in _DB_TABLES, member prefix).
+#: Each slice is exported as its own JSON document; the full ``.backup`` and
+#: raw image use the underlying database file so a scope stays self-contained.
+_LIFE_SCOPES: dict[str, tuple[str, str, str]] = {
+    "plan": ("life", "life", "plan"),
+    "time": ("life", "life", "time"),
+    "body": ("life", "life", "body"),
+    "mind": ("life", "life", "mind"),
+    "life": ("life", "life", "life"),
+    "money": ("finance", "finance", "money"),
+}
+
+#: Per-scope table subsets of life.db. A scope exports only its own domain's
+#: tables so, e.g., a `plan` export does not leak journal or body data.
+_LIFE_SCOPE_TABLES: dict[str, tuple[str, ...]] = {
+    "plan": _DB_TABLES["life"][:8],
+    "time": ("calendars", "events", "time_entries"),
+    "body": (
+        "measurements",
+        "workouts",
+        "nutrition_entries",
+        "food_cache",
+    ),
+    "mind": ("journal_index", "reading_items", "learning_tracks"),
+    "life": (
+        "contacts",
+        "contact_interactions",
+        "documents",
+        "inventory_items",
+        "maintenance_rules",
+    ),
+    "money": _DB_TABLES["finance"],
 }
 
 #: Config keys that must never appear in an export (design/06 §6.6).
@@ -591,6 +697,19 @@ def _vault_root() -> Path:
     return Path.home() / "Vault" / "AcademicOS"
 
 
+def _journal_root() -> Path:
+    """Root of the Obsidian journal (design/10 §10.16; D1 filesystem vault).
+
+    ``OS_JOURNAL_DIR`` is the canonical read location; a missing directory
+    makes the ``vault:journal`` scope unsupported rather than exporting an
+    empty journal.
+    """
+    override = os.environ.get("OS_JOURNAL_DIR")
+    if override:
+        return Path(override).expanduser()
+    return Path.home() / "Vault" / "Journal"
+
+
 def _obsidian_roots() -> tuple[list[Path], list[str]]:
     """Parse user-selected Obsidian paths from the environment.
 
@@ -787,6 +906,30 @@ def _collect_scope(
     elif scope == "config":
         payloads["config/feature_flags.json"] = _canonical_json_bytes(_feature_flags())
 
+    elif scope in _LIFE_SCOPES:
+        # Life OS scopes (design/10 §10.20): each domain exports its own table
+        # slice of the shared life.db (or all of finance.db for `money`), plus a
+        # consistent .backup snapshot and the raw image of the underlying DB.
+        db_name, _tables_key, prefix = _LIFE_SCOPES[scope]
+        conn = get_db(db_name)
+        payloads[f"{prefix}/{scope}.json"] = _db_json(
+            conn, _LIFE_SCOPE_TABLES[scope]
+        )
+        db_stem = "finance" if db_name == "finance" else "life"
+        payloads[f"{prefix}/{db_stem}.db.backup"] = _sqlite_backup_bytes(conn)
+        payloads[f"{prefix}/{db_stem}.db"] = _raw_db_bytes(db_name)
+
+    elif scope == "medical":
+        # Medical is encrypted-only (design/10 §10.20): the tar.zst export
+        # pipeline has no age-encryption stage, so emitting medical_records in
+        # plaintext is forbidden. Report the scope as unsupported with an
+        # explicit reason; it becomes exportable once an age-encrypted delivery
+        # path exists.
+        failed.add("medical")
+        notes["medical"] = [
+            "medical export is encrypted-only; age-encrypted delivery is not configured"
+        ]
+
     elif scope == _VAULT_SCOPE:
         found, found_notes, available = _vault_members(_vault_root(), skip_secrets=True)
         if not available:
@@ -836,6 +979,16 @@ def _build_members(
             notes.setdefault(_FULL_SCOPE, []).append(
                 "unavailable sources: " + ", ".join(unavailable)
             )
+
+    if _JOURNAL_SCOPE in scopes:
+        journal_members, journal_notes, available = _vault_members(
+            _journal_root(), scope=_JOURNAL_SCOPE
+        )
+        if not available:
+            failed.add(_JOURNAL_SCOPE)
+        if journal_notes:
+            notes[_JOURNAL_SCOPE] = journal_notes
+        payloads.update(journal_members)
 
     members = {
         f"{path}.zst": zstd.compress(data, level=_ZSTD_LEVEL)

@@ -4,7 +4,8 @@ Covers the required matrix: PIN login (correct/wrong/typed), presence mode
 (empty PIN, gate disabled, nothing locked out), enforcement on protected
 ``/api/v1`` routes (401 → 200 after login), open health probes in every mode,
 constant-time PIN comparison + zero secret leakage from ``/auth/status`` and
-``/admin/config``, and optional RFC 6238 TOTP (wrong/correct/disabled).
+``/admin/config``, optional RFC 6238 TOTP (wrong/correct/disabled), and the
+opt-in step-up re-auth for money/medical endpoints (design/10 §10.21).
 
 Protected-route probes use a test-owned route plus whatever resource
 blueprints are registered — never another workstream's module internals, so
@@ -41,16 +42,34 @@ def _build(
     pin: str = "",
     totp_secret: str = "",
     session_secret: str = "",
+    reauth_minutes: int = 0,
 ) -> Flask:
     cfg = AppConfig(
         data_dir=tmp_path,
         pin=pin,
         totp_secret=totp_secret,
         session_secret=session_secret,
+        reauth_minutes=reauth_minutes,
     )
     application = create_app(cfg)
     application.config["TESTING"] = True
     return application
+
+
+def _add_reauth_probes(app: Flask) -> None:
+    """Register harmless probe routes on both step-up and plain path families."""
+
+    @app.get("/api/v1/money/_auth_probe")
+    def _money_probe() -> dict[str, bool]:
+        return {"ok": True}
+
+    @app.get("/api/v1/body/medical/_auth_probe")
+    def _medical_probe() -> dict[str, bool]:
+        return {"ok": True}
+
+    @app.get("/api/v1/_plain_probe")
+    def _plain_probe() -> dict[str, bool]:
+        return {"ok": True}
 
 
 def _json(resp: TestResponse) -> dict[str, object]:
@@ -392,3 +411,129 @@ def test_totp_malformed_when_enabled_returns_401(tmp_path: Path) -> None:
     resp = app.test_client().post("/api/v1/auth/login", json={"totp": "abc"})
     assert resp.status_code == 401
     assert resp.get_json()["error"]["code"] == "unauthorized"
+
+
+# --- (vi) optional step-up re-auth (design/10 §10.21) ----------------------
+
+
+def test_reauth_off_by_default_allows_stale_session(tmp_path: Path) -> None:
+    """OS_REAUTH_MINUTES=0 (default) must not change any live behavior."""
+    app = _build(tmp_path, pin="135724")  # reauth_minutes defaults to 0
+    _add_reauth_probes(app)
+    client = app.test_client()
+    assert client.post("/api/v1/auth/login", json={"pin": "135724"}).status_code == 200
+    with client.session_transaction() as sess:
+        sess["authenticated_at"] = time.time() - 86400
+    assert client.get("/api/v1/money/_auth_probe").status_code == 200
+    assert client.get("/api/v1/body/medical/_auth_probe").status_code == 200
+
+
+def test_reauth_fresh_session_passes_sensitive_paths(tmp_path: Path) -> None:
+    app = _build(tmp_path, pin="135724", reauth_minutes=15)
+    _add_reauth_probes(app)
+    client = app.test_client()
+    assert client.post("/api/v1/auth/login", json={"pin": "135724"}).status_code == 200
+    assert client.get("/api/v1/money/_auth_probe").status_code == 200
+    assert client.get("/api/v1/body/medical/_auth_probe").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "path", ["/api/v1/money/_auth_probe", "/api/v1/body/medical/_auth_probe"]
+)
+def test_reauth_stale_session_returns_401_reauth_required(
+    tmp_path: Path, path: str
+) -> None:
+    app = _build(tmp_path, pin="135724", reauth_minutes=15)
+    _add_reauth_probes(app)
+    client = app.test_client()
+    assert client.post("/api/v1/auth/login", json={"pin": "135724"}).status_code == 200
+    with client.session_transaction() as sess:
+        sess["authenticated_at"] = time.time() - (15 * 60 + 60)
+    resp = client.get(path)
+    assert resp.status_code == 401
+    error = _error_of(resp)
+    assert error["code"] == "reauth_required"
+    assert "recent login" in str(error["message"])
+
+
+def test_reauth_missing_timestamp_requires_login(tmp_path: Path) -> None:
+    """A legacy/pre-flag session has no timestamp and must step up."""
+    app = _build(tmp_path, pin="135724", reauth_minutes=15)
+    _add_reauth_probes(app)
+    client = app.test_client()
+    assert client.post("/api/v1/auth/login", json={"pin": "135724"}).status_code == 200
+    with client.session_transaction() as sess:
+        sess.pop("authenticated_at", None)
+    resp = client.get("/api/v1/money/_auth_probe")
+    assert resp.status_code == 401
+    assert _error_of(resp)["code"] == "reauth_required"
+
+
+def test_reauth_relogin_refreshes_step_up(tmp_path: Path) -> None:
+    app = _build(tmp_path, pin="135724", reauth_minutes=15)
+    _add_reauth_probes(app)
+    client = app.test_client()
+    assert client.post("/api/v1/auth/login", json={"pin": "135724"}).status_code == 200
+    with client.session_transaction() as sess:
+        sess["authenticated_at"] = time.time() - 86400
+    assert _error_of(client.get("/api/v1/money/_auth_probe"))["code"] == "reauth_required"
+    # Re-login refreshes the timestamp; no special reauth endpoint is needed.
+    assert client.post("/api/v1/auth/login", json={"pin": "135724"}).status_code == 200
+    assert client.get("/api/v1/money/_auth_probe").status_code == 200
+    with client.session_transaction() as sess:
+        assert time.time() - float(sess["authenticated_at"]) < 60
+
+
+def test_reauth_does_not_gate_plain_paths(tmp_path: Path) -> None:
+    app = _build(tmp_path, pin="135724", reauth_minutes=15)
+    _add_reauth_probes(app)
+    client = app.test_client()
+    assert client.post("/api/v1/auth/login", json={"pin": "135724"}).status_code == 200
+    with client.session_transaction() as sess:
+        sess["authenticated_at"] = time.time() - 86400
+    assert client.get("/api/v1/_plain_probe").status_code == 200
+    assert client.get("/api/v1/plan/commitments").status_code == 200
+
+
+def test_reauth_ignored_in_presence_mode(tmp_path: Path) -> None:
+    """Presence mode has no app-level factor to step up; the flag is inert."""
+    app = _build(tmp_path, reauth_minutes=15)  # no PIN => gate disabled
+    _add_reauth_probes(app)
+    client = app.test_client()
+    assert client.get("/api/v1/money/_auth_probe").status_code == 200
+    assert client.get("/api/v1/body/medical/_auth_probe").status_code == 200
+
+
+def test_reauth_unauthenticated_still_returns_unauthorized(tmp_path: Path) -> None:
+    """Step-up must never weaken the base session gate."""
+    app = _build(tmp_path, pin="135724", reauth_minutes=15)
+    _add_reauth_probes(app)
+    resp = app.test_client().get("/api/v1/money/_auth_probe")
+    assert resp.status_code == 401
+    assert _error_of(resp)["code"] == "unauthorized"
+
+
+@pytest.mark.parametrize("bad", [-1, 1441])
+def test_reauth_minutes_range_validated(tmp_path: Path, bad: int) -> None:
+    with pytest.raises(ValueError, match="OS_REAUTH_MINUTES"):
+        AppConfig(data_dir=tmp_path, reauth_minutes=bad)
+
+
+def test_reauth_minutes_env_loading(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """OS_REAUTH_MINUTES is read from the environment, defaulting to off."""
+    monkeypatch.delenv("OS_MEDICAL_ENABLED", raising=False)
+    monkeypatch.setenv("OS_REAUTH_MINUTES", "15")
+    assert AppConfig.from_env().reauth_minutes == 15
+    monkeypatch.setenv("OS_REAUTH_MINUTES", "0")
+    assert AppConfig.from_env().reauth_minutes == 0
+
+
+def test_reauth_minutes_in_public_posture(tmp_path: Path) -> None:
+    """The non-secret flag is surfaced in /admin/config, never the secret itself."""
+    cfg = AppConfig(data_dir=tmp_path, reauth_minutes=15)
+    assert cfg.public_flags["reauth_minutes"] == 15
+    app = create_app(cfg)
+    app.config["TESTING"] = True
+    resp = app.test_client().get("/api/v1/admin/config")
+    assert resp.status_code == 200
+    assert _json(resp)["flags"]["reauth_minutes"] == 15

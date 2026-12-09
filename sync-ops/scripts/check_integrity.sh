@@ -13,6 +13,7 @@
 set -euo pipefail
 
 RCLONE_REMOTE="${RCLONE_REMOTE:-cesnet}"
+RCLONE_BIN="${RCLONE_BIN:-rclone}"
 VAULT_DIR="${VAULT_DIR:-${LOCAL_VAULT:-$HOME/Vault}}"
 REMOTE_VAULT_PATH="${REMOTE_VAULT_PATH:-${RCLONE_REMOTE_PATH:-Vault}}"
 FILTERS_FILE="${BISYNC_FILTERS_FILE:-$HOME/.config/rclone/obsidian-filters.txt}"
@@ -53,8 +54,8 @@ while (($#)); do
     shift
 done
 
-command -v rclone >/dev/null 2>&1 || {
-    printf 'academic-check: rclone not found on PATH\n' >&2
+command -v "$RCLONE_BIN" >/dev/null 2>&1 || {
+    printf 'academic-check: rclone binary not found: %s\n' "$RCLONE_BIN" >&2
     exit 2
 }
 [[ -d "$VAULT_DIR" ]] || {
@@ -79,7 +80,7 @@ if [[ "$DRY_RUN" == true ]]; then
 fi
 
 rc=0
-rclone "${args[@]}" || rc=$?
+"$RCLONE_BIN" "${args[@]}" || rc=$?
 
 if [[ "$rc" -eq 0 ]]; then
     printf 'academic-check: OK — local and remote checksums match\n'

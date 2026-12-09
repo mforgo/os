@@ -1,21 +1,22 @@
-"""SQLite connection management for the four academic-api databases.
+"""SQLite connection management for the academic-api databases.
 
 Design: design/01 §1.4 (cards.db / grades.db / jobs.db / meta.db, WAL,
-foreign keys on), design/06 §6.7 (``journal_mode=WAL``,
+foreign keys on), design/10 §10.6 (life.db + finance.db added by the Life OS
+expansion), design/06 §6.7 (``journal_mode=WAL``,
 ``synchronous=NORMAL``, ``busy_timeout=5000``), design/05 §5.9 (package
 layout).
 
 Public interface (consumed defensively by the Flask skeleton and
 blueprints — these names are part of the contract):
 
-- :data:`DB_NAMES` — the four database names.
+- :data:`DB_NAMES` — the six database names.
 - :func:`get_db` — connection for one database, cached on Flask ``g``
   for the current app context (fresh connection outside one), always
   pragmas-applied with an ``sqlite3.Row`` row factory.
 - :func:`close_db` — Flask ``teardown_appcontext`` handler closing every
   connection opened in the current app context; safe no-op outside one.
 - :func:`init_db` — creates the data directory and applies migrations to
-  all four databases; registers :func:`close_db` when given an app.
+  all six databases; registers :func:`close_db` when given an app.
 - :func:`db_path` — filesystem path of one database file.
 
 Guarantees:
@@ -42,8 +43,8 @@ if TYPE_CHECKING:
 
 __all__ = ["DB_NAMES", "close_db", "db_path", "get_db", "init_db"]
 
-#: Names of the databases (design/01 §1.4), in canonical order.
-DB_NAMES: tuple[str, ...] = ("cards", "grades", "jobs", "meta")
+#: Names of the databases (design/01 §1.4 + design/10 §10.6), in canonical order.
+DB_NAMES: tuple[str, ...] = ("cards", "grades", "jobs", "meta", "life", "finance")
 
 #: Default database for ``get_db()`` (system state — design/01 §1.4).
 DEFAULT_DB_NAME = "meta"
@@ -225,7 +226,7 @@ def close_db(exc: BaseException | None = None) -> None:
 
 
 def init_db(app: Flask | None = None) -> None:
-    """Create the data directory and migrate all four databases.
+    """Create the data directory and migrate all six databases.
 
     Callable from the app factory (``init_db(app)`` — also registers
     :func:`close_db` as an app-context teardown handler, on top of any

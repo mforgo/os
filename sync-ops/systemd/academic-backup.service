@@ -1,12 +1,12 @@
 [Unit]
 Description=Academic OS daily SQLite backup
-Documentation=file:%h/mffuk/os/sync-ops/README.md
+Documentation=file:%h/os/sync-ops/README.md
 OnFailure=academic-os-alert@%n.service
 
 [Service]
 Type=oneshot
 EnvironmentFile=-%h/.config/academic-os/academic-os.env
-WorkingDirectory=%h/mffuk/os
+WorkingDirectory=%h/os
 ExecStart=%h/.local/bin/academic-backup
 Nice=10
 IOSchedulingClass=best-effort

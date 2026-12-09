@@ -135,11 +135,19 @@ COMPONENT_SCHEMAS: dict[str, dict[str, Any]] = {
     "FeatureFlags": {
         "type": "object",
         "description": "Non-secret feature flags and posture (secrets are never exposed).",
-        "required": ["tailscale_only", "sis_enabled", "sis_automation"],
+        "required": [
+            "tailscale_only", "sis_enabled", "sis_automation", "medical_enabled",
+            "reauth_minutes",
+        ],
         "properties": {
             "tailscale_only": {"type": "boolean"},
             "sis_enabled": {"type": "boolean"},
             "sis_automation": {"type": "boolean"},
+            "medical_enabled": {"type": "boolean", "description": "Medical endpoints enabled (design/10 D8)."},
+            "reauth_minutes": {
+                "type": "integer", "minimum": 0, "maximum": 1440,
+                "description": "0 = step-up re-auth off; N = money/medical need a login within N minutes (design/10 §10.21).",
+            },
         },
     },
     "ConfigResponse": {
@@ -1479,6 +1487,9 @@ TAGS: list[dict[str, str]] = [
     {"name": "exports", "description": "Data export archives (design/07 §7.3)."},
     {"name": "attachments", "description": "Attachment upload, listing and download (design/05 §5.5)."},
     {"name": "openapi", "description": "The OpenAPI description of this API."},
+    {"name": "today", "description": "Daily dashboard and weekly review (design/10 §10.15)."},
+    {"name": "plan", "description": "Areas, goals, projects and commitments (design/10 §10.14)."},
+    {"name": "system", "description": "Modules, vocabularies, sources, notifications and search (design/10 §10.14)."},
 ]
 
 
@@ -1492,7 +1503,8 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
         summary="Read runtime posture and feature flags",
         description=(
             "Returns the non-secret runtime posture (bind address, port, debug mode) and the "
-            "public feature flags. Secrets (session secret, PIN, TOTP secret) are never included — "
+            "public feature flags (including `medical_enabled` and `reauth_minutes`). "
+            "Secrets (session secret, PIN, TOTP secret) are never included — "
             "flags are changed through the environment only (design/05 §5.3, design/06 §6.6)."
         ),
         tags=("admin",),
@@ -1582,7 +1594,8 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
             "Validates the PIN (constant-time comparison) and, when enabled, the TOTP code, then "
             "issues the signed `session` cookie (Secure, HttpOnly, SameSite=Lax). In presence "
             "mode — no PIN and no TOTP configured — the call succeeds without credentials and "
-            "still issues the cookie (design/05 §5.2)."
+            "still issues the cookie (design/05 §5.2). Every successful login refreshes the "
+            "step-up timestamp used when `OS_REAUTH_MINUTES` is enabled (design/10 §10.21)."
         ),
         tags=("auth",),
         request_body=_json_body(_ref("LoginRequest"), required=False),
@@ -2395,4 +2408,1414 @@ ROUTE_DOCS: dict[tuple[str, str], RouteDoc] = {
             "503": _error_response("mffkit.selfscore or the database is unavailable."),
         },
     ),
+    # -- Money (design/10 Phase C) ---------------------------------------
+    ("/api/v1/money/accounts", "GET"): RouteDoc(
+        summary="List accounts",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"200": _json_response("List accounts.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/accounts", "POST"): RouteDoc(
+        summary="Create an account",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Create an account.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/accounts/<int:account_id>", "PATCH"): RouteDoc(
+        summary="Update an account",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Update an account.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/accounts/<int:account_id>", "DELETE"): RouteDoc(
+        summary="Archive an account",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"204": _json_response("Archive an account.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/balances", "GET"): RouteDoc(
+        summary="List balance snapshots",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"200": _json_response("List balance snapshots.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/balances", "POST"): RouteDoc(
+        summary="Add a balance snapshot",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Add a balance snapshot.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/balances/<int:balance_id>", "PATCH"): RouteDoc(
+        summary="Update a balance snapshot",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Update a balance snapshot.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/balances/<int:balance_id>", "DELETE"): RouteDoc(
+        summary="Delete a balance snapshot",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"204": _json_response("Delete a balance snapshot.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/categories", "GET"): RouteDoc(
+        summary="List categories",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"200": _json_response("List categories.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/categories", "POST"): RouteDoc(
+        summary="Create a category",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Create a category.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/categories/<int:category_id>", "PATCH"): RouteDoc(
+        summary="Update a category",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Update a category.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/categories/<int:category_id>", "DELETE"): RouteDoc(
+        summary="Archive a category",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"204": _json_response("Archive a category.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/transactions", "GET"): RouteDoc(
+        summary="List transactions",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"200": _json_response("List transactions.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/transactions", "POST"): RouteDoc(
+        summary="Create a transaction",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Create a transaction.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/transactions/<int:tx_id>", "PATCH"): RouteDoc(
+        summary="Update a transaction",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Update a transaction.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/transactions/<int:tx_id>", "DELETE"): RouteDoc(
+        summary="Delete a transaction",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"204": _json_response("Delete a transaction.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/uncategorized", "GET"): RouteDoc(
+        summary="Uncategorized transactions",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"200": _json_response("Uncategorized transactions.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/imports", "POST"): RouteDoc(
+        summary="Import a CSV statement",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Import a CSV statement.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/imports/<int:batch_id>", "GET"): RouteDoc(
+        summary="Get an import batch",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"200": _json_response("Get an import batch.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/import-profiles", "GET"): RouteDoc(
+        summary="List CSV import profiles",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"200": _json_response("List CSV import profiles.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/import-profiles", "POST"): RouteDoc(
+        summary="Create a CSV import profile",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Create a CSV import profile.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/import-profiles/<int:profile_id>", "PATCH"): RouteDoc(
+        summary="Update a CSV import profile",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Update a CSV import profile.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/import-profiles/<int:profile_id>", "DELETE"): RouteDoc(
+        summary="Disable a CSV import profile",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"204": _json_response("Disable a CSV import profile.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/rules", "GET"): RouteDoc(
+        summary="List categorization rules",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"200": _json_response("List categorization rules.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/rules", "POST"): RouteDoc(
+        summary="Create a categorization rule",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Create a categorization rule.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/rules/<int:rule_id>", "PATCH"): RouteDoc(
+        summary="Update a categorization rule",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Update a categorization rule.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/rules/<int:rule_id>", "DELETE"): RouteDoc(
+        summary="Delete a categorization rule",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"204": _json_response("Delete a categorization rule.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/budgets", "GET"): RouteDoc(
+        summary="List budgets with spend",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"200": _json_response("List budgets with spend.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/budgets", "PUT"): RouteDoc(
+        summary="Upsert a budget",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Upsert a budget.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/budgets", "POST"): RouteDoc(
+        summary="Create a budget",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Create a budget.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/budgets/<int:budget_id>", "PATCH"): RouteDoc(
+        summary="Update a budget",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Update a budget.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/overview", "GET"): RouteDoc(
+        summary="Monthly money overview",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"200": _json_response("Monthly money overview.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/net-worth", "GET"): RouteDoc(
+        summary="Current net worth",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"200": _json_response("Current net worth.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/net-worth/delta", "GET"): RouteDoc(
+        summary="Net-worth movement",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"200": _json_response("Net-worth movement.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/recurring", "GET"): RouteDoc(
+        summary="Recurring charges",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"200": _json_response("Recurring charges.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/recurring/promote", "POST"): RouteDoc(
+        summary="Promote recurring series",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Promote recurring series.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/money/insights", "GET"): RouteDoc(
+        summary="Money insights",
+        description="Money domain endpoint (design/10 §10.9); integer minor units + ISO-4217 (D7).",
+        tags=("money",),
+        responses={"200": _json_response("Money insights.", {"type": "object"}),
+                   "400": _error_response("Invalid payload."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    # -- Body (design/10 Phase D) ----------------------------------------
+    ("/api/v1/body/measurements", "GET"): RouteDoc(
+        summary="List body measurements",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        responses={"200": _json_response("List body measurements.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    ("/api/v1/body/measurements", "POST"): RouteDoc(
+        summary="Record a measurement",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Record a measurement.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    ("/api/v1/body/measurements/bulk", "POST"): RouteDoc(
+        summary="Bulk-record measurements",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Bulk-record measurements.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    ("/api/v1/body/measurements/<int:measurement_id>", "DELETE"): RouteDoc(
+        summary="Delete a measurement",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        responses={"204": _json_response("Delete a measurement.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    ("/api/v1/body/summary", "GET"): RouteDoc(
+        summary="Aggregated Body summary",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        responses={"200": _json_response("Aggregated Body summary.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    ("/api/v1/body/workouts", "GET"): RouteDoc(
+        summary="List workouts",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        responses={"200": _json_response("List workouts.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    ("/api/v1/body/workouts", "POST"): RouteDoc(
+        summary="Record a workout",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Record a workout.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    ("/api/v1/body/workouts/<int:workout_id>", "PATCH"): RouteDoc(
+        summary="Update a workout",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Update a workout.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    ("/api/v1/body/workouts/<int:workout_id>", "DELETE"): RouteDoc(
+        summary="Delete a workout",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        responses={"204": _json_response("Delete a workout.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    ("/api/v1/body/nutrition", "GET"): RouteDoc(
+        summary="List nutrition entries",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        responses={"200": _json_response("List nutrition entries.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    ("/api/v1/body/nutrition", "POST"): RouteDoc(
+        summary="Add a nutrition entry",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Add a nutrition entry.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    ("/api/v1/body/nutrition/<int:entry_id>", "PATCH"): RouteDoc(
+        summary="Update a nutrition entry",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Update a nutrition entry.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    ("/api/v1/body/nutrition/<int:entry_id>", "DELETE"): RouteDoc(
+        summary="Delete a nutrition entry",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        responses={"204": _json_response("Delete a nutrition entry.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    ("/api/v1/body/foods/search", "GET"): RouteDoc(
+        summary="Search the offline food cache",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        responses={"200": _json_response("Search the offline food cache.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    ("/api/v1/body/medical", "GET"): RouteDoc(
+        summary="List medical records (gated)",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        responses={"200": _json_response("List medical records (gated).", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    ("/api/v1/body/medical", "POST"): RouteDoc(
+        summary="Add a medical record (gated)",
+        description="Body domain endpoint (design/10 §10.10); vocabulary-driven kinds, source-tagged (device/form/journal).",
+        tags=("body",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Add a medical record (gated).", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row, module disabled, or medical export unavailable.")},
+    ),
+    # -- Mind (design/10 Phase E) ----------------------------------------
+    ("/api/v1/mind/journal", "GET"): RouteDoc(
+        summary="List indexed journal entries",
+        description="Mind domain endpoint (design/10 §10.11); journal content stays in the filesystem vault (D1).",
+        tags=("mind",),
+        responses={"200": _json_response("List indexed journal entries.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/mind/journal/<day>", "GET"): RouteDoc(
+        summary="Read one journal day from the vault",
+        description="Mind domain endpoint (design/10 §10.11); journal content stays in the filesystem vault (D1).",
+        tags=("mind",),
+        responses={"200": _json_response("Read one journal day from the vault.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/mind/journal/reindex", "POST"): RouteDoc(
+        summary="Reindex the journal vault",
+        description="Mind domain endpoint (design/10 §10.11); journal content stays in the filesystem vault (D1).",
+        tags=("mind",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Reindex the journal vault.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/mind/reading", "GET"): RouteDoc(
+        summary="List reading items",
+        description="Mind domain endpoint (design/10 §10.11); journal content stays in the filesystem vault (D1).",
+        tags=("mind",),
+        responses={"200": _json_response("List reading items.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/mind/reading", "POST"): RouteDoc(
+        summary="Add a reading item",
+        description="Mind domain endpoint (design/10 §10.11); journal content stays in the filesystem vault (D1).",
+        tags=("mind",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Add a reading item.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/mind/reading/<int:item_id>", "PATCH"): RouteDoc(
+        summary="Update a reading item",
+        description="Mind domain endpoint (design/10 §10.11); journal content stays in the filesystem vault (D1).",
+        tags=("mind",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Update a reading item.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/mind/reading/<int:item_id>", "DELETE"): RouteDoc(
+        summary="Delete a reading item",
+        description="Mind domain endpoint (design/10 §10.11); journal content stays in the filesystem vault (D1).",
+        tags=("mind",),
+        responses={"204": _json_response("Delete a reading item.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/mind/learning", "GET"): RouteDoc(
+        summary="List learning tracks",
+        description="Mind domain endpoint (design/10 §10.11); journal content stays in the filesystem vault (D1).",
+        tags=("mind",),
+        responses={"200": _json_response("List learning tracks.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/mind/learning", "POST"): RouteDoc(
+        summary="Add a learning track",
+        description="Mind domain endpoint (design/10 §10.11); journal content stays in the filesystem vault (D1).",
+        tags=("mind",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Add a learning track.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/mind/learning/<int:track_id>", "PATCH"): RouteDoc(
+        summary="Update a learning track",
+        description="Mind domain endpoint (design/10 §10.11); journal content stays in the filesystem vault (D1).",
+        tags=("mind",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Update a learning track.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/mind/learning/<int:track_id>", "DELETE"): RouteDoc(
+        summary="Delete a learning track",
+        description="Mind domain endpoint (design/10 §10.11); journal content stays in the filesystem vault (D1).",
+        tags=("mind",),
+        responses={"204": _json_response("Delete a learning track.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    # -- Life (design/10 Phase F) ----------------------------------------
+    ("/api/v1/life/contacts", "GET"): RouteDoc(
+        summary="List contacts",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        responses={"200": _json_response("List contacts.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/contacts", "POST"): RouteDoc(
+        summary="Add a contact",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Add a contact.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/contacts/<int:contact_id>", "PATCH"): RouteDoc(
+        summary="Update a contact",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Update a contact.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/contacts/<int:contact_id>", "DELETE"): RouteDoc(
+        summary="Delete a contact",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        responses={"204": _json_response("Delete a contact.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/contacts/<int:contact_id>/interactions", "GET"): RouteDoc(
+        summary="List contact interactions",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        responses={"200": _json_response("List contact interactions.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/contacts/<int:contact_id>/interactions", "POST"): RouteDoc(
+        summary="Log a contact interaction",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Log a contact interaction.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/birthdays", "GET"): RouteDoc(
+        summary="Upcoming birthdays in the next N days",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        responses={"200": _json_response("Upcoming birthdays in the next N days.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/documents", "GET"): RouteDoc(
+        summary="List documents",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        responses={"200": _json_response("List documents.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/documents/expiring", "GET"): RouteDoc(
+        summary="Documents expiring in the next N days",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        responses={"200": _json_response("Documents expiring in the next N days.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/documents", "POST"): RouteDoc(
+        summary="Add a document",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Add a document.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/documents/<int:document_id>", "PATCH"): RouteDoc(
+        summary="Update a document",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Update a document.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/documents/<int:document_id>", "DELETE"): RouteDoc(
+        summary="Delete a document",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        responses={"204": _json_response("Delete a document.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/inventory", "GET"): RouteDoc(
+        summary="List inventory items",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        responses={"200": _json_response("List inventory items.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/inventory", "POST"): RouteDoc(
+        summary="Add an inventory item",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Add an inventory item.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/inventory/<int:item_id>", "PATCH"): RouteDoc(
+        summary="Update an inventory item",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Update an inventory item.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/inventory/<int:item_id>", "DELETE"): RouteDoc(
+        summary="Delete an inventory item",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        responses={"204": _json_response("Delete an inventory item.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/maintenance", "GET"): RouteDoc(
+        summary="List maintenance rules",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        responses={"200": _json_response("List maintenance rules.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/maintenance/due", "GET"): RouteDoc(
+        summary="Maintenance due in the next N days",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        responses={"200": _json_response("Maintenance due in the next N days.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/maintenance", "POST"): RouteDoc(
+        summary="Add a maintenance rule",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Add a maintenance rule.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/maintenance/<int:rule_id>", "PATCH"): RouteDoc(
+        summary="Update a maintenance rule",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Update a maintenance rule.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    ("/api/v1/life/maintenance/<int:rule_id>", "DELETE"): RouteDoc(
+        summary="Delete a maintenance rule",
+        description="Life domain endpoint (design/10 §10.12); 14-day alerts are derived at read time.",
+        tags=("life",),
+        responses={"204": _json_response("Delete a maintenance rule.", {"type": "object"}),
+                   "400": _error_response("Invalid payload or unknown vocabulary value."),
+                   "404": _error_response("No such row or module disabled.")},
+    ),
+    # -- Life OS (design/10) ---------------------------------------------
+    ("/api/v1/time/calendars", "GET"): RouteDoc(
+        summary="List calendars",
+        description="Enabled calendars. Remote calendars are read-only (D9).",
+        tags=("time",),
+        responses={"200": _json_response("List calendars.", {"type": "object"})},
+    ),
+    ("/api/v1/time/calendars", "POST"): RouteDoc(
+        summary="Create a calendar",
+        description="Local calendars are writeable; remote sources are read-only.",
+        tags=("time",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Created calendar.", {"type": "object"}),
+            "400": _error_response("Invalid calendar definition."),
+        },
+    ),
+    ("/api/v1/time/events", "GET"): RouteDoc(
+        summary="List events",
+        description="Events in a time window, optionally filtered by calendar and text.",
+        tags=("time",),
+        responses={"200": _json_response("List events.", {"type": "object"})},
+    ),
+    ("/api/v1/time/events", "POST"): RouteDoc(
+        summary="Create a local event",
+        description="Creates an event on a local, writeable calendar and queues one-way push.",
+        tags=("time",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Created event.", {"type": "object"}),
+            "400": _error_response("Invalid event or non-local calendar."),
+            "409": _error_response("Calendar is read-only."),
+        },
+    ),
+    ("/api/v1/time/agenda", "GET"): RouteDoc(
+        summary="Agenda",
+        description="Events grouped by day for the requested window.",
+        tags=("time",),
+        responses={"200": _json_response("Agenda days.", {"type": "object"})},
+    ),
+    ("/api/v1/time/free-slots", "GET"): RouteDoc(
+        summary="Free slots",
+        description="Gaps of at least `minutes` length inside working hours.",
+        tags=("time",),
+        responses={"200": _json_response("Free slots.", {"type": "object"})},
+    ),
+    ("/api/v1/time/plan/suggest", "GET"): RouteDoc(
+        summary="Suggest a daily plan",
+        description=(
+            "Read-only T7 suggestion (design/10 §10.8): ranks due/overdue commitments by "
+            "priority and fits their estimates into free work slots for `date` "
+            "(default today). Nothing is scheduled — the client sets `scheduled_date` "
+            "to accept a suggestion."
+        ),
+        tags=("time",),
+        responses={"200": _json_response("Day slots and commitment suggestions.", {"type": "object"})},
+    ),
+    ("/api/v1/time/entries", "GET"): RouteDoc(
+        summary="List time entries",
+        description="Manual timer entries; `active=1` returns the running timer.",
+        tags=("time",),
+        responses={"200": _json_response("List entries.", {"type": "object"})},
+    ),
+    ("/api/v1/time/entries/start", "POST"): RouteDoc(
+        summary="Start the timer",
+        description="One active manual timer at a time (O4).",
+        tags=("time",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Started entry.", {"type": "object"}),
+            "409": _error_response("A timer is already running."),
+        },
+    ),
+    ("/api/v1/time/entries/<int:entry_id>/stop", "POST"): RouteDoc(
+        summary="Stop the timer",
+        description="Closes the entry and computes duration in minutes.",
+        tags=("time",),
+        responses={"200": _json_response("Stopped entry.", {"type": "object"})},
+    ),
+    ("/api/v1/time/summary", "GET"): RouteDoc(
+        summary="Time summary",
+        description="Derived minutes from events, completed commitments and study reviews (D10).",
+        tags=("time",),
+        responses={"200": _json_response("Aggregated totals.", {"type": "object"})},
+    ),
+    ("/api/v1/time/calendars/<int:calendar_id>", "PATCH"): RouteDoc(
+        summary="Update a calendar",
+        description="Editable metadata; remote sources stay read-only.",
+        tags=("time",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Updated calendar.", {"type": "object"}),
+                   "404": _error_response("No such calendar.")},
+    ),
+    ("/api/v1/time/calendars/<int:calendar_id>", "DELETE"): RouteDoc(
+        summary="Disable a calendar",
+        description="Disables (archives) a calendar; events remain in the database.",
+        tags=("time",),
+        responses={"204": _json_response("Calendar disabled.", {"type": "null"}),
+                   "404": _error_response("No such calendar.")},
+    ),
+    ("/api/v1/time/calendars/<int:calendar_id>/sync", "POST"): RouteDoc(
+        summary="Sync one imported calendar",
+        description="Replaces the materialized now-30d..now+365d window from the ICS source.",
+        tags=("time",),
+        responses={"200": _json_response("Sync counters.", {"type": "object"}),
+                   "404": _error_response("No such calendar.")},
+    ),
+    ("/api/v1/time/events/<int:event_id>", "GET"): RouteDoc(
+        summary="Get an event",
+        description="Returns one event with decoded meta, attendees and reminders.",
+        tags=("time",),
+        responses={"200": _json_response("Event.", {"type": "object"}),
+                   "404": _error_response("No such event.")},
+    ),
+    ("/api/v1/time/events/<int:event_id>", "PATCH"): RouteDoc(
+        summary="Update a local event",
+        description="Only local, writeable calendar events can be changed (D9).",
+        tags=("time",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Updated event.", {"type": "object"}),
+                   "409": _error_response("Calendar is read-only.")},
+    ),
+    ("/api/v1/time/events/<int:event_id>", "DELETE"): RouteDoc(
+        summary="Delete a local event",
+        description="Soft-deletes the event and queues the one-way push removal.",
+        tags=("time",),
+        responses={"204": _json_response("Event deleted.", {"type": "null"})},
+    ),
+    ("/api/v1/time/entries", "POST"): RouteDoc(
+        summary="Create a manual time entry",
+        description="Explicitly logs time; duration is derived from start/end when omitted.",
+        tags=("time",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Created entry.", {"type": "object"})},
+    ),
+    ("/api/v1/time/entries/<int:entry_id>", "PATCH"): RouteDoc(
+        summary="Update a time entry",
+        description="Correct a manually logged entry.",
+        tags=("time",),
+        request_body=_json_body({"type": "object"}),
+        responses={"200": _json_response("Updated entry.", {"type": "object"})},
+    ),
+    ("/api/v1/time/entries/<int:entry_id>", "DELETE"): RouteDoc(
+        summary="Delete a time entry",
+        description="Soft-deletes a manual entry.",
+        tags=("time",),
+        responses={"204": _json_response("Entry deleted.", {"type": "null"})},
+    ),
+    ("/api/v1/today", "GET"): RouteDoc(
+        summary="Today dashboard",
+        description=(
+            "Aggregates overdue and today's plan items, habits, deadlines, study items and notifications. Each module block is loaded independently so one failure becomes an error block instead of a 500."
+        ),
+        tags=("today",),
+        responses={
+            "200": _json_response("Today dashboard.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/review/weekly", "GET"): RouteDoc(
+        summary="Weekly review",
+        description=(
+            "Goals, projects, completed work, habit adherence and study items for a week, plus prompts for the domains that ship later."
+        ),
+        tags=("today",),
+        responses={
+            "200": _json_response("Weekly review.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/plan/areas", "GET"): RouteDoc(
+        summary="List areas",
+        description=(
+            "Areas are the 'why' behind commitments (O2); there is no separate why field. Archived areas are omitted."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("List areas.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/plan/areas", "POST"): RouteDoc(
+        summary="Create an area",
+        description=(
+            "Creates an area; the slug is generated from the name unless supplied explicitly."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Create an area.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "409": _error_response("Conflict with the current state."),
+        },
+    ),
+    ("/api/v1/plan/areas/<int:area_id>", "PATCH"): RouteDoc(
+        summary="Update an area",
+        description=(
+            "Updates the mutable fields of an area (name, kind, color, position, meta)."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Update an area.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/areas/<int:area_id>", "DELETE"): RouteDoc(
+        summary="Archive an area",
+        description=(
+            "Archives an area instead of deleting it; existing commitments are left intact."
+        ),
+        tags=("plan",),
+        responses={
+            "204": {"description": "The operation succeeded."},
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/goals", "GET"): RouteDoc(
+        summary="List goals",
+        description=(
+            "Lists non-archived goals, optionally filtered by area."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("List goals.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/plan/goals", "POST"): RouteDoc(
+        summary="Create a goal",
+        description=(
+            "Creates a goal with a horizon, optional target date and manual or derived progress."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Create a goal.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/goals/<int:goal_id>", "PATCH"): RouteDoc(
+        summary="Update a goal",
+        description=(
+            "Updates a goal's title, description, status, progress or area."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Update a goal.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/goals/<int:goal_id>", "DELETE"): RouteDoc(
+        summary="Archive a goal",
+        description=(
+            "Archives a goal without touching its projects or commitments."
+        ),
+        tags=("plan",),
+        responses={
+            "204": {"description": "The operation succeeded."},
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/projects", "GET"): RouteDoc(
+        summary="List projects",
+        description=(
+            "Lists non-archived projects, optionally filtered by area or goal."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("List projects.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/plan/projects", "POST"): RouteDoc(
+        summary="Create a project",
+        description=(
+            "Creates a project in an area, optionally attached to a goal."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Create a project.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/projects/<int:project_id>", "PATCH"): RouteDoc(
+        summary="Update a project",
+        description=(
+            "Updates a project's title, description, status, dates or parent area/goal."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Update a project.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/projects/<int:project_id>", "DELETE"): RouteDoc(
+        summary="Archive a project",
+        description=(
+            "Archives a project without deleting its commitments."
+        ),
+        tags=("plan",),
+        responses={
+            "204": {"description": "The operation succeeded."},
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments", "GET"): RouteDoc(
+        summary="List commitments",
+        description=(
+            "Filtered, keyset-paginated commitment list. The Eisenhower quadrant is derived from importance × urgency, never stored."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("List commitments.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+        },
+    ),
+    ("/api/v1/plan/commitments", "POST"): RouteDoc(
+        summary="Capture a commitment",
+        description=(
+            "Title is the only required field: the item lands in the Inbox area. Due items also create pending in-app and email notices."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Capture a commitment.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>", "PATCH"): RouteDoc(
+        summary="Update a commitment",
+        description=(
+            "Updates any mutable field of a commitment and refreshes the search index."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Update a commitment.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>", "DELETE"): RouteDoc(
+        summary="Delete a commitment",
+        description=(
+            "Soft-deletes a commitment and removes it from the search index."
+        ),
+        tags=("plan",),
+        responses={
+            "204": {"description": "The operation succeeded."},
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/complete", "POST"): RouteDoc(
+        summary="Complete a commitment",
+        description=(
+            "Marks a one-off commitment done, or logs one occurrence of a recurring one."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Complete a commitment.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/reopen", "POST"): RouteDoc(
+        summary="Reopen a commitment",
+        description=(
+            "Returns a completed commitment to the todo state."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("Reopen a commitment.", {"type": "object"}),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/log", "POST"): RouteDoc(
+        summary="Log an occurrence",
+        description=(
+            "Records a habit/recurring occurrence as done, partial or skipped. A skipped log requires a reason."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Log an occurrence.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/reschedule", "POST"): RouteDoc(
+        summary="Reschedule a commitment",
+        description=(
+            "Changes the due date/time or scheduled date of a commitment."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Reschedule a commitment.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/dependencies", "GET"): RouteDoc(
+        summary="List dependencies",
+        description=(
+            "Returns outgoing dependencies and incoming blockers for a commitment."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("List dependencies.", {"type": "object"}),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/dependencies", "POST"): RouteDoc(
+        summary="Add a dependency",
+        description=(
+            "Adds a dependency after rejecting self-references and cycles."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Add a dependency.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+            "409": _error_response("Conflict with the current state."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/dependencies/<int:dep_id>", "DELETE"): RouteDoc(
+        summary="Remove a dependency",
+        description=(
+            "Removes one outgoing dependency by its id."
+        ),
+        tags=("plan",),
+        responses={
+            "204": {"description": "The operation succeeded."},
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/commitments/<int:commitment_id>/tags", "PUT"): RouteDoc(
+        summary="Set commitment tags",
+        description=(
+            "Replaces the tag set of a commitment with the supplied tag ids."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Set commitment tags.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/inbox", "GET"): RouteDoc(
+        summary="List the inbox",
+        description=(
+            "Captured items awaiting triage (status = inbox)."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("List the inbox.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+        },
+    ),
+    ("/api/v1/plan/inbox/<int:commitment_id>/triage", "POST"): RouteDoc(
+        summary="Triage an inbox item",
+        description=(
+            "Assigns meaning to a captured item (kind, area, goal, project, importance, urgency, due date) and moves it to todo."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Triage an inbox item.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/tags", "GET"): RouteDoc(
+        summary="List tags",
+        description=(
+            "All tags ordered by name."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("List tags.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/plan/tags", "POST"): RouteDoc(
+        summary="Create a tag",
+        description=(
+            "Creates a tag; names are unique."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Create a tag.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "409": _error_response("Conflict with the current state."),
+        },
+    ),
+    ("/api/v1/plan/habits/adherence", "GET"): RouteDoc(
+        summary="Habit adherence",
+        description=(
+            "Per-habit adherence, streak and skip reasons for a date window (defaults to the last seven days)."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("Habit adherence.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+        },
+    ),
+    ("/api/v1/plan/views/<view>", "GET"): RouteDoc(
+        summary="Plan view",
+        description=(
+            "Derived views: today, board (columns by status) or calendar (items in a date range)."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("Plan view.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/plan/study-items", "GET"): RouteDoc(
+        summary="Study union items",
+        description=(
+            "Study deadlines and exams unioned from grades.db at read time; they are never copied into life.db (D12)."
+        ),
+        tags=("plan",),
+        responses={
+            "200": _json_response("Study union items.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+        },
+    ),
+    ("/api/v1/plan/study-items/<path:ref>/complete", "POST"): RouteDoc(
+        summary="Complete a study item",
+        description=(
+            "Delegates completion back to the study domain, writing evidence into grades.db; idempotent (O5)."
+        ),
+        tags=("plan",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Complete a study item.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/system/modules", "GET"): RouteDoc(
+        summary="List modules",
+        description=(
+            "Module enablement state; disabling a module 404s its endpoints while keeping its data intact (D14)."
+        ),
+        tags=("system",),
+        responses={
+            "200": _json_response("List modules.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/system/modules/<name>", "PATCH"): RouteDoc(
+        summary="Toggle a module",
+        description=(
+            "Enables or disables a module, or changes its position."
+        ),
+        tags=("system",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Toggle a module.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/system/vocabularies", "GET"): RouteDoc(
+        summary="List vocabularies",
+        description=(
+            "Fixed-schema vocabularies (D11), optionally filtered by namespace."
+        ),
+        tags=("system",),
+        responses={
+            "200": _json_response("List vocabularies.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/system/vocabularies/<int:vocab_id>", "PATCH"): RouteDoc(
+        summary="Update a vocabulary entry",
+        description=(
+            "Changes the label, value, active flag or position of a vocabulary entry."
+        ),
+        tags=("system",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Update a vocabulary entry.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/system/sources", "GET"): RouteDoc(
+        summary="List sources",
+        description=(
+            "Integration sources, sync health and secret-free config/manual-fallback hints."
+        ),
+        tags=("system",),
+        responses={
+            "200": _json_response("List sources.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/system/sources/<int:source_id>", "PATCH"): RouteDoc(
+        summary="Enable or disable a source",
+        description=(
+            "Kill switch for one integration; a disabled source 409s on manual sync."
+        ),
+        tags=("system",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Updated source.", {"type": "object"}),
+            "400": _error_response("enabled must be a boolean."),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/system/sources/<int:source_id>/sync", "POST"): RouteDoc(
+        summary="Run a manual source sync",
+        description=(
+            "Runs the source adapter and records ok/skipped/error health; failures "
+            "degrade Today gracefully and keep the manual entry path available."
+        ),
+        tags=("system",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Source sync result.", {"type": "object"}),
+            "404": _error_response("The requested resource was not found."),
+            "409": _error_response("The source is disabled."),
+        },
+    ),
+    ("/api/v1/system/notifications", "GET"): RouteDoc(
+        summary="List notifications",
+        description=(
+            "In-app and email notices, optionally excluding already-read ones."
+        ),
+        tags=("system",),
+        responses={
+            "200": _json_response("List notifications.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/system/notifications/<int:notification_id>/read", "POST"): RouteDoc(
+        summary="Mark a notification read",
+        description=(
+            "Marks one notification as read (idempotent)."
+        ),
+        tags=("system",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Mark a notification read.", {"type": "object"}),
+            "404": _error_response("The requested resource was not found."),
+        },
+    ),
+    ("/api/v1/system/notifications/dispatch", "POST"): RouteDoc(
+        summary="Dispatch pending notices",
+        description=(
+            "Delivers pending email notices when SMTP is configured; reports sent/failed/skipped counts."
+        ),
+        tags=("system",),
+        request_body=_json_body({"type": "object"}),
+        responses={
+            "200": _json_response("Dispatch pending notices.", {"type": "object"}),
+        },
+    ),
+    ("/api/v1/system/search", "GET"): RouteDoc(
+        summary="Search",
+        description=(
+            "Full-text search with diacritic folding (`zkouska` matches `Zkouška`)."
+        ),
+        tags=("system",),
+        responses={
+            "200": _json_response("Search.", {"type": "object"}),
+            "400": _error_response("Invalid input or malformed body."),
+        },
+    ),
+    ("/api/v1/system/vault/status", "GET"): RouteDoc(
+        summary="Vault status",
+        description=(
+            "Reports journal paths and counts only; never returns journal content (design/10 §10.16)."
+        ),
+        tags=("system",),
+        responses={
+            "200": _json_response("Vault status.", {"type": "object"}),
+        },
+    ),
+
 }

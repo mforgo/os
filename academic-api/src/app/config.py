@@ -25,6 +25,12 @@ gates the APScheduler background thread the app factory starts
 (design/08 Phase 4 task 3). It is ON for the served app and OFF in
 :meth:`AppConfig.test_config`, so a test app never leaves a scheduler thread
 behind.
+
+Life OS settings (design/10) are sourced from ``OS_*`` variables, keeping the
+legacy ``ACADEMIC_API_*`` names untouched (D6): ``OS_JOURNAL_DIR``,
+``OS_JOURNAL_WRITE_DIR``, ``OS_AGE_RECIPIENT``, ``OS_AGE_IDENTITY``,
+``OS_SMTP_HOST``/``PORT``/``USER``/``PASSWORD`` and ``OS_NOTIFY_EMAIL``.
+Secrets (SMTP password, age identity) are env-sourced only, never committed.
 """
 
 from __future__ import annotations
@@ -127,6 +133,44 @@ class AppConfig:
     # relying on Tailscale-only app access.
     auth_mode_ack: str = ""
 
+    # --- Life OS (design/10, D6: new config uses OS_* names) -------------
+    # Filesystem vault is canonical for the Journal (D1). Reads come from
+    # OS_JOURNAL_DIR; the app may only WRITE under OS_JOURNAL_WRITE_DIR (D3).
+    journal_dir: Path | None = None
+    journal_write_dir: Path | None = None
+    # age encryption: a public recipient for backups, a private identity for
+    # restore. Backups fail loudly when a recipient is required but missing.
+    age_recipient: str = ""
+    age_identity: str = ""
+    # Email notification delivery (O6). All secret values are env-sourced.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    notify_email: str = ""
+    # Medical records stay hidden by default (design/10 D8): encrypted export
+    # delivery is not implemented yet, so the API 404s unless this flag is on.
+    medical_enabled: bool = False
+    # Optional step-up re-auth for sensitive endpoints (design/10 §10.27):
+    # 0 (default) = off, N > 0 = money/body-medical requests need a login within
+    # the last N minutes. Only meaningful in gate mode (PIN/TOTP configured);
+    # presence mode has no app-level factor to step up and ignores this value.
+    reauth_minutes: int = 0
+
+    def __post_init__(self) -> None:
+        """Medical records need an age recipient before they can be enabled (D8).
+
+        Encrypted export delivery is not implemented yet; enabling medical
+        without a recipient would create data that cannot be backed up safely.
+        Fail at config load rather than silently exposing an unrecoverable store.
+        """
+        if self.medical_enabled and not self.age_recipient.strip():
+            raise ValueError(
+                "OS_MEDICAL_ENABLED=1 requires OS_AGE_RECIPIENT for encrypted backups"
+            )
+        if self.reauth_minutes < 0 or self.reauth_minutes > 1440:
+            raise ValueError("OS_REAUTH_MINUTES must be 0 (off) or 1..1440")
+
     @classmethod
     def from_env(cls) -> AppConfig:
         """Build config from `ACADEMIC_API_*` / feature-flag env vars."""
@@ -160,6 +204,25 @@ class AppConfig:
                 "FSRSX_INTERLEAVE_WITH_SIBLINGS", False
             ),
             auth_mode_ack=(os.environ.get("ACADEMIC_API_AUTH_MODE_ACK") or "").strip().lower(),
+            journal_dir=(
+                Path(os.environ["OS_JOURNAL_DIR"])
+                if os.environ.get("OS_JOURNAL_DIR")
+                else None
+            ),
+            journal_write_dir=(
+                Path(os.environ["OS_JOURNAL_WRITE_DIR"])
+                if os.environ.get("OS_JOURNAL_WRITE_DIR")
+                else None
+            ),
+            age_recipient=os.environ.get("OS_AGE_RECIPIENT", "").strip(),
+            age_identity=os.environ.get("OS_AGE_IDENTITY", "").strip(),
+            smtp_host=os.environ.get("OS_SMTP_HOST", "").strip(),
+            smtp_port=int(os.environ.get("OS_SMTP_PORT") or "587"),
+            smtp_user=os.environ.get("OS_SMTP_USER", "").strip(),
+            smtp_password=os.environ.get("OS_SMTP_PASSWORD", ""),
+            notify_email=os.environ.get("OS_NOTIFY_EMAIL", "").strip(),
+            medical_enabled=_env_bool("OS_MEDICAL_ENABLED", False),
+            reauth_minutes=int(os.environ.get("OS_REAUTH_MINUTES") or "0"),
         )
 
     @classmethod
@@ -208,4 +271,6 @@ class AppConfig:
             "auth_mode": "presence" if not (self.pin or self.totp_secret) else "gate",
             "auth_mode_ack": self.auth_mode_ack,
             "session_secret_configured": bool(self.session_secret),
+            "medical_enabled": self.medical_enabled,
+            "reauth_minutes": self.reauth_minutes,
         }

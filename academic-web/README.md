@@ -30,9 +30,11 @@ No credentials are compiled into the bundle.
 | `#/decks` | Create, rename, delete decks; unfiled cards |
 | `#/cards` | Search/filter, paginate, create/edit/delete cards |
 | `#/import` | `.apkg` upload, merge results, attachments |
-| `#/mff` | ReCodEx sync, SIS grade import, scholarship calculator |
+| `#/mff` | ReCodEx sync, Postal Owl sync + topics, SIS grade import, scholarship calculator |
 | `#/analytics` | Date-range retention, ratings, FSRS state mix, deck metrics |
 | `#/export` | Create/download archives and inspect manifest file hashes |
+| `#/study` | Per-course study overview: component status, assignments, manual entries, thresholds |
+| `#/skills` | Math skill tree: branch DAG, gate progress, problem checklist, focused per-problem solving window with imported statement text, published solution panel and checkpoints |
 | `#/admin` | Health/readiness, runtime flags, job runs and logs |
 
 ## Local development
@@ -68,6 +70,34 @@ With no PIN/TOTP configured it runs in presence mode; the login screen's
 | `npm run build` | Production bundle in `dist/` |
 | `npm run preview` | Preview the production bundle on port 4173 |
 | `npm run e2e` | Playwright smoke tests (API must be reachable) |
+
+### Running E2E on this server
+
+`npm` is not on PATH here and the checked-in `node_modules` holds Alpine/musl
+Rollup binaries, so run Playwright in its own (glibc) image with a clean install
+and host networking — `--network host` lets the dev server's `/api` proxy reach
+the live API on `127.0.0.1:8080`:
+
+```sh
+docker run --rm --network host \
+  -v "$PWD:/src:ro" \
+  -e E2E_API_URL=http://127.0.0.1:8080 \
+  mcr.microsoft.com/playwright:v1.64.1-noble \
+  sh -c 'mkdir -p /app && cd /src && tar --exclude=node_modules --exclude=.git -cf - . | (cd /app && tar -xf -) && cd /app && npm ci --no-audit --no-fund && npm run e2e'
+```
+
+The smoke navigates every primary view (including the Life OS domains,
+Integrace · Sources, Týdenní review and Hledání · Search), uses exact link names
+so `Review` is not ambiguous with `Týdenní review · Weekly`, and asserts no page
+errors or HTTP 5xx. A second spec covers design/10 §10.25 capture → complete →
+search: it captures a task through the Plan UI, completes it, verifies `done`
+via the API, finds it through Hledání · Search, and deletes the test task in
+`finally`. A third spec covers the T3/P7 month views: it opens Time → Měsíc ·
+Month, steps to the next month and drills into a day, then opens Plan →
+Kalendar · Calendar and asserts both 42-cell grids render. A fourth spec covers
+T7: it creates a due task through the API, opens Čas · Time, clicks Suggest in
+the daily-plan panel, schedules the task with one click and verifies
+`scheduled_date` before deleting the task.
 
 ## Production container
 

@@ -52,6 +52,13 @@ def column_names(conn: sqlite3.Connection, table: str) -> set[str]:
     return {row[1] for row in rows}
 
 
+def index_names(conn: sqlite3.Connection) -> set[str]:
+    rows: list[tuple[str]] = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'index'"
+    ).fetchall()
+    return {row[0] for row in rows}
+
+
 def test_registry_covers_all_databases() -> None:
     assert set(MIGRATIONS) == set(DB_NAMES)
     for name, migrations in MIGRATIONS.items():
@@ -178,6 +185,22 @@ EXPECTED_TABLES: dict[str, set[str]] = {
 def test_expected_tables_exist(tmp_path: Path, name: str) -> None:
     conn = migrated(tmp_path, name)
     assert EXPECTED_TABLES[name] <= table_names(conn)
+    conn.close()
+
+
+def test_life_deadline_index_is_applied(tmp_path: Path) -> None:
+    """Phase H: the Today/weekly deadline window must use a covering index."""
+    conn = migrated(tmp_path, "life")
+    assert "idx_commitments_deleted_due" in index_names(conn)
+    plan = " | ".join(
+        row[3] for row in conn.execute(
+            "EXPLAIN QUERY PLAN SELECT * FROM commitments "
+            "WHERE deleted_at IS NULL AND status NOT IN ('done','cancelled') "
+            "AND due_date BETWEEN ? AND ? ORDER BY due_date",
+            ("2026-01-01", "2026-12-31"),
+        )
+    )
+    assert "idx_commitments_deleted_due" in plan
     conn.close()
 
 
@@ -460,7 +483,10 @@ def test_meta_v2_database_upgrades_to_v4(
     assert "solution" not in column_names(conn, "skill_problems")
 
     monkeypatch.setitem(MIGRATIONS, "meta", meta_schema.MIGRATIONS)
-    assert apply_migrations(conn, "meta") == [3, 4, 5]
+    # Master adds meta v5 (scheduler_sessions); Life OS adds v6
+    # (modules/vocabularies/sources/search) on top of the academic v4 skill
+    # schema (design/10 §10.6).
+    assert apply_migrations(conn, "meta") == [3, 4, 5, 6]
     assert "statement" in column_names(conn, "skill_problems")
     assert {"solution", "solution_provenance", "solution_source"} <= set(
         column_names(conn, "skill_problems")
@@ -480,7 +506,7 @@ def test_meta_v3_database_upgrades_to_v4(
     assert "solution" not in column_names(conn, "skill_problems")
 
     monkeypatch.setitem(MIGRATIONS, "meta", meta_schema.MIGRATIONS)
-    assert apply_migrations(conn, "meta") == [4, 5]
+    assert apply_migrations(conn, "meta") == [4, 5, 6]
     assert {"solution", "solution_provenance", "solution_source"} <= set(
         column_names(conn, "skill_problems")
     )

@@ -1,6 +1,6 @@
 [Unit]
 Description=Run Academic OS bisync periodically
-Documentation=file:%h/mffuk/os/sync-ops/README.md
+Documentation=file:%h/os/sync-ops/README.md
 
 [Timer]
 # Default 15m matches BISYNC_INTERVAL_MIN=15. systemd timers cannot expand

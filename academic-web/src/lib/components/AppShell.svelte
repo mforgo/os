@@ -1,15 +1,52 @@
 <script lang="ts">
   import type { ComponentProps, Snippet } from 'svelte';
-  import { navItems } from '../router.svelte';
+  import { onMount } from 'svelte';
+  import { api } from '../api';
+  import { navGroups, type RouteName } from '../router.svelte';
   import Icon from './Icon.svelte';
 
   let { currentPath, children }: { currentPath: string; children: Snippet } = $props();
 
-  const workspaceItems = $derived(navItems.filter((item) => item.group === 'workspace'));
-  const manageItems = $derived(navItems.filter((item) => item.group === 'manage'));
+  /** Nav items mapped to togglable Life OS modules (design/10 §10.23). */
+  const moduleForRoute: Partial<Record<RouteName, string>> = {
+    plan: 'plan',
+    time: 'time',
+    money: 'money',
+    body: 'body',
+    mind: 'mind',
+    life: 'life',
+    study: 'study',
+  };
+
+  let enabled = $state<Record<string, boolean>>({});
+
+  onMount(() => {
+    void api
+      .listModules()
+      .then((response) => {
+        enabled = Object.fromEntries(response.modules.map((module) => [module.name, module.enabled]));
+      })
+      .catch(() => {
+        // Leave the nav intact when the platform API is unavailable: a failed
+        // status fetch must never hide working domains.
+      });
+  });
+
+  const visibleGroups = $derived(
+    navGroups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => {
+          const module = moduleForRoute[item.route];
+          return !module || enabled[module] !== false;
+        }),
+      }))
+      .filter((group) => group.items.length > 0),
+  );
+  const visibleNavItems = $derived(visibleGroups.map((group) => group.items[0]));
 
   function isActive(path: string): boolean {
-    if (path === '/') return currentPath === '/' || currentPath === '/dashboard';
+    if (path === '/today') return currentPath === '/' || currentPath === '/today';
     return currentPath === path || currentPath.startsWith(`${path}/`);
   }
 </script>
@@ -24,25 +61,18 @@
       </span>
     </a>
 
-    <nav class="sidebar-nav" aria-label="Primary">
-      <div class="nav-group">
-        <span class="nav-label">Workspace</span>
-        {#each workspaceItems as item}
-          <a class="nav-link" class:active={isActive(item.path)} href={`#${item.path}`}>
-            <Icon name={item.icon as ComponentProps<typeof Icon>['name']} size={17} class="nav-icon" />
-            <span>{item.label}</span>
-          </a>
-        {/each}
-      </div>
-      <div class="nav-group">
-        <span class="nav-label">Manage</span>
-        {#each manageItems as item}
-          <a class="nav-link" class:active={isActive(item.path)} href={`#${item.path}`}>
-            <Icon name={item.icon as ComponentProps<typeof Icon>['name']} size={17} class="nav-icon" />
-            <span>{item.label}</span>
-          </a>
-        {/each}
-      </div>
+    <nav class="nav-scroll" aria-label="Primary">
+      {#each visibleGroups as group}
+        <div class="nav-group">
+          <span class="nav-label">{group.label}</span>
+          {#each group.items as item}
+            <a class="nav-link" class:active={isActive(item.path)} href={`#${item.path}`}>
+              <Icon name={item.icon as ComponentProps<typeof Icon>['name']} size={17} class="nav-icon" />
+              <span>{item.label}</span>
+            </a>
+          {/each}
+        </div>
+      {/each}
     </nav>
 
     <div class="sidebar-footer">
@@ -76,7 +106,7 @@
       </a>
     </header>
     <nav class="mobile-nav" aria-label="Primary mobile">
-      {#each navItems as item}
+      {#each visibleNavItems as item (item.path)}
         <a class:active={isActive(item.path)} href={`#${item.path}`}>{item.label}</a>
       {/each}
     </nav>
@@ -87,3 +117,21 @@
     </main>
   </div>
 </div>
+
+<style>
+  /* Nine Life OS nav groups need more vertical room than the old two-group
+     sidebar: keep the brand and footer pinned and scroll the links only. */
+  .nav-scroll {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .nav-group:first-child .nav-label {
+    margin-top: 0.2rem;
+  }
+</style>

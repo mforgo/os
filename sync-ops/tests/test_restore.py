@@ -19,6 +19,8 @@ def _env():
         "BACKUP_LOCAL_DIR",
         "BACKUP_RETENTION_DAYS",
         "ACADEMIC_API_DATA_DIR",
+        "OS_AGE_RECIPIENT",
+        "OS_AGE_IDENTITY",
     ):
         env.pop(name, None)
     return env

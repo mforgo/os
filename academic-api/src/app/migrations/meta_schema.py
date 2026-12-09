@@ -148,14 +148,168 @@ CREATE TABLE skill_checkpoints (
 """
 
 _SCHEDULER_SESSIONS_SCHEMA = f"""\
-CREATE TABLE scheduler_sessions (
+CREATE TABLE IF NOT EXISTS scheduler_sessions (
     session_id    TEXT PRIMARY KEY,
     created_at    TEXT NOT NULL DEFAULT ({_NOW}),
     updated_at    TEXT NOT NULL DEFAULT ({_NOW}),
     payload       TEXT NOT NULL DEFAULT '{{}}'
 );
 
-CREATE INDEX idx_scheduler_sessions_created ON scheduler_sessions(created_at);
+CREATE INDEX IF NOT EXISTS idx_scheduler_sessions_created ON scheduler_sessions(created_at);
+"""
+
+# Life OS platform tables (design/10 §10.13). Module toggles, editable
+# vocabularies, integration sources, notifications and metadata-only search.
+# The FTS index is maintained explicitly by app.system.search (no triggers:
+# the migration runner splits scripts on ';', which trigger bodies contain).
+# ``unicode61 remove_diacritics 2`` makes "zkouska" match "zkouška" (C7).
+_PLATFORM_SCHEMA = f"""\
+CREATE TABLE IF NOT EXISTS modules (
+    name         TEXT PRIMARY KEY,
+    enabled      INTEGER NOT NULL DEFAULT 1,
+    experimental INTEGER NOT NULL DEFAULT 0,
+    position     INTEGER NOT NULL DEFAULT 0,
+    config_json  TEXT NOT NULL DEFAULT '{{}}',
+    updated_at   TEXT NOT NULL DEFAULT ({_NOW})
+);
+
+CREATE TABLE IF NOT EXISTS vocabularies (
+    id        INTEGER PRIMARY KEY,
+    namespace TEXT NOT NULL,
+    value     TEXT NOT NULL,
+    label     TEXT,
+    position  INTEGER NOT NULL DEFAULT 0,
+    active    INTEGER NOT NULL DEFAULT 1,
+    meta_json TEXT NOT NULL DEFAULT '{{}}',
+    UNIQUE (namespace, value)
+);
+
+CREATE INDEX IF NOT EXISTS idx_vocab_namespace ON vocabularies(namespace, position);
+
+CREATE TABLE IF NOT EXISTS sources (
+    id           INTEGER PRIMARY KEY,
+    kind         TEXT NOT NULL,
+    name         TEXT NOT NULL UNIQUE,
+    enabled      INTEGER NOT NULL DEFAULT 0,
+    config_json  TEXT NOT NULL DEFAULT '{{}}',
+    secret_ref   TEXT,
+    status       TEXT NOT NULL DEFAULT 'disabled',
+    last_sync_at TEXT,
+    last_error   TEXT,
+    created_at   TEXT NOT NULL DEFAULT ({_NOW}),
+    updated_at   TEXT NOT NULL DEFAULT ({_NOW})
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id            INTEGER PRIMARY KEY,
+    kind          TEXT NOT NULL,
+    title         TEXT NOT NULL,
+    body          TEXT NOT NULL DEFAULT '',
+    entity_type   TEXT,
+    entity_id     INTEGER,
+    scheduled_for TEXT,
+    sent_at       TEXT,
+    read_at       TEXT,
+    channel       TEXT NOT NULL DEFAULT 'inapp',
+    status        TEXT NOT NULL DEFAULT 'pending',
+    created_at    TEXT NOT NULL DEFAULT ({_NOW})
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_status ON notifications(status, scheduled_for);
+
+CREATE TABLE IF NOT EXISTS search_docs (
+    id          INTEGER PRIMARY KEY,
+    entity_type TEXT NOT NULL,
+    entity_id   INTEGER NOT NULL,
+    title       TEXT NOT NULL DEFAULT '',
+    body        TEXT NOT NULL DEFAULT '',
+    updated_at  TEXT NOT NULL DEFAULT ({_NOW}),
+    UNIQUE (entity_type, entity_id)
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(
+    title,
+    body,
+    content='search_docs',
+    content_rowid='id',
+    tokenize='unicode61 remove_diacritics 2'
+);
+"""
+
+# Module toggles are structural defaults (design/10 §10.13). Medical ships
+# disabled until age-encrypted backups are configured (D8).
+_MODULE_SEED = """\
+INSERT OR IGNORE INTO modules (name, enabled, experimental, position) VALUES
+    ('plan', 1, 0, 0),
+    ('time', 1, 0, 1),
+    ('money', 1, 0, 2),
+    ('body', 1, 0, 3),
+    ('mind', 1, 0, 4),
+    ('life', 1, 0, 5),
+    ('study', 1, 0, 6),
+    ('system', 1, 0, 7),
+    ('medical', 0, 1, 8);
+"""
+
+_VOCAB_SEED = """\
+INSERT OR IGNORE INTO vocabularies (namespace, value, label, position) VALUES
+    ('commitment_kind', 'task', 'Task', 0),
+    ('commitment_kind', 'habit', 'Habit', 1),
+    ('commitment_kind', 'deadline', 'Deadline', 2),
+    ('commitment_kind', 'chore', 'Chore', 3),
+    ('commitment_kind', 'renewal', 'Renewal', 4),
+    ('commitment_kind', 'errand', 'Errand', 5),
+    ('commitment_status', 'inbox', 'Inbox', 0),
+    ('commitment_status', 'todo', 'Todo', 1),
+    ('commitment_status', 'doing', 'Doing', 2),
+    ('commitment_status', 'waiting', 'Waiting', 3),
+    ('commitment_status', 'done', 'Done', 4),
+    ('commitment_status', 'cancelled', 'Cancelled', 5),
+    ('measurement_kind', 'sleep', 'Sleep', 0),
+    ('measurement_kind', 'mood', 'Mood', 1),
+    ('measurement_kind', 'energy', 'Energy', 2),
+    ('measurement_kind', 'weight', 'Weight', 3),
+    ('measurement_kind', 'steps', 'Steps', 4),
+    ('measurement_kind', 'resting_hr', 'Resting HR', 5),
+    ('measurement_kind', 'hrv', 'HRV', 6),
+    ('measurement_kind', 'blood_pressure', 'Blood pressure', 7),
+    ('reading_kind', 'book', 'Book', 0),
+    ('reading_kind', 'paper', 'Paper', 1),
+    ('reading_kind', 'course', 'Course', 2),
+    ('reading_kind', 'podcast', 'Podcast', 3),
+    ('account_kind', 'checking', 'Checking', 0),
+    ('account_kind', 'savings', 'Savings', 1),
+    ('account_kind', 'cash', 'Cash', 2),
+    ('account_kind', 'credit', 'Credit', 3),
+    ('account_kind', 'investment', 'Investment', 4),
+    ('contact_relation', 'family', 'Family', 0),
+    ('contact_relation', 'friend', 'Friend', 1),
+    ('contact_relation', 'colleague', 'Colleague', 2),
+    ('document_kind', 'id', 'ID', 0),
+    ('document_kind', 'passport', 'Passport', 1),
+    ('document_kind', 'insurance', 'Insurance', 2),
+    ('document_kind', 'contract', 'Contract', 3),
+    ('document_kind', 'warranty', 'Warranty', 4),
+    ('workout_kind', 'judo', 'Judo', 0),
+    ('workout_kind', 'run', 'Run', 1),
+    ('workout_kind', 'bike', 'Bike', 2),
+    ('workout_kind', 'swim', 'Swim', 3),
+    ('workout_kind', 'strength', 'Strength', 4),
+    ('workout_kind', 'walk', 'Walk', 5);
+"""
+
+_SOURCE_SEED = """\
+INSERT OR IGNORE INTO sources (kind, name, enabled) VALUES
+    ('google_calendar', 'Google Calendar', 0),
+    ('gmail', 'Gmail', 0),
+    ('george_email', 'George email notices', 0),
+    ('psd2', 'PSD2 aggregator', 0),
+    ('fitbit', 'Fitbit Air', 0),
+    ('strava', 'Strava', 0),
+    ('sis', 'SIS', 0),
+    ('moodle', 'Moodle', 0),
+    ('owl', 'OWL', 0),
+    ('owncloud', 'ownCloud CalDAV', 0);
 """
 
 MIGRATIONS: tuple[Migration, ...] = (
@@ -191,5 +345,16 @@ MIGRATIONS: tuple[Migration, ...] = (
         version=5,
         name="scheduler_sessions",
         up=lambda conn: run_script(conn, _SCHEDULER_SESSIONS_SCHEMA),
+    ),
+    Migration(
+        version=6,
+        name="life_os_platform",
+        up=lambda conn: run_script(
+            conn,
+            _PLATFORM_SCHEMA
+            + _MODULE_SEED
+            + _VOCAB_SEED
+            + _SOURCE_SEED,
+        ),
     ),
 )

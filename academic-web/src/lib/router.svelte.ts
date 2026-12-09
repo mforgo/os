@@ -1,4 +1,27 @@
 export type RouteName =
+  | 'today'
+  | 'weekly-review'
+  | 'plan'
+  | 'calendar'
+  | 'time'
+  | 'money'
+  | 'money-transactions'
+  | 'money-budgets'
+  | 'money-subscriptions'
+  | 'money-insights'
+  | 'body'
+  | 'body-measurements'
+  | 'body-workouts'
+  | 'body-nutrition'
+  | 'mind'
+  | 'mind-journal'
+  | 'mind-reading'
+  | 'mind-learning'
+  | 'life'
+  | 'life-contacts'
+  | 'life-documents'
+  | 'life-inventory'
+  | 'life-maintenance'
   | 'dashboard'
   | 'study'
   | 'skills'
@@ -6,11 +29,15 @@ export type RouteName =
   | 'review'
   | 'decks'
   | 'cards'
+  | 'analytics'
+  | 'study'
+  | 'skills'
   | 'import'
   | 'mff'
-  | 'analytics'
   | 'export'
   | 'admin'
+  | 'sources'
+  | 'search'
   | 'not-found';
 
 export interface Route {
@@ -20,7 +47,33 @@ export interface Route {
 }
 
 const ROUTES: Record<string, RouteName> = {
-  '/': 'dashboard',
+  '/': 'today',
+  '/today': 'today',
+  '/weekly-review': 'weekly-review',
+  '/plan': 'plan',
+  '/calendar': 'calendar',
+  '/calendar/week': 'calendar',
+  '/calendar/month': 'calendar',
+  '/calendar/day': 'calendar',
+  '/time': 'time',
+  '/money': 'money',
+  '/money/transactions': 'money-transactions',
+  '/money/budgets': 'money-budgets',
+  '/money/subscriptions': 'money-subscriptions',
+  '/money/insights': 'money-insights',
+  '/body': 'body',
+  '/body/measurements': 'body-measurements',
+  '/body/workouts': 'body-workouts',
+  '/body/nutrition': 'body-nutrition',
+  '/mind': 'mind',
+  '/mind/journal': 'mind-journal',
+  '/mind/reading': 'mind-reading',
+  '/mind/learning': 'mind-learning',
+  '/life': 'life',
+  '/life/contacts': 'life-contacts',
+  '/life/documents': 'life-documents',
+  '/life/inventory': 'life-inventory',
+  '/life/maintenance': 'life-maintenance',
   '/dashboard': 'dashboard',
   '/study': 'study',
   '/skills': 'skills',
@@ -28,11 +81,15 @@ const ROUTES: Record<string, RouteName> = {
   '/review': 'review',
   '/decks': 'decks',
   '/cards': 'cards',
+  '/analytics': 'analytics',
+  '/study': 'study',
+  '/skills': 'skills',
   '/import': 'import',
   '/mff': 'mff',
-  '/analytics': 'analytics',
   '/export': 'export',
   '/admin': 'admin',
+  '/sources': 'sources',
+  '/search': 'search',
 };
 
 function parseHash(hash: string): Route {
@@ -79,20 +136,88 @@ export interface NavItem {
   label: string;
   route: RouteName;
   icon: string;
-  group: 'workspace' | 'manage';
 }
 
-export const navItems: NavItem[] = [
-  { path: '/', label: 'Overview', route: 'dashboard', icon: 'home', group: 'workspace' },
-  { path: '/study', label: 'Study', route: 'study', icon: 'spark', group: 'workspace' },
-  { path: '/skills', label: 'Skills', route: 'skills', icon: 'award', group: 'workspace' },
-  { path: '/judo', label: 'Judo', route: 'judo', icon: 'flame', group: 'workspace' },
-  { path: '/review', label: 'Review', route: 'review', icon: 'layers', group: 'workspace' },
-  { path: '/decks', label: 'Decks', route: 'decks', icon: 'stack', group: 'workspace' },
-  { path: '/cards', label: 'Cards', route: 'cards', icon: 'cards', group: 'workspace' },
-  { path: '/analytics', label: 'Analytics', route: 'analytics', icon: 'chart', group: 'workspace' },
-  { path: '/import', label: 'Import', route: 'import', icon: 'upload', group: 'manage' },
-  { path: '/mff', label: 'MFF', route: 'mff', icon: 'school', group: 'manage' },
-  { path: '/export', label: 'Export', route: 'export', icon: 'archive', group: 'manage' },
-  { path: '/admin', label: 'Admin', route: 'admin', icon: 'settings', group: 'manage' },
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+/**
+ * Life OS navigation (design/10 §10.17): Today · Plan · Time · Money · Body ·
+ * Mind · Life · Study · System. Study and System keep the existing academic
+ * views; Time and Money ship in Phases B/C, Body in Phase D, Mind in Phase E
+ * and Life in Phase F. Czech labels are used where they read naturally.
+ */
+export const navGroups: NavGroup[] = [
+  {
+    label: 'Today',
+    items: [
+      { path: '/today', label: 'Today · Dnes', route: 'today', icon: 'spark' },
+      { path: '/weekly-review', label: 'Týdenní review · Weekly', route: 'weekly-review', icon: 'calendar' },
+    ],
+  },
+  { label: 'Plan', items: [{ path: '/plan', label: 'Plán', route: 'plan', icon: 'check' }] },
+  {
+    label: 'Time',
+    items: [
+      { path: '/time', label: 'Čas', route: 'time', icon: 'clock' },
+      { path: '/calendar', label: 'Kalendář', route: 'calendar', icon: 'calendar' },
+    ],
+  },
+  { label: 'Money', items: [{ path: '/money', label: 'Peníze', route: 'money', icon: 'calculator' }] },
+  {
+    label: 'Body',
+    items: [
+      { path: '/body', label: 'Tělo · Body', route: 'body', icon: 'flame' },
+      { path: '/body/measurements', label: 'Měření', route: 'body-measurements', icon: 'chart' },
+      { path: '/body/workouts', label: 'Tréninky', route: 'body-workouts', icon: 'award' },
+      { path: '/body/nutrition', label: 'Výživa', route: 'body-nutrition', icon: 'layers' },
+    ],
+  },
+  {
+    label: 'Mind',
+    items: [
+      { path: '/mind', label: 'Mysl · Mind', route: 'mind', icon: 'book' },
+      { path: '/mind/journal', label: 'Deník · Journal', route: 'mind-journal', icon: 'file' },
+      { path: '/mind/reading', label: 'Čtení · Reading', route: 'mind-reading', icon: 'book' },
+      { path: '/mind/learning', label: 'Učení · Learning', route: 'mind-learning', icon: 'graduation' },
+    ],
+  },
+  {
+    label: 'Life',
+    items: [
+      { path: '/life', label: 'Život · Life', route: 'life', icon: 'layers' },
+      { path: '/life/contacts', label: 'Kontakty · Contacts', route: 'life-contacts', icon: 'history' },
+      { path: '/life/documents', label: 'Doklady · Documents', route: 'life-documents', icon: 'file' },
+      { path: '/life/inventory', label: 'Majetek · Inventory', route: 'life-inventory', icon: 'archive' },
+      { path: '/life/maintenance', label: 'Údržba · Maintenance', route: 'life-maintenance', icon: 'clock' },
+    ],
+  },
+  {
+    label: 'Study',
+    items: [
+      { path: '/study', label: 'Studium', route: 'study', icon: 'graduation' },
+      { path: '/review', label: 'Review', route: 'review', icon: 'layers' },
+      { path: '/decks', label: 'Decks', route: 'decks', icon: 'stack' },
+      { path: '/cards', label: 'Cards', route: 'cards', icon: 'cards' },
+      { path: '/skills', label: 'Skills', route: 'skills', icon: 'tree' },
+      { path: '/judo', label: 'Judo', route: 'judo', icon: 'flame' },
+      { path: '/analytics', label: 'Analytics', route: 'analytics', icon: 'chart' },
+      { path: '/mff', label: 'MFF', route: 'mff', icon: 'school' },
+    ],
+  },
+  {
+    label: 'System',
+    items: [
+      { path: '/import', label: 'Import', route: 'import', icon: 'upload' },
+      { path: '/export', label: 'Export', route: 'export', icon: 'archive' },
+      { path: '/search', label: 'Hledání · Search', route: 'search', icon: 'search' },
+      { path: '/sources', label: 'Integrace · Sources', route: 'sources', icon: 'link' },
+      { path: '/admin', label: 'Admin', route: 'admin', icon: 'settings' },
+    ],
+  },
 ];
+
+/** Top-level destinations used by the mobile nav strip (one per group). */
+export const navItems: NavItem[] = navGroups.map((group) => group.items[0]);

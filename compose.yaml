@@ -67,10 +67,41 @@ services:
       TAILSCALE_ONLY: "true"
       SIS_ENABLED: "${SIS_ENABLED:-false}"
       SIS_AUTOMATION: "${SIS_AUTOMATION:-false}"
+      # Life OS (design/10): journal is a filesystem vault (D1). Reads come
+      # from /vault/Journal; the app may only WRITE under /vault/Journal/_system
+      # (D3). New config uses OS_* names (D6).
+      OS_JOURNAL_DIR: /vault/Journal
+      OS_JOURNAL_WRITE_DIR: /vault/Journal/_system
+      OS_AGE_RECIPIENT: "${OS_AGE_RECIPIENT:-}"
+      OS_SMTP_HOST: "${OS_SMTP_HOST:-}"
+      OS_SMTP_PORT: "${OS_SMTP_PORT:-587}"
+      OS_SMTP_USER: "${OS_SMTP_USER:-}"
+      OS_SMTP_PASSWORD: "${OS_SMTP_PASSWORD:-}"
+      OS_NOTIFY_EMAIL: "${OS_NOTIFY_EMAIL:-}"
+      OS_FINANCE_IMPORT_DIR: "${OS_FINANCE_IMPORT_DIR:-}"
+      OS_FINANCE_EMAIL_DIR: "${OS_FINANCE_EMAIL_DIR:-}"
+      OS_FINANCE_DEFAULT_ACCOUNT_ID: "${OS_FINANCE_DEFAULT_ACCOUNT_ID:-}"
+      OS_FINANCE_IMPORT_PROFILE_ID: "${OS_FINANCE_IMPORT_PROFILE_ID:-}"
+      OS_MEDICAL_ENABLED: "${OS_MEDICAL_ENABLED:-0}"
+      OS_REAUTH_MINUTES: "${OS_REAUTH_MINUTES:-0}"
+      # Phase G integration credentials — env only, never in git. Manual source
+      # sync runs in this (api) container; unconfigured sources report skipped.
+      OS_GMAIL_IMAP_USER: "${OS_GMAIL_IMAP_USER:-}"
+      OS_GMAIL_IMAP_PASSWORD: "${OS_GMAIL_IMAP_PASSWORD:-}"
+      OS_GMAIL_IMAP_HOST: "${OS_GMAIL_IMAP_HOST:-imap.gmail.com}"
+      OS_FITBIT_TOKEN: "${OS_FITBIT_TOKEN:-}"
+      OS_FITBIT_USER_ID: "${OS_FITBIT_USER_ID:-}"
+      OS_STRAVA_TOKEN: "${OS_STRAVA_TOKEN:-}"
+      OS_OWNCLOUD_ICS_URL: "${OS_OWNCLOUD_ICS_URL:-}"
+      OWL_ACCESS_KEY: "${OWL_ACCESS_KEY:-}"
+      OWL_SESSION_COOKIE: "${OWL_SESSION_COOKIE:-}"
     volumes:
       - ./data:/app/data
       - "${HOME}/Vault:/vault:ro"
       - "${HOME}/Vault/AcademicOS:/vault/AcademicOS:rw"
+      # Journal read-only, except the app-owned _system subtree (path guard).
+      - "${HOME}/Vault/Journal:/vault/Journal:ro"
+      - "${HOME}/Vault/Journal/_system:/vault/Journal/_system:rw"
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
@@ -149,9 +180,38 @@ services:
       TAILSCALE_ONLY: "true"
       SIS_ENABLED: "${SIS_ENABLED:-false}"
       SIS_AUTOMATION: "${SIS_AUTOMATION:-false}"
+      # Life OS (design/10): notification dispatch + journal system notes may
+      # run from the scheduler, so the worker needs the same journal paths.
+      OS_JOURNAL_DIR: /vault/Journal
+      OS_JOURNAL_WRITE_DIR: /vault/Journal/_system
+      OS_AGE_RECIPIENT: "${OS_AGE_RECIPIENT:-}"
+      OS_SMTP_HOST: "${OS_SMTP_HOST:-}"
+      OS_SMTP_PORT: "${OS_SMTP_PORT:-587}"
+      OS_SMTP_USER: "${OS_SMTP_USER:-}"
+      OS_SMTP_PASSWORD: "${OS_SMTP_PASSWORD:-}"
+      OS_NOTIFY_EMAIL: "${OS_NOTIFY_EMAIL:-}"
+      OS_FINANCE_IMPORT_DIR: "${OS_FINANCE_IMPORT_DIR:-}"
+      OS_FINANCE_EMAIL_DIR: "${OS_FINANCE_EMAIL_DIR:-}"
+      OS_FINANCE_DEFAULT_ACCOUNT_ID: "${OS_FINANCE_DEFAULT_ACCOUNT_ID:-}"
+      OS_FINANCE_IMPORT_PROFILE_ID: "${OS_FINANCE_IMPORT_PROFILE_ID:-}"
+      OS_MEDICAL_ENABLED: "${OS_MEDICAL_ENABLED:-0}"
+      OS_REAUTH_MINUTES: "${OS_REAUTH_MINUTES:-0}"
+      # Phase G integration credentials — env only, never in git (kept in sync
+      # with the api service so scheduled source syncs can be added later).
+      OS_GMAIL_IMAP_USER: "${OS_GMAIL_IMAP_USER:-}"
+      OS_GMAIL_IMAP_PASSWORD: "${OS_GMAIL_IMAP_PASSWORD:-}"
+      OS_GMAIL_IMAP_HOST: "${OS_GMAIL_IMAP_HOST:-imap.gmail.com}"
+      OS_FITBIT_TOKEN: "${OS_FITBIT_TOKEN:-}"
+      OS_FITBIT_USER_ID: "${OS_FITBIT_USER_ID:-}"
+      OS_STRAVA_TOKEN: "${OS_STRAVA_TOKEN:-}"
+      OS_OWNCLOUD_ICS_URL: "${OS_OWNCLOUD_ICS_URL:-}"
+      OWL_ACCESS_KEY: "${OWL_ACCESS_KEY:-}"
+      OWL_SESSION_COOKIE: "${OWL_SESSION_COOKIE:-}"
     volumes:
       - ./data:/app/data
       - "${HOME}/Vault:/vault:ro"
+      - "${HOME}/Vault/Journal:/vault/Journal:ro"
+      - "${HOME}/Vault/Journal/_system:/vault/Journal/_system:rw"
     deploy:
       resources:
         limits:

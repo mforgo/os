@@ -77,6 +77,16 @@ OPTIONAL_RESOURCE_MODULES: tuple[str, ...] = (
     "app.api.exports",     # /export
     "app.api.attachments", # /attachments
     "app.api.jobs",        # /admin/jobs
+    # Life OS (design/10 Phase A) — Plan, platform System and the aggregated
+    # Today/review surfaces. Each is registered at import time like the rest.
+    "app.api.plan",        # /plan
+    "app.api.time",        # /time — calendars, events, timer (design/10 Phase B)
+    "app.api.money",       # /money — accounts, transactions, budgets (Phase C)
+    "app.api.body",        # /body — measurements, workouts, nutrition (Phase D)
+    "app.api.mind",        # /mind — journal, reading, learning (Phase E)
+    "app.api.life",        # /life — contacts, documents, inventory, maintenance (Phase F)
+    "app.api.system",      # /system
+    "app.api.today",       # /today, /review
 )
 
 def _try_get_db() -> Callable[..., object] | None:

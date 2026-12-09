@@ -23,6 +23,7 @@ Session cookie: Flask-signed ``session`` — ``Secure``/``HttpOnly``/
 from __future__ import annotations
 
 import hmac
+import time
 from typing import cast
 
 from flask import Blueprint, Response, make_response, request, session
@@ -92,6 +93,9 @@ def login() -> dict[str, object]:
 
     session.clear()  # prevent session fixation: drop anything pre-login
     session["authenticated"] = True
+    # Step-up timestamp for OS_REAUTH_MINUTES (design/10 §10.27). Set in every
+    # mode; only consulted in gate mode when the flag is on.
+    session["authenticated_at"] = time.time()
     return _status_payload(cfg, authenticated=True)
 
 

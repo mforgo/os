@@ -1,6 +1,6 @@
 [Unit]
 Description=Weekly Academic OS integrity check (Sunday 03:00)
-Documentation=file:%h/mffuk/os/sync-ops/README.md
+Documentation=file:%h/os/sync-ops/README.md
 
 [Timer]
 OnCalendar=Sun *-*-* 03:00:00

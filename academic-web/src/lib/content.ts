@@ -16,6 +16,7 @@ const ALLOWED_TAGS = new Set([
   'H5',
   'H6',
   'HR',
+  'IFRAME',
   'I',
   'IFRAME',
   'IMG',
@@ -23,6 +24,7 @@ const ALLOWED_TAGS = new Set([
   'OL',
   'P',
   'PRE',
+  'SOURCE',
   'S',
   'SMALL',
   'SPAN',
@@ -38,6 +40,8 @@ const ALLOWED_TAGS = new Set([
   'TR',
   'U',
   'UL',
+  'VIDEO',
+  'AUDIO',
 ]);
 const DROP_TAGS = new Set([
   'SCRIPT',
@@ -52,8 +56,6 @@ const DROP_TAGS = new Set([
   'SVG',
   'MATH',
   'TEMPLATE',
-  'VIDEO',
-  'AUDIO',
   'CANVAS',
 ]);
 
@@ -119,12 +121,14 @@ function safeLink(value: string | null): string | null {
   return null;
 }
 
-function safeEmbed(value: string | null): string | null {
+function safeEmbedUrl(value: string | null): string | null {
   if (!value) return null;
   try {
     const url = new URL(value, window.location.origin);
     if (!['https:', 'http:'].includes(url.protocol)) return null;
-    const host = url.hostname.replace(/^www\./, '');
+    const host = url.hostname.replace(/^www\./, '').toLowerCase();
+    // YouTube: accept watch, shorts, embed and youtu.be short links and
+    // normalize them to the embed URL.
     if (host === 'youtube.com' || host === 'm.youtube.com') {
       if (url.pathname === '/watch') {
         const id = url.searchParams.get('v');
@@ -134,18 +138,26 @@ function safeEmbed(value: string | null): string | null {
         const id = url.pathname.split('/')[2];
         return id ? `https://www.youtube.com/embed/${encodeURIComponent(id)}` : null;
       }
+      return null;
     }
     if (host === 'youtu.be') {
       const id = url.pathname.replace(/^\//, '');
       return id ? `https://www.youtube.com/embed/${encodeURIComponent(id)}` : null;
     }
-    if (host === 'youtube-nocookie.com') {
-      if (url.pathname.startsWith('/embed/')) return `https://www.youtube-nocookie.com${url.pathname}`;
+    if (host === 'youtube-nocookie.com' && url.pathname.startsWith('/embed/')) {
+      return url.href;
+    }
+    if (host === 'player.vimeo.com' && url.pathname.startsWith('/video/')) {
+      return url.href;
     }
   } catch {
     return null;
   }
   return null;
+}
+
+function isAllowedAttachmentSource(src: string | null): src is string {
+  return !!src && (src.startsWith('/api/v1/attachments/') || src.startsWith('/attachments/'));
 }
 
 function sanitizeElement(root: HTMLElement): void {
@@ -174,27 +186,53 @@ function sanitizeElement(root: HTMLElement): void {
         element.setAttribute('rel', 'noopener noreferrer');
       }
     }
+    if (element.tagName === 'IFRAME') {
+      const url = safeEmbedUrl(src);
+      if (!url) {
+        element.remove();
+      } else {
+        element.setAttribute('src', url);
+        element.setAttribute('loading', 'lazy');
+        element.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        element.setAttribute(
+          'allow',
+          'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',
+        );
+        element.setAttribute('allowfullscreen', '');
+      }
+    }
     if (element.tagName === 'IMG') {
-      const allowedSource =
-        !!src && (src.startsWith('/api/v1/attachments/') || src.startsWith('/attachments/'));
-      if (!allowedSource || !src) {
+      if (!isAllowedAttachmentSource(src)) {
         element.remove();
       } else {
         element.setAttribute('src', src);
         element.setAttribute('loading', 'lazy');
       }
     }
-    if (element.tagName === 'IFRAME') {
-      const url = safeEmbed(src);
-      if (!url) {
+    if (element.tagName === 'SOURCE') {
+      const parentTag = element.parentElement?.tagName;
+      if ((parentTag !== 'VIDEO' && parentTag !== 'AUDIO') || !isAllowedAttachmentSource(src)) {
         element.remove();
       } else {
-        element.setAttribute('src', url);
-        element.setAttribute('loading', 'lazy');
-        element.setAttribute('title', 'Embedded video');
-        element.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
-        element.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-        element.setAttribute('allowfullscreen', '');
+        element.setAttribute('src', src);
+      }
+    }
+    if (element.tagName === 'VIDEO' || element.tagName === 'AUDIO') {
+      const hasInlineSrc = isAllowedAttachmentSource(src);
+      const hasSourceChild = Array.from(element.querySelectorAll('source')).some((sourceElement) =>
+        isAllowedAttachmentSource(sourceElement.getAttribute('src')),
+      );
+      if (!hasInlineSrc && !hasSourceChild) {
+        element.remove();
+      } else {
+        if (hasInlineSrc) {
+          element.setAttribute('src', src);
+        }
+        element.setAttribute('controls', '');
+        element.setAttribute('preload', 'metadata');
+        if (element.tagName === 'VIDEO') {
+          element.setAttribute('playsinline', '');
+        }
       }
     }
   }

@@ -95,7 +95,7 @@ loginctl enable-linger "$USER"
 
 The same steps are the host-only part of the design/07 §7.5 checklist: enabling timers, creating sentinels on both sides, configuring logrotate and creating healthchecks.io checks are deliberately **not** performed by these scripts.
 
-If your checkout is not at `~/mffuk/os`, adjust `WorkingDirectory=` and `Documentation=` in the unit files.
+The shipped unit files assume the checkout is at `~/os` (`WorkingDirectory=%h/os`, `Documentation=file:%h/os/...`). If your checkout lives elsewhere, adjust those paths before enabling the timers.
 
 ## Environment variables
 

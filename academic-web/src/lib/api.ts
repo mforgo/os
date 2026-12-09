@@ -1,25 +1,97 @@
 import type {
+  AgendaPayload,
   ApkgImportResult,
+  Area,
   Attachment,
   AttachmentList,
   AuthStatus,
+  BirthdayAlert,
+  BoardView,
+  BodyFood,
+  BodyMeal,
+  BodyMeasurement,
+  BodyMeasurementBulkResult,
+  BodyMeasurementInput,
+  BodyNutritionEntry,
+  BodyNutritionInput,
+  BodySummary,
+  BodySummaryPeriod,
+  BodyWorkout,
+  BodyWorkoutInput,
+  CalendarEvent,
+  CalendarEventInput,
+  CalendarSyncResult,
+  CalendarView,
   Card,
   CardPage,
   CardTagList,
+  Commitment,
+  CommitmentLog,
+  CommitmentPage,
+  Contact,
+  ContactInput,
   DayPlan,
   Deck,
   DeckPage,
+  Document,
+  DocumentInput,
+  DueMaintenanceRule,
+  ExpiringDocument,
   ExportCreated,
   ExportEntry,
   ExportList,
+  FreeSlot,
+  Goal,
+  HabitAdherenceReport,
   Health,
   ImportJob,
   ImportJobList,
+  IntegrationSource,
+  IntegrationSourceInput,
+  Interaction,
+  InteractionInput,
+  InventoryItem,
+  InventoryItemInput,
   JobDetail,
   JobList,
   JobRunResult,
+  JournalDetail,
+  JournalEntry,
+  JournalReindexResult,
+  LearningDomain,
+  LearningStatus,
+  LearningTrack,
+  LearningTrackInput,
+  MaintenanceRule,
+  MaintenanceRuleInput,
   MintedCard,
+  ModuleToggle,
+  MoneyAccount,
+  MoneyAccountInput,
+  MoneyBalance,
+  MoneyBalanceInput,
+  MoneyBudget,
+  MoneyBudgetInput,
+  MoneyCategory,
+  MoneyCategoryInput,
+  MoneyImportBatch,
+  MoneyImportProfile,
+  MoneyInsights,
+  MoneyNetWorth,
+  MoneyOverview,
+  MoneyRecurring,
+  MoneyRule,
+  MoneyTransaction,
+  MoneyTransactionInput,
+  OwlOverview,
+  OwlSyncResult,
+  PlanSuggestionResponse,
+  Project,
   Readiness,
+  ReadingItem,
+  ReadingItemInput,
+  ReadingKind,
+  ReadingStatus,
   RecodexStatus,
   RecodexSyncResult,
   Review,
@@ -27,14 +99,32 @@ import type {
   ReviewResult,
   RuntimeConfig,
   ScholarshipRequest,
-  UndoResult,
   ScholarshipResult,
+  SearchResponse,
   SessionPlan,
   SisGrade,
   SisGradePage,
   SisImportResult,
+  SkillCheckpointInput,
   SkillNode,
   SkillTree,
+  SourceSyncResult,
+  StudyEntry,
+  StudyEntryInput,
+  StudyItem,
+  StudyOverview,
+  StudyRefreshResult,
+  StudyRequirementInput,
+  StudyRequirementsResult,
+  SummaryGroup,
+  Tag,
+  TimeCalendar,
+  TimeEntry,
+  TimeEntryInput,
+  TimeSummary,
+  TodayPayload,
+  UndoResult,
+  WeeklyReview
 } from './types';
 
 export const UNAUTHORIZED_EVENT = 'academic:unauthorized';
@@ -249,6 +339,10 @@ export class ApiClient {
 
   private delete(path: string): Promise<void> {
     return this.request<void>('DELETE', path);
+  }
+
+  private put<T>(path: string, body: unknown): Promise<T> {
+    return this.request<T>('PUT', path, { body });
   }
 
   // -- auth ---------------------------------------------------------------
@@ -560,6 +654,14 @@ export class ApiClient {
     );
   }
 
+  owlOverview(): Promise<OwlOverview> {
+    return this.get<OwlOverview>('/mff/owl');
+  }
+
+  syncOwl(): Promise<OwlSyncResult> {
+    return this.post<OwlSyncResult>('/mff/owl', {}, { timeoutMs: 180_000 });
+  }
+
   listSisGrades(options: {
     limit?: number;
     cursor?: string | null;
@@ -600,6 +702,68 @@ export class ApiClient {
     return this.post<ScholarshipResult>('/scholarship', input);
   }
 
+  // -- study --------------------------------------------------------------
+
+  getStudy(): Promise<StudyOverview> {
+    return this.get<StudyOverview>('/study');
+  }
+
+  refreshStudy(): Promise<StudyRefreshResult> {
+    return this.post<StudyRefreshResult>('/study/refresh', {}, { timeoutMs: 120_000 });
+  }
+
+  addStudyEntry(courseId: number, body: StudyEntryInput): Promise<StudyEntry> {
+    return this.post<StudyEntry>(`/study/courses/${courseId}/entries`, body);
+  }
+
+  deleteStudyEntry(id: number): Promise<void> {
+    return this.delete(`/study/entries/${id}`);
+  }
+
+  updateStudyRequirements(
+    courseId: number,
+    requirements: StudyRequirementInput[],
+  ): Promise<StudyRequirementsResult> {
+    return this.put<StudyRequirementsResult>(`/study/courses/${courseId}/requirements`, {
+      requirements,
+    });
+  }
+
+  // -- skills (design/09 §8) ---------------------------------------------
+
+  getSkillTree(): Promise<SkillTree> {
+    return this.get<SkillTree>('/skills');
+  }
+
+  getSkillNode(nodeId: string): Promise<SkillNode> {
+    return this.get<SkillNode>(`/skills/${encodeURIComponent(nodeId)}`);
+  }
+
+  markProblemSolved(
+    problemId: string,
+    options: { evidence?: string; solvedAt?: string | null } = {},
+  ): Promise<SkillNode> {
+    return this.post<SkillNode>('/skills/progress', {
+      problem_id: problemId,
+      evidence: options.evidence ?? '',
+      solved_at: options.solvedAt ?? null,
+    });
+  }
+
+  unmarkProblemSolved(problemId: string): Promise<void> {
+    return this.delete(`/skills/progress/${encodeURIComponent(problemId)}`);
+  }
+
+  recordSkillCheckpoint(
+    nodeId: string,
+    input: SkillCheckpointInput,
+  ): Promise<SkillNode> {
+    return this.post<SkillNode>(
+      `/skills/checkpoints/${encodeURIComponent(nodeId)}`,
+      input,
+    );
+  }
+
   // -- admin --------------------------------------------------------------
 
   health(): Promise<Health> {
@@ -626,6 +790,678 @@ export class ApiClient {
     return this.post<JobRunResult>(`/admin/jobs/${encodeURIComponent(name)}/run`, {}, {
       timeoutMs: 120_000,
     });
+  }
+
+  // -- System: integration sources ------------------------------------------
+
+  listSources(): Promise<{ sources: IntegrationSource[] }> {
+    return this.get<{ sources: IntegrationSource[] }>('/system/sources');
+  }
+
+  updateSource(
+    id: number | string,
+    input: IntegrationSourceInput,
+  ): Promise<IntegrationSource> {
+    return this.patch<IntegrationSource>(`/system/sources/${encodeURIComponent(id)}`, input);
+  }
+
+  syncSource(id: number | string): Promise<SourceSyncResult> {
+    return this.post<SourceSyncResult>(
+      `/system/sources/${encodeURIComponent(id)}/sync`,
+      {},
+      { timeoutMs: 120_000 },
+    );
+  }
+
+  // -- System: search --------------------------------------------------------
+
+  /** Diacritic-insensitive full-text search over indexed captured items. */
+  search(q: string, limit = 50): Promise<SearchResponse> {
+    return this.get<SearchResponse>('/system/search', { q, limit });
+  }
+
+  // -- Life OS: Today / weekly review ---------------------------------------
+
+  getToday(date?: string): Promise<TodayPayload> {
+    return this.get<TodayPayload>('/today', { date });
+  }
+
+  getWeeklyReview(week?: string): Promise<WeeklyReview> {
+    return this.get<WeeklyReview>('/review/weekly', { week });
+  }
+
+  // -- Life OS: Plan --------------------------------------------------------
+
+  listAreas(): Promise<{ areas: Area[] }> {
+    return this.get<{ areas: Area[] }>('/plan/areas');
+  }
+
+  createArea(input: { name: string; kind?: string; color?: string | null }): Promise<Area> {
+    return this.post<Area>('/plan/areas', input);
+  }
+
+  listGoals(areaId?: number): Promise<{ goals: Goal[] }> {
+    return this.get<{ goals: Goal[] }>('/plan/goals', { area_id: areaId });
+  }
+
+  createGoal(input: { title: string; area_id?: number; horizon?: string; target_date?: string }): Promise<Goal> {
+    return this.post<Goal>('/plan/goals', input);
+  }
+
+  listProjects(areaId?: number, goalId?: number): Promise<{ projects: Project[] }> {
+    return this.get<{ projects: Project[] }>('/plan/projects', { area_id: areaId, goal_id: goalId });
+  }
+
+  createProject(input: {
+    title: string;
+    area_id?: number;
+    goal_id?: number | null;
+    status?: string;
+    target_date?: string;
+  }): Promise<Project> {
+    return this.post<Project>('/plan/projects', input);
+  }
+
+  listCommitments(query: {
+    status?: string;
+    kind?: string;
+    area_id?: number;
+    project_id?: number;
+    goal_id?: number;
+    from?: string;
+    to?: string;
+    limit?: number;
+    cursor?: string | null;
+  } = {}): Promise<CommitmentPage> {
+    return this.get<CommitmentPage>('/plan/commitments', query);
+  }
+
+  /** Capture: title is the only required field (friction budget). */
+  createCommitment(input: {
+    title: string;
+    kind?: Commitment['kind'];
+    area_id?: number;
+    status?: Commitment['status'];
+    importance?: number;
+    urgency?: number;
+    due_date?: string;
+    due_at?: string;
+    scheduled_date?: string;
+    notes?: string;
+    recurrence_rrule?: string;
+    habit_target_count?: number;
+    habit_unit?: string;
+  }): Promise<Commitment> {
+    return this.post<Commitment>('/plan/commitments', input);
+  }
+
+  updateCommitment(id: number, input: Record<string, unknown>): Promise<Commitment> {
+    return this.patch<Commitment>(`/plan/commitments/${id}`, input);
+  }
+
+  completeCommitment(id: number, input: Record<string, unknown> = {}): Promise<Commitment> {
+    return this.post<Commitment>(`/plan/commitments/${id}/complete`, input);
+  }
+
+  reopenCommitment(id: number): Promise<Commitment> {
+    return this.post<Commitment>(`/plan/commitments/${id}/reopen`, {});
+  }
+
+  deleteCommitment(id: number): Promise<void> {
+    return this.delete(`/plan/commitments/${id}`);
+  }
+
+  logCommitment(id: number, input: {
+    occurrence_date?: string;
+    status?: 'done' | 'skipped' | 'partial';
+    quantity?: number;
+    note?: string;
+  }): Promise<CommitmentLog> {
+    return this.post<CommitmentLog>(`/plan/commitments/${id}/log`, input);
+  }
+
+  rescheduleCommitment(id: number, input: { due_date?: string; scheduled_date?: string; due_at?: string }): Promise<Commitment> {
+    return this.post<Commitment>(`/plan/commitments/${id}/reschedule`, input);
+  }
+
+  getInbox(limit = 50): Promise<CommitmentPage> {
+    return this.get<CommitmentPage>('/plan/inbox', { limit });
+  }
+
+  triageInbox(id: number, input: Record<string, unknown>): Promise<Commitment> {
+    return this.post<Commitment>(`/plan/inbox/${id}/triage`, input);
+  }
+
+  listTags(): Promise<{ tags: Tag[] }> {
+    return this.get<{ tags: Tag[] }>('/plan/tags');
+  }
+
+  createTag(input: { name: string; color?: string | null }): Promise<Tag> {
+    return this.post<Tag>('/plan/tags', input);
+  }
+
+  setCommitmentTags(id: number, tagIds: number[]): Promise<{ tags: Tag[] }> {
+    return this.put<{ tags: Tag[] }>(`/plan/commitments/${id}/tags`, { tag_ids: tagIds });
+  }
+
+  getDependencies(id: number): Promise<{
+    depends_on: { id: number; other_id: number; other_title: string; kind: string }[];
+    blocks: { id: number; other_id: number; other_title: string; kind: string }[];
+  }> {
+    return this.get(`/plan/commitments/${id}/dependencies`);
+  }
+
+  addDependency(id: number, dependsOnId: number): Promise<unknown> {
+    return this.post(`/plan/commitments/${id}/dependencies`, { depends_on_id: dependsOnId });
+  }
+
+  removeDependency(id: number, dependencyId: number): Promise<void> {
+    return this.delete(`/plan/commitments/${id}/dependencies/${dependencyId}`);
+  }
+
+  getHabitAdherence(from?: string, to?: string): Promise<HabitAdherenceReport> {
+    return this.get<HabitAdherenceReport>('/plan/habits/adherence', { from, to });
+  }
+
+  getPlanView(
+    view: 'today' | 'board' | 'calendar',
+    query: Record<string, string | undefined> = {},
+  ): Promise<unknown> {
+    return this.get(`/plan/views/${view}`, query);
+  }
+
+  getBoard(): Promise<BoardView> {
+    return this.getPlanView('board') as Promise<BoardView>;
+  }
+
+  getCalendar(from?: string, to?: string): Promise<CalendarView> {
+    return this.getPlanView('calendar', { from, to }) as Promise<CalendarView>;
+  }
+
+  listStudyItems(from?: string, to?: string): Promise<{ items: StudyItem[] }> {
+    return this.get<{ items: StudyItem[] }>('/plan/study-items', { from, to });
+  }
+
+  completeStudyItem(ref: string, note?: string): Promise<StudyItem> {
+    return this.post<StudyItem>(`/plan/study-items/${encodeURIComponent(ref)}/complete`, { note });
+  }
+
+  // -- Life OS: Time --------------------------------------------------------
+
+  listCalendars(): Promise<{ calendars: TimeCalendar[] }> {
+    return this.get<{ calendars: TimeCalendar[] }>('/time/calendars');
+  }
+
+  createCalendar(input: {
+    name: string;
+    kind?: string;
+    source?: string;
+    color?: string | null;
+  }): Promise<TimeCalendar> {
+    return this.post<TimeCalendar>('/time/calendars', input);
+  }
+
+  updateCalendar(id: number, input: Record<string, unknown>): Promise<TimeCalendar> {
+    return this.patch<TimeCalendar>(`/time/calendars/${id}`, input);
+  }
+
+  deleteCalendar(id: number): Promise<void> {
+    return this.delete(`/time/calendars/${id}`);
+  }
+
+  syncCalendar(id: number): Promise<CalendarSyncResult> {
+    return this.post<CalendarSyncResult>(`/time/calendars/${id}/sync`, {});
+  }
+
+  listEvents(query: {
+    from?: string;
+    to?: string;
+    calendar?: number;
+    q?: string;
+    limit?: number;
+  } = {}): Promise<{ events: CalendarEvent[] }> {
+    return this.get<{ events: CalendarEvent[] }>('/time/events', query);
+  }
+
+  createEvent(input: CalendarEventInput): Promise<CalendarEvent> {
+    return this.post<CalendarEvent>('/time/events', input);
+  }
+
+  updateEvent(id: number, input: Partial<CalendarEventInput>): Promise<CalendarEvent> {
+    return this.patch<CalendarEvent>(`/time/events/${id}`, input);
+  }
+
+  deleteEvent(id: number): Promise<void> {
+    return this.delete(`/time/events/${id}`);
+  }
+
+  getAgenda(date?: string, days?: number): Promise<AgendaPayload> {
+    return this.get<AgendaPayload>('/time/agenda', { date, days });
+  }
+
+  getFreeSlots(from: string, to: string, minutes = 30): Promise<{ slots: FreeSlot[] }> {
+    return this.get<{ slots: FreeSlot[] }>('/time/free-slots', { from, to, minutes });
+  }
+
+  /** T7 read-only "plan my day" suggestion (design/10 §10.8). */
+  suggestPlan(date: string): Promise<PlanSuggestionResponse> {
+    return this.get<PlanSuggestionResponse>('/time/plan/suggest', { date });
+  }
+
+  listEntries(query: { from?: string; to?: string; limit?: number } = {}): Promise<{
+    entries: TimeEntry[];
+  }> {
+    return this.get<{ entries: TimeEntry[] }>('/time/entries', query);
+  }
+
+  createEntry(input: TimeEntryInput): Promise<TimeEntry> {
+    return this.post<TimeEntry>('/time/entries', input);
+  }
+
+  /** Starts the single active timer; the server rejects a second running entry. */
+  startTimer(input: { title?: string } = {}): Promise<TimeEntry> {
+    return this.post<TimeEntry>('/time/entries/start', input);
+  }
+
+  updateEntry(id: number, input: Partial<TimeEntryInput>): Promise<TimeEntry> {
+    return this.patch<TimeEntry>(`/time/entries/${id}`, input);
+  }
+
+  deleteEntry(id: number): Promise<void> {
+    return this.delete(`/time/entries/${id}`);
+  }
+
+  stopEntry(id: number): Promise<TimeEntry> {
+    return this.post<TimeEntry>(`/time/entries/${id}/stop`, {});
+  }
+
+  getTimeSummary(query: {
+    from?: string;
+    to?: string;
+    group_by?: SummaryGroup;
+  }): Promise<TimeSummary> {
+    return this.get<TimeSummary>('/time/summary', query);
+  }
+
+  // -- Life OS: Money -------------------------------------------------------
+
+  listMoneyAccounts(): Promise<{ accounts: MoneyAccount[] }> {
+    return this.get<{ accounts: MoneyAccount[] }>('/money/accounts');
+  }
+
+  createMoneyAccount(input: MoneyAccountInput): Promise<MoneyAccount> {
+    return this.post<MoneyAccount>('/money/accounts', input);
+  }
+
+  updateMoneyAccount(id: number, input: Partial<MoneyAccountInput>): Promise<MoneyAccount> {
+    return this.patch<MoneyAccount>(`/money/accounts/${id}`, input);
+  }
+
+  deleteMoneyAccount(id: number): Promise<void> {
+    return this.delete(`/money/accounts/${id}`);
+  }
+
+  listMoneyBalances(): Promise<{ balances: MoneyBalance[] }> {
+    return this.get<{ balances: MoneyBalance[] }>('/money/balances');
+  }
+
+  createMoneyBalance(input: MoneyBalanceInput): Promise<MoneyBalance> {
+    return this.post<MoneyBalance>('/money/balances', input);
+  }
+
+  updateMoneyBalance(id: number, input: Partial<MoneyBalanceInput>): Promise<MoneyBalance> {
+    return this.patch<MoneyBalance>(`/money/balances/${id}`, input);
+  }
+
+  deleteMoneyBalance(id: number): Promise<void> {
+    return this.delete(`/money/balances/${id}`);
+  }
+
+  listMoneyCategories(): Promise<{ categories: MoneyCategory[] }> {
+    return this.get<{ categories: MoneyCategory[] }>('/money/categories');
+  }
+
+  createMoneyCategory(input: MoneyCategoryInput): Promise<MoneyCategory> {
+    return this.post<MoneyCategory>('/money/categories', input);
+  }
+
+  updateMoneyCategory(id: number, input: Partial<MoneyCategoryInput>): Promise<MoneyCategory> {
+    return this.patch<MoneyCategory>(`/money/categories/${id}`, input);
+  }
+
+  deleteMoneyCategory(id: number): Promise<void> {
+    return this.delete(`/money/categories/${id}`);
+  }
+
+  listMoneyTransactions(query: {
+    from?: string;
+    to?: string;
+    account?: number;
+    category?: number;
+    q?: string;
+    limit?: number;
+  } = {}): Promise<{ transactions: MoneyTransaction[] }> {
+    return this.get<{ transactions: MoneyTransaction[] }>('/money/transactions', query);
+  }
+
+  /** Amounts are INTEGER minor units — never send a decimal CZK value here. */
+  createMoneyTransaction(input: MoneyTransactionInput): Promise<MoneyTransaction> {
+    return this.post<MoneyTransaction>('/money/transactions', input);
+  }
+
+  updateMoneyTransaction(
+    id: number,
+    input: Partial<MoneyTransactionInput>,
+  ): Promise<MoneyTransaction> {
+    return this.patch<MoneyTransaction>(`/money/transactions/${id}`, input);
+  }
+
+  deleteMoneyTransaction(id: number): Promise<void> {
+    return this.delete(`/money/transactions/${id}`);
+  }
+
+  importMoneyCsv(input: {
+    filename: string;
+    csv: string;
+    profile_id?: number;
+    account_id?: number;
+  }): Promise<MoneyImportBatch> {
+    return this.post<MoneyImportBatch>('/money/imports', input);
+  }
+
+  getMoneyImport(id: number | string): Promise<MoneyImportBatch> {
+    return this.get<MoneyImportBatch>(`/money/imports/${encodeURIComponent(String(id))}`);
+  }
+
+  listMoneyImportProfiles(): Promise<{ profiles: MoneyImportProfile[] }> {
+    return this.get<{ profiles: MoneyImportProfile[] }>('/money/import-profiles');
+  }
+
+  createMoneyImportProfile(input: {
+    name: string;
+    account_id?: number | null;
+    delimiter?: string;
+    encoding?: string;
+    date_format?: string;
+    decimal_sep?: string;
+    invert_amount?: boolean;
+    skip_rows?: number;
+    column_map_json?: Record<string, unknown>;
+    enabled?: boolean;
+  }): Promise<MoneyImportProfile> {
+    return this.post<MoneyImportProfile>('/money/import-profiles', input);
+  }
+
+  updateMoneyImportProfile(
+    id: number,
+    input: Record<string, unknown>,
+  ): Promise<MoneyImportProfile> {
+    return this.patch<MoneyImportProfile>(`/money/import-profiles/${id}`, input);
+  }
+
+  deleteMoneyImportProfile(id: number): Promise<void> {
+    return this.delete(`/money/import-profiles/${id}`);
+  }
+
+  listMoneyRules(): Promise<{ rules: MoneyRule[] }> {
+    return this.get<{ rules: MoneyRule[] }>('/money/rules');
+  }
+
+  createMoneyRule(input: Record<string, unknown>): Promise<MoneyRule> {
+    return this.post<MoneyRule>('/money/rules', input);
+  }
+
+  updateMoneyRule(id: number, input: Record<string, unknown>): Promise<MoneyRule> {
+    return this.patch<MoneyRule>(`/money/rules/${id}`, input);
+  }
+
+  deleteMoneyRule(id: number): Promise<void> {
+    return this.delete(`/money/rules/${id}`);
+  }
+
+  listMoneyBudgets(): Promise<{ budgets: MoneyBudget[] }> {
+    return this.get<{ budgets: MoneyBudget[] }>('/money/budgets');
+  }
+
+  upsertMoneyBudget(input: MoneyBudgetInput): Promise<MoneyBudget> {
+    return this.put<MoneyBudget>('/money/budgets', input);
+  }
+
+  getMoneyOverview(month?: string): Promise<MoneyOverview> {
+    return this.get<MoneyOverview>('/money/overview', { month });
+  }
+
+  getNetWorth(): Promise<MoneyNetWorth> {
+    return this.get<MoneyNetWorth>('/money/net-worth');
+  }
+
+  listMoneyRecurring(): Promise<{ series: MoneyRecurring[] }> {
+    return this.get<{ series: MoneyRecurring[] }>('/money/recurring');
+  }
+
+  getMoneyInsights(): Promise<MoneyInsights> {
+    return this.get<MoneyInsights>('/money/insights');
+  }
+
+  listUncategorized(): Promise<{ transactions: MoneyTransaction[] }> {
+    return this.get<{ transactions: MoneyTransaction[] }>('/money/uncategorized');
+  }
+
+  // -- Life OS: Body --------------------------------------------------------
+
+  listBodyMeasurements(
+    query: { kind?: string; from?: string; to?: string; limit?: number } = {},
+  ): Promise<{ measurements: BodyMeasurement[] }> {
+    return this.get<{ measurements: BodyMeasurement[] }>('/body/measurements', query);
+  }
+
+  createBodyMeasurement(input: BodyMeasurementInput): Promise<BodyMeasurement> {
+    return this.post<BodyMeasurement>('/body/measurements', input);
+  }
+
+  bulkBodyMeasurements(input: {
+    measurements: BodyMeasurementInput[];
+  }): Promise<BodyMeasurementBulkResult> {
+    return this.post<BodyMeasurementBulkResult>('/body/measurements/bulk', input);
+  }
+
+  getBodySummary(period: BodySummaryPeriod = 'week', date?: string): Promise<BodySummary> {
+    return this.get<BodySummary>('/body/summary', { period, date });
+  }
+
+  listBodyWorkouts(
+    query: { from?: string; to?: string; kind?: string; limit?: number } = {},
+  ): Promise<{ workouts: BodyWorkout[] }> {
+    return this.get<{ workouts: BodyWorkout[] }>('/body/workouts', query);
+  }
+
+  createBodyWorkout(input: BodyWorkoutInput): Promise<BodyWorkout> {
+    return this.post<BodyWorkout>('/body/workouts', input);
+  }
+
+  updateBodyWorkout(id: number, input: Partial<BodyWorkoutInput>): Promise<BodyWorkout> {
+    return this.patch<BodyWorkout>(`/body/workouts/${id}`, input);
+  }
+
+  deleteBodyWorkout(id: number): Promise<void> {
+    return this.delete(`/body/workouts/${id}`);
+  }
+
+  listBodyNutrition(
+    query: { from?: string; to?: string; meal?: BodyMeal; limit?: number } = {},
+  ): Promise<{ entries: BodyNutritionEntry[] }> {
+    return this.get<{ entries: BodyNutritionEntry[] }>('/body/nutrition', query);
+  }
+
+  createBodyNutrition(input: BodyNutritionInput): Promise<BodyNutritionEntry> {
+    return this.post<BodyNutritionEntry>('/body/nutrition', input);
+  }
+
+  updateBodyNutrition(id: number, input: Partial<BodyNutritionInput>): Promise<BodyNutritionEntry> {
+    return this.patch<BodyNutritionEntry>(`/body/nutrition/${id}`, input);
+  }
+
+  deleteBodyNutrition(id: number): Promise<void> {
+    return this.delete(`/body/nutrition/${id}`);
+  }
+
+  /** Offline food cache; empty until an Open Food Facts sync has run. */
+  searchBodyFoods(q: string): Promise<{ foods: BodyFood[] }> {
+    return this.get<{ foods: BodyFood[] }>('/body/foods/search', { q });
+  }
+
+  // -- Life OS: Mind ---------------------------------------------------------
+
+  /** Indexed journal metadata; the vault markdown is read on demand only. */
+  listJournal(from?: string, to?: string): Promise<{ entries: JournalEntry[] }> {
+    return this.get<{ entries: JournalEntry[] }>('/mind/journal', { from, to });
+  }
+
+  getJournalEntry(date: string): Promise<JournalDetail> {
+    return this.get<JournalDetail>(`/mind/journal/${encodeURIComponent(date)}`);
+  }
+
+  reindexJournal(): Promise<JournalReindexResult> {
+    return this.post<JournalReindexResult>('/mind/journal/reindex', {});
+  }
+
+  listReading(query: {
+    kind?: ReadingKind;
+    status?: ReadingStatus;
+    q?: string;
+  } = {}): Promise<{ items: ReadingItem[] }> {
+    return this.get<{ items: ReadingItem[] }>('/mind/reading', query);
+  }
+
+  createReading(input: ReadingItemInput): Promise<ReadingItem> {
+    return this.post<ReadingItem>('/mind/reading', input);
+  }
+
+  updateReading(id: number, input: Partial<ReadingItemInput>): Promise<ReadingItem> {
+    return this.patch<ReadingItem>(`/mind/reading/${id}`, input);
+  }
+
+  deleteReading(id: number): Promise<void> {
+    return this.delete(`/mind/reading/${id}`);
+  }
+
+  listLearning(query: {
+    domain?: LearningDomain;
+    status?: LearningStatus;
+  } = {}): Promise<{ tracks: LearningTrack[] }> {
+    return this.get<{ tracks: LearningTrack[] }>('/mind/learning', query);
+  }
+
+  createLearning(input: LearningTrackInput): Promise<LearningTrack> {
+    return this.post<LearningTrack>('/mind/learning', input);
+  }
+
+  updateLearning(id: number, input: Partial<LearningTrackInput>): Promise<LearningTrack> {
+    return this.patch<LearningTrack>(`/mind/learning/${id}`, input);
+  }
+
+  deleteLearning(id: number): Promise<void> {
+    return this.delete(`/mind/learning/${id}`);
+  }
+
+  // -- Life OS: Life ---------------------------------------------------------
+
+  listContacts(query: { relation?: string; q?: string } = {}): Promise<{ contacts: Contact[] }> {
+    return this.get<{ contacts: Contact[] }>('/life/contacts', query);
+  }
+
+  createContact(input: ContactInput): Promise<Contact> {
+    return this.post<Contact>('/life/contacts', input);
+  }
+
+  updateContact(id: number, input: Partial<ContactInput>): Promise<Contact> {
+    return this.patch<Contact>(`/life/contacts/${id}`, input);
+  }
+
+  deleteContact(id: number): Promise<void> {
+    return this.delete(`/life/contacts/${id}`);
+  }
+
+  /** Creating an interaction also advances the contact's last_contact_on server-side. */
+  listContactInteractions(contactId: number): Promise<{ interactions: Interaction[] }> {
+    return this.get<{ interactions: Interaction[] }>(`/life/contacts/${contactId}/interactions`);
+  }
+
+  createContactInteraction(contactId: number, input: InteractionInput): Promise<Interaction> {
+    return this.post<Interaction>(`/life/contacts/${contactId}/interactions`, input);
+  }
+
+  listBirthdays(days = 14): Promise<{ birthdays: BirthdayAlert[] }> {
+    return this.get<{ birthdays: BirthdayAlert[] }>('/life/birthdays', { days });
+  }
+
+  listDocuments(query: { kind?: string } = {}): Promise<{ documents: Document[] }> {
+    return this.get<{ documents: Document[] }>('/life/documents', query);
+  }
+
+  createDocument(input: DocumentInput): Promise<Document> {
+    return this.post<Document>('/life/documents', input);
+  }
+
+  updateDocument(id: number, input: Partial<DocumentInput>): Promise<Document> {
+    return this.patch<Document>(`/life/documents/${id}`, input);
+  }
+
+  deleteDocument(id: number): Promise<void> {
+    return this.delete(`/life/documents/${id}`);
+  }
+
+  listExpiringDocuments(days = 14): Promise<{ documents: ExpiringDocument[] }> {
+    return this.get<{ documents: ExpiringDocument[] }>('/life/documents/expiring', { days });
+  }
+
+  listInventory(query: { category?: string; q?: string } = {}): Promise<{ items: InventoryItem[] }> {
+    return this.get<{ items: InventoryItem[] }>('/life/inventory', query);
+  }
+
+  createInventoryItem(input: InventoryItemInput): Promise<InventoryItem> {
+    return this.post<InventoryItem>('/life/inventory', input);
+  }
+
+  updateInventoryItem(id: number, input: Partial<InventoryItemInput>): Promise<InventoryItem> {
+    return this.patch<InventoryItem>(`/life/inventory/${id}`, input);
+  }
+
+  deleteInventoryItem(id: number): Promise<void> {
+    return this.delete(`/life/inventory/${id}`);
+  }
+
+  listMaintenance(
+    query: { target_type?: string; status?: string } = {},
+  ): Promise<{ rules: MaintenanceRule[] }> {
+    return this.get<{ rules: MaintenanceRule[] }>('/life/maintenance', query);
+  }
+
+  createMaintenanceRule(input: MaintenanceRuleInput): Promise<MaintenanceRule> {
+    return this.post<MaintenanceRule>('/life/maintenance', input);
+  }
+
+  /** Marking done sends last_done_on=today; the server recomputes next_due_on. */
+  updateMaintenanceRule(id: number, input: Partial<MaintenanceRuleInput>): Promise<MaintenanceRule> {
+    return this.patch<MaintenanceRule>(`/life/maintenance/${id}`, input);
+  }
+
+  deleteMaintenanceRule(id: number): Promise<void> {
+    return this.delete(`/life/maintenance/${id}`);
+  }
+
+  listDueMaintenance(days = 14): Promise<{ rules: DueMaintenanceRule[] }> {
+    return this.get<{ rules: DueMaintenanceRule[] }>('/life/maintenance/due', { days });
+  }
+
+  // -- Life OS: System ------------------------------------------------------
+
+  listModules(): Promise<{ modules: ModuleToggle[] }> {
+    return this.get<{ modules: ModuleToggle[] }>('/system/modules');
+  }
+
+  setModule(name: string, enabled: boolean): Promise<ModuleToggle> {
+    return this.patch<ModuleToggle>(`/system/modules/${encodeURIComponent(name)}`, { enabled });
   }
 }
 

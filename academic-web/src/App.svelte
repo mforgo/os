@@ -7,18 +7,43 @@
   import { auth } from './lib/stores/auth.svelte';
   import Admin from './views/Admin.svelte';
   import Analytics from './views/Analytics.svelte';
+  import Body from './views/Body.svelte';
+  import BodyMeasurements from './views/BodyMeasurements.svelte';
+  import BodyNutrition from './views/BodyNutrition.svelte';
+  import BodyWorkouts from './views/BodyWorkouts.svelte';
+  import Calendar from './views/Calendar.svelte';
   import Cards from './views/Cards.svelte';
   import Dashboard from './views/Dashboard.svelte';
   import Decks from './views/Decks.svelte';
   import Export from './views/Export.svelte';
   import Import from './views/Import.svelte';
   import Judo from './views/Judo.svelte';
+  import Life from './views/Life.svelte';
+  import LifeContacts from './views/LifeContacts.svelte';
+  import LifeDocuments from './views/LifeDocuments.svelte';
+  import LifeInventory from './views/LifeInventory.svelte';
+  import LifeMaintenance from './views/LifeMaintenance.svelte';
   import Login from './views/Login.svelte';
+  import Mind from './views/Mind.svelte';
+  import MindJournal from './views/MindJournal.svelte';
+  import MindLearning from './views/MindLearning.svelte';
+  import MindReading from './views/MindReading.svelte';
+  import Money from './views/Money.svelte';
+  import MoneyBudgets from './views/MoneyBudgets.svelte';
+  import MoneyInsights from './views/MoneyInsights.svelte';
+  import MoneySubscriptions from './views/MoneySubscriptions.svelte';
+  import MoneyTransactions from './views/MoneyTransactions.svelte';
   import Mff from './views/Mff.svelte';
   import NotFound from './views/NotFound.svelte';
+  import Plan from './views/Plan.svelte';
   import Review from './views/Review.svelte';
+  import Search from './views/Search.svelte';
   import Skills from './views/Skills.svelte';
+  import Sources from './views/Sources.svelte';
   import Study from './views/Study.svelte';
+  import Time from './views/Time.svelte';
+  import Today from './views/Today.svelte';
+  import WeeklyReview from './views/WeeklyReview.svelte';
 
   const route = $derived(router.current);
 
@@ -47,7 +72,53 @@
   <Login />
 {:else}
   <AppShell currentPath={route.path}>
-    {#if route.name === 'dashboard'}
+    {#if route.name === 'today'}
+      <Today />
+    {:else if route.name === 'weekly-review'}
+      <WeeklyReview />
+    {:else if route.name === 'plan'}
+      <Plan />
+    {:else if route.name === 'calendar'}
+      <Calendar />
+    {:else if route.name === 'time'}
+      <Time />
+    {:else if route.name === 'money'}
+      <Money />
+    {:else if route.name === 'money-transactions'}
+      <MoneyTransactions />
+    {:else if route.name === 'money-budgets'}
+      <MoneyBudgets />
+    {:else if route.name === 'money-subscriptions'}
+      <MoneySubscriptions />
+    {:else if route.name === 'money-insights'}
+      <MoneyInsights />
+    {:else if route.name === 'body'}
+      <Body />
+    {:else if route.name === 'body-measurements'}
+      <BodyMeasurements />
+    {:else if route.name === 'body-workouts'}
+      <BodyWorkouts />
+    {:else if route.name === 'body-nutrition'}
+      <BodyNutrition />
+    {:else if route.name === 'mind'}
+      <Mind />
+    {:else if route.name === 'mind-journal'}
+      <MindJournal />
+    {:else if route.name === 'mind-reading'}
+      <MindReading />
+    {:else if route.name === 'mind-learning'}
+      <MindLearning />
+    {:else if route.name === 'life'}
+      <Life />
+    {:else if route.name === 'life-contacts'}
+      <LifeContacts />
+    {:else if route.name === 'life-documents'}
+      <LifeDocuments />
+    {:else if route.name === 'life-inventory'}
+      <LifeInventory />
+    {:else if route.name === 'life-maintenance'}
+      <LifeMaintenance />
+    {:else if route.name === 'dashboard'}
       <Dashboard />
     {:else if route.name === 'study'}
       <Study />
@@ -69,6 +140,10 @@
       <Analytics />
     {:else if route.name === 'export'}
       <Export />
+    {:else if route.name === 'sources'}
+      <Sources />
+    {:else if route.name === 'search'}
+      <Search />
     {:else if route.name === 'admin'}
       <Admin />
     {:else}

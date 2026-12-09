@@ -7,16 +7,23 @@ application is still writing. A raw file copy is deliberately never used.
 
 Outputs, by default in ``$BACKUP_LOCAL_DIR`` (``~/.local/share/academic-os/backups``):
 
-  academic-os-<db>__<UTC-stamp>.db[.zst]
+  academic-os-<db>__<UTC-stamp>.db[.zst][.age]
   backup_manifest.json
 
 The manifest is the machine-readable hand-off to the restore drill and records
 paths, sizes, SHA-256 digests, per-database sizes, ``wal_checkpointed_at``,
-``created_at``, host and compression. Only files matching the tool-owned
-artifact pattern are ever pruned.
+``created_at``, host, compression and encryption. Only files matching the
+tool-owned artifact pattern are ever pruned.
 
-Stdlib only. Optional external tools: ``zstd`` (compression) and ``rclone``
-(cloud copy). Both are invoked through PATH so tests can use shims.
+Life OS (design/10 §10.20, D8): when ``OS_AGE_RECIPIENT`` is configured, every
+snapshot is encrypted with ``age`` (after optional zstd compression) before it
+leaves the host. Cloud copy is REFUSED without a recipient — an unencrypted
+finance/medical backup must never reach ownCloud. A configured recipient with
+a missing ``age`` binary is a hard error, not a silent downgrade.
+
+Stdlib only. Optional external tools: ``zstd`` (compression), ``age``
+(encryption) and ``rclone`` (cloud copy). All are invoked through PATH so tests
+can use shims.
 """
 
 from __future__ import annotations
@@ -36,7 +43,8 @@ from pathlib import Path
 
 MANIFEST_NAME = "backup_manifest.json"
 ARTIFACT_RE = re.compile(
-    r"^academic-os-(?P<name>.+)__(?P<stamp>\d{8}T\d{6}Z(?:-\d+)?)\.db(?P<zst>\.zst)?$"
+    r"^academic-os-(?P<name>.+)__(?P<stamp>\d{8}T\d{6}Z(?:-\d+)?)\.db"
+    r"(?P<zst>\.zst)?(?P<age>\.age)?$"
 )
 
 
@@ -82,10 +90,24 @@ def _snapshot(src: Path, dest: Path) -> None:
 def _unique_artifact(backup_dir: Path, stem: str, stamp: str) -> Path:
     candidate = backup_dir / f"academic-os-{stem}__{stamp}.db"
     counter = 1
-    while candidate.exists() or Path(f"{candidate}.zst").exists():
+    while any(
+        Path(f"{candidate}{suffix}").exists()
+        for suffix in ("", ".zst", ".age", ".zst.age")
+    ):
         candidate = backup_dir / f"academic-os-{stem}__{stamp}-{counter}.db"
         counter += 1
     return candidate
+
+
+def _encrypt(path: Path, recipient: str, age_bin: str) -> tuple[Path, str]:
+    """Encrypt ``path`` to a recipient with age; remove the plaintext."""
+    encrypted = Path(f"{path}.age")
+    subprocess.run(
+        [age_bin, "--encrypt", "--recipient", recipient, "--output", str(encrypted), str(path)],
+        check=True,
+    )
+    path.unlink()
+    return encrypted, "age"
 
 
 def _compress(path: Path, zstd: str | None) -> tuple[Path, str]:
@@ -175,6 +197,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="keep snapshots as plain .db even when zstd is available (tests/debug)",
     )
     parser.add_argument(
+        "--age-recipient",
+        default=os.environ.get("OS_AGE_RECIPIENT") or None,
+        help="age public-key recipient (default: $OS_AGE_RECIPIENT; required for cloud copy)",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="show what would happen; make no snapshots, manifest, prune or copy",
@@ -189,9 +216,22 @@ def main(argv: list[str] | None = None) -> int:
     backup_dir = Path(os.path.expanduser(args.backup_dir)).resolve()
     retention_days = args.retention_days
     cloud_prefix = (args.cloud_prefix or "").strip()
+    age_recipient = (args.age_recipient or "").strip()
+    age_bin = shutil.which("age")
 
     if retention_days < 0:
         print("ERROR: --retention-days must be >= 0", file=sys.stderr)
+        return 1
+    # Life OS §10.20: never upload an unencrypted backup (finance/medical data).
+    # A dry run copies nothing, so it needs no recipient.
+    if cloud_prefix and not age_recipient and not args.dry_run:
+        print(
+            "ERROR: --cloud-prefix requires OS_AGE_RECIPIENT (refusing to upload unencrypted backups)",
+            file=sys.stderr,
+        )
+        return 1
+    if age_recipient and not age_bin and not args.dry_run:
+        print("ERROR: OS_AGE_RECIPIENT is set but the 'age' binary is not on PATH", file=sys.stderr)
         return 1
     if not data_dir.is_dir():
         print(f"ERROR: data directory does not exist: {data_dir}", file=sys.stderr)
@@ -230,6 +270,9 @@ def main(argv: list[str] | None = None) -> int:
                 raise
             original_size = db_path.stat().st_size
             final_path, compression = _compress(db_path, zstd)
+            encryption = "none"
+            if age_recipient and age_bin:
+                final_path, encryption = _encrypt(final_path, age_recipient, age_bin)
             keep.add(final_path)
             final_size = final_path.stat().st_size
             entry = {
@@ -241,19 +284,22 @@ def main(argv: list[str] | None = None) -> int:
                 "uncompressed_size_bytes": original_size,
                 "sha256": _sha256(final_path),
                 "compression": compression,
+                "encryption": encryption,
                 "wal_checkpointed_at": wal_checkpointed_at,
             }
             databases.append(entry)
             files.append(final_path)
             print(
                 f"BACKUP: {src.name} -> {final_path.name} "
-                f"({entry['size_bytes']} bytes, sha256={entry['sha256'][:12]}…, {compression})"
+                f"({entry['size_bytes']} bytes, sha256={entry['sha256'][:12]}…, "
+                f"{compression}, {encryption})"
             )
 
         manifest = {
             "created_at": _iso(now),
             "host": socket.gethostname(),
             "compression": (zstd and "zstd") or "none",
+            "encryption": "age" if age_recipient else "none",
             "wal_checkpointed_at": wal_checkpointed_at,
             "data_dir": str(data_dir.resolve()),
             "backup_dir": str(backup_dir),
