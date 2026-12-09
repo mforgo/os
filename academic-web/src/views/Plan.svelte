@@ -80,6 +80,9 @@
     3: 'Urgent',
     4: 'Now',
   };
+  function statusLabel(status: string): string {
+    return statusLabels[status as Commitment['status']] ?? status;
+  }
 
   type TaskForm = {
     title: string;
@@ -108,6 +111,11 @@
 
   let captureTitle = $state('');
   let captureNotice = $state('');
+  let boardNotice = $state('');
+  let quadrantNotice = $state('');
+  let draggingId = $state<number | null>(null);
+  let dragOverStatus = $state<string | null>(null);
+  let dragOverQuadrant = $state<Quadrant | null>(null);
   let showCompleted = $state(false);
   let editorOpen = $state(false);
   let editingId = $state<number | null>(null);
@@ -279,6 +287,103 @@
     } finally {
       busy = null;
     }
+  }
+
+  function beginDrag(item: Commitment, event: DragEvent): void {
+    draggingId = item.id;
+    boardNotice = '';
+    quadrantNotice = '';
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(item.id));
+    }
+  }
+
+  function endDrag(): void {
+    draggingId = null;
+    dragOverStatus = null;
+    dragOverQuadrant = null;
+  }
+
+  function allowDrop(status: string, event: DragEvent): void {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    dragOverStatus = status;
+  }
+
+  function allowQuadrantDrop(quadrant: Quadrant, event: DragEvent): void {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    dragOverQuadrant = quadrant;
+  }
+
+  async function moveToQuadrant(item: Commitment, quadrant: Quadrant): Promise<void> {
+    const preset = triagePresets[quadrant];
+    if (item.importance === preset.importance && item.urgency === preset.urgency) return;
+    busy = `move-${item.id}`;
+    quadrantNotice = '';
+    error = '';
+    try {
+      await api.updateCommitment(item.id, {
+        importance: preset.importance,
+        urgency: preset.urgency,
+      });
+      quadrantNotice = `Moved “${item.title}” to ${quadrantLabels[quadrant]}.`;
+      await load();
+    } catch (failure) {
+      error = errorMessage(failure);
+    } finally {
+      busy = null;
+    }
+  }
+
+  async function dropOnQuadrant(quadrant: Quadrant, event: DragEvent): Promise<void> {
+    event.preventDefault();
+    const raw = event.dataTransfer?.getData('text/plain');
+    const id = raw ? Number(raw) : draggingId;
+    dragOverQuadrant = null;
+    draggingId = null;
+    const item = commitments.find((entry) => entry.id === id);
+    if (!item) return;
+    await moveToQuadrant(item, quadrant);
+  }
+
+  async function moveToStatus(item: Commitment, status: string): Promise<void> {
+    if (item.status === status) return;
+    busy = `move-${item.id}`;
+    boardNotice = '';
+    error = '';
+    try {
+      if (status === 'done') {
+        const result = await api.completeCommitment(item.id);
+        if (item.recurrence_rrule) {
+          boardNotice = `Logged “${item.title}” for today. Habits repeat, so the card stays in its column.`;
+        } else if (result.status !== 'done') {
+          boardNotice = `Updated “${item.title}”.`;
+        }
+      } else if (item.status === 'done') {
+        await api.reopenCommitment(item.id);
+        if (status !== 'todo') await api.updateCommitment(item.id, { status });
+      } else {
+        await api.updateCommitment(item.id, { status });
+      }
+      await load();
+    } catch (failure) {
+      error = errorMessage(failure);
+    } finally {
+      busy = null;
+    }
+  }
+
+  async function dropOnStatus(status: string, event: DragEvent): Promise<void> {
+    event.preventDefault();
+    const raw = event.dataTransfer?.getData('text/plain');
+    const id = raw ? Number(raw) : draggingId;
+    dragOverStatus = null;
+    draggingId = null;
+    const item = commitments.find((entry) => entry.id === id);
+    if (!item) return;
+    await moveToStatus(item, status);
   }
 
   async function loadPart<T>(request: () => Promise<T>, apply: (value: T) => void): Promise<void> {
@@ -496,9 +601,28 @@
 {#if loading}
   <div class="skeleton" style="height:20rem"></div>
 {:else if tab === 'tasks'}
+  <p class="hint quadrant-hint">
+    Drag a task into another section to change its priority. Each section sets the
+    importance × urgency preset.
+  </p>
+  {#if quadrantNotice}
+    <div class="capture-note" role="status">
+      <Icon name="check" size={15} />
+      <span>{quadrantNotice}</span>
+      <button class="icon-btn" type="button" aria-label="Dismiss" onclick={() => (quadrantNotice = '')}>
+        <Icon name="x" size={14} />
+      </button>
+    </div>
+  {/if}
   <div class="grid grid-2 quadrants">
     {#each quadrantOrder as quadrant (quadrant)}
-      <section class="panel quadrant">
+      <section
+        class="panel quadrant"
+        class:drag-over={dragOverQuadrant === quadrant}
+        aria-label={`${quadrantLabels[quadrant]} section`}
+        ondragover={(event) => allowQuadrantDrop(quadrant, event)}
+        ondrop={(event) => void dropOnQuadrant(quadrant, event)}
+      >
         <div class="panel-header">
           <div>
             <div class="eyebrow">Eisenhower</div>
@@ -508,10 +632,20 @@
         </div>
         <div class="panel-body tight">
           {#if grouped[quadrant].length === 0}
-            <p class="muted" style="padding:0.8rem 0">No open tasks here.</p>
+            <p class="muted" style="padding:0.8rem 0">
+              {draggingId === null ? 'No open tasks here.' : 'Drop here to move it.'}
+            </p>
           {:else}
             {#each grouped[quadrant] as item (item.id)}
-              <div class="task-row">
+              <div
+                class="task-row"
+                class:dragging={draggingId === item.id}
+                draggable={busy === null}
+                role="article"
+                title="Drag to another section"
+                ondragstart={(event) => beginDrag(item, event)}
+                ondragend={endDrag}
+              >
                 <button
                   class="check-btn"
                   type="button"
@@ -764,19 +898,52 @@
       </div>
     </div>
     <div class="panel-body">
+      <p class="hint board-hint">
+        Drag a card between columns to change its status. Dropping on Done completes it; dragging
+        out of Done reopens it.
+      </p>
+      {#if boardNotice}
+        <div class="capture-note" role="status">
+          <Icon name="check" size={15} />
+          <span>{boardNotice}</span>
+          <button class="icon-btn" type="button" aria-label="Dismiss" onclick={() => (boardNotice = '')}>
+            <Icon name="x" size={14} />
+          </button>
+        </div>
+      {/if}
       <div class="board-columns">
         {#each board.statuses as status (status)}
-          <div class="board-column">
+          <div
+            class="board-column"
+            class:drag-over={dragOverStatus === status}
+            role="region"
+            aria-label={`${statusLabel(status)} column`}
+            ondragover={(event) => allowDrop(status, event)}
+            ondrop={(event) => void dropOnStatus(status, event)}
+          >
             <div class="board-head">
-              <span class="mono">{status}</span>
+              <span class="mono">{statusLabel(status)}</span>
               <span class="badge">{board.columns[status]?.length ?? 0}</span>
             </div>
             {#each board.columns[status] ?? [] as item (item.id)}
-              <div class="board-card">
+              <div
+                class="board-card"
+                class:dragging={draggingId === item.id}
+                draggable={busy === null}
+                role="article"
+                title="Drag to another column"
+                ondragstart={(event) => beginDrag(item, event)}
+                ondragend={endDrag}
+              >
                 <strong>{item.title}</strong>
-                <span class="muted">{areaName.get(item.area_id) ?? 'Inbox'} · {item.priority_score}</span>
+                <span class="muted">
+                  {areaName.get(item.area_id) ?? 'Inbox'} · {kindLabels[item.kind]} · P{item.priority_score}
+                </span>
               </div>
             {/each}
+            {#if (board.columns[status]?.length ?? 0) === 0 && draggingId !== null}
+              <p class="board-empty">Drop here</p>
+            {/if}
           </div>
         {/each}
       </div>
@@ -1084,6 +1251,32 @@
 
   .quadrants .quadrant {
     min-height: 12rem;
+    transition:
+      border-color 140ms ease,
+      background 140ms ease,
+      box-shadow 140ms ease;
+  }
+
+  .quadrant-hint {
+    margin-bottom: 0.7rem;
+  }
+
+  .quadrant.drag-over {
+    border-color: rgb(var(--accent));
+    background: rgb(var(--accent) / 0.06);
+    box-shadow: 0 0 0 2px rgb(var(--accent) / 0.12);
+  }
+
+  .quadrant .task-row {
+    cursor: grab;
+  }
+
+  .quadrant .task-row:active {
+    cursor: grabbing;
+  }
+
+  .quadrant .task-row.dragging {
+    opacity: 0.4;
   }
 
   .task-row,
@@ -1160,6 +1353,10 @@
     width: 5rem;
   }
 
+  .board-hint {
+    margin-bottom: 0.7rem;
+  }
+
   .board-columns {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
@@ -1172,6 +1369,16 @@
     border: 1px solid rgb(var(--line) / 0.6);
     border-radius: 0.7rem;
     background: rgb(var(--paper) / 0.5);
+    transition:
+      border-color 140ms ease,
+      background 140ms ease,
+      box-shadow 140ms ease;
+  }
+
+  .board-column.drag-over {
+    border-color: rgb(var(--accent));
+    background: rgb(var(--accent) / 0.06);
+    box-shadow: 0 0 0 2px rgb(var(--accent) / 0.12);
   }
 
   .board-head {
@@ -1191,11 +1398,30 @@
     border: 1px solid rgb(var(--line) / 0.6);
     border-radius: 0.5rem;
     background: rgb(var(--surface));
+    cursor: grab;
+  }
+
+  .board-card:active {
+    cursor: grabbing;
+  }
+
+  .board-card.dragging {
+    opacity: 0.4;
   }
 
   .board-card strong {
     font-size: 0.74rem;
     font-weight: 550;
+  }
+
+  .board-empty {
+    margin: 0.2rem 0 0;
+    padding: 0.5rem;
+    border: 1px dashed rgb(var(--line));
+    border-radius: 0.5rem;
+    color: rgb(var(--muted));
+    font-size: 0.66rem;
+    text-align: center;
   }
 
   @media (max-width: 940px) {
