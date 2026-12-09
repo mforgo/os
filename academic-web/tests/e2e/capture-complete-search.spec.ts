@@ -35,7 +35,12 @@ test('capture a task, complete it, then find it via search', async ({ page }) =>
     expect(createdId).toBeGreaterThan(0);
     await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
 
-    // Complete it through the UI (the Plan view keeps done rows visible).
+    // Capture lands in Inbox. Triage it, then complete it from the task list.
+    const triageRow = page.locator('.triage-row').filter({ hasText: title });
+    await expect(triageRow).toBeVisible();
+    await triageRow.getByRole('button', { name: 'Do', exact: true }).click();
+    await page.getByRole('button', { name: 'Úkoly · Tasks', exact: true }).click();
+
     const [completeResp] = await Promise.all([
       page.waitForResponse((r) =>
         r.url().includes(`/api/v1/plan/commitments/${createdId}/complete`) &&
@@ -44,6 +49,13 @@ test('capture a task, complete it, then find it via search', async ({ page }) =>
       page.getByRole('button', { name: `Complete ${title}`, exact: true }).click(),
     ]);
     expect(completeResp.status()).toBe(200);
+
+    // Done tasks leave the open quadrants and move under Completed.
+    await expect(
+      page.getByRole('button', { name: `Complete ${title}`, exact: true }),
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: /^Show \(\d+\)$/ }).click();
+    await expect(page.locator('.completed-row').filter({ hasText: title })).toBeVisible();
 
     // Verify completion via the API.
     const listed = await page.request.get(`${apiURL}/api/v1/plan/commitments?limit=200`);
