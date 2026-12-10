@@ -848,6 +848,14 @@ export class ApiClient {
     return this.post<Goal>('/plan/goals', input);
   }
 
+  updateGoal(id: number, input: Record<string, unknown>): Promise<Goal> {
+    return this.patch<Goal>(`/plan/goals/${id}`, input);
+  }
+
+  deleteGoal(id: number): Promise<void> {
+    return this.delete(`/plan/goals/${id}`);
+  }
+
   listProjects(areaId?: number, goalId?: number): Promise<{ projects: Project[] }> {
     return this.get<{ projects: Project[] }>('/plan/projects', { area_id: areaId, goal_id: goalId });
   }
@@ -860,6 +868,14 @@ export class ApiClient {
     target_date?: string;
   }): Promise<Project> {
     return this.post<Project>('/plan/projects', input);
+  }
+
+  updateProject(id: number, input: Record<string, unknown>): Promise<Project> {
+    return this.patch<Project>(`/plan/projects/${id}`, input);
+  }
+
+  deleteProject(id: number): Promise<void> {
+    return this.delete(`/plan/projects/${id}`);
   }
 
   listCommitments(query: {

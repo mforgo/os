@@ -68,6 +68,19 @@
   const kindOptions: Commitment['kind'][] = ['task', 'deadline', 'chore', 'errand', 'renewal', 'habit'];
   const statusOptions: Commitment['status'][] = ['todo', 'doing', 'waiting', 'inbox'];
   const openStatuses: Commitment['status'][] = ['todo', 'doing', 'waiting'];
+  const goalStatusLabels: Record<Goal['status'], string> = {
+    active: 'Active',
+    on_hold: 'On hold',
+    done: 'Done',
+    dropped: 'Dropped',
+  };
+  const projectStatusLabels: Record<Project['status'], string> = {
+    idea: 'Idea',
+    active: 'Active',
+    paused: 'Paused',
+    done: 'Done',
+    dropped: 'Dropped',
+  };
   const importanceLabels: Record<number, string> = {
     1: 'Nice to have',
     2: 'Normal',
@@ -96,6 +109,25 @@
     notes: string;
   };
 
+  type GoalForm = {
+    title: string;
+    area_id: number;
+    status: Goal['status'];
+    horizon: string;
+    target_date: string;
+    description: string;
+  };
+
+  type ProjectForm = {
+    title: string;
+    area_id: number;
+    goal_id: number | null;
+    status: Project['status'];
+    start_date: string;
+    target_date: string;
+    description: string;
+  };
+
   let tab = $state<Tab>('tasks');
   let loading = $state(true);
   let error = $state('');
@@ -119,6 +151,7 @@
   let showCompleted = $state(false);
   let editorOpen = $state(false);
   let editingId = $state<number | null>(null);
+  let editingStatus = $state<Commitment['status'] | null>(null);
   let saving = $state(false);
   let formError = $state('');
   let form = $state<TaskForm>(blankForm());
@@ -126,6 +159,17 @@
   let habitTarget = $state(1);
   let goalTitle = $state('');
   let projectTitle = $state('');
+
+  let editingGoalId = $state<number | null>(null);
+  let goalEditorOpen = $state(false);
+  let savingGoal = $state(false);
+  let goalFormError = $state('');
+  let goalForm = $state<GoalForm>(blankGoalForm());
+  let editingProjectId = $state<number | null>(null);
+  let projectEditorOpen = $state(false);
+  let savingProject = $state(false);
+  let projectFormError = $state('');
+  let projectForm = $state<ProjectForm>(blankProjectForm());
 
   const areaName = $derived(new Map(areas.map((area) => [area.id, area.name])));
   const openCommitments = $derived(
@@ -135,6 +179,11 @@
     commitments.filter((item) => item.status === 'done' || item.status === 'cancelled'),
   );
   const formQuadrant = $derived(quadrantFor(form.importance, form.urgency));
+  const formStatusOptions = $derived<Commitment['status'][]>(
+    form.status === 'done' || form.status === 'cancelled'
+      ? [...statusOptions, form.status]
+      : statusOptions,
+  );
   const grouped = $derived.by(() => {
     const columns = Object.fromEntries(quadrantOrder.map((q) => [q, [] as Commitment[]])) as Record<
       Quadrant,
@@ -190,8 +239,167 @@
     };
   }
 
+  function blankGoalForm(overrides: Partial<GoalForm> = {}): GoalForm {
+    return {
+      title: '',
+      area_id: areas[0]?.id ?? 1,
+      status: 'active',
+      horizon: '',
+      target_date: '',
+      description: '',
+      ...overrides,
+    };
+  }
+
+  function blankProjectForm(overrides: Partial<ProjectForm> = {}): ProjectForm {
+    return {
+      title: '',
+      area_id: areas[0]?.id ?? 1,
+      goal_id: null,
+      status: 'active',
+      start_date: '',
+      target_date: '',
+      description: '',
+      ...overrides,
+    };
+  }
+
+  function openGoalEdit(goal: Goal): void {
+    editingGoalId = goal.id;
+    goalForm = {
+      title: goal.title,
+      area_id: goal.area_id,
+      status: goal.status,
+      horizon: goal.horizon ?? '',
+      target_date: goal.target_date ?? '',
+      description: goal.description ?? '',
+    };
+    goalFormError = '';
+    goalEditorOpen = true;
+  }
+
+  function openProjectEdit(project: Project): void {
+    editingProjectId = project.id;
+    projectForm = {
+      title: project.title,
+      area_id: project.area_id,
+      goal_id: project.goal_id,
+      status: project.status,
+      start_date: project.start_date ?? '',
+      target_date: project.target_date ?? '',
+      description: project.description ?? '',
+    };
+    projectFormError = '';
+    projectEditorOpen = true;
+  }
+
+  function openHabitEdit(habit: HabitAdherence): void {
+    const commitment = commitments.find((item) => item.id === habit.id);
+    if (commitment) {
+      openEdit(commitment);
+    } else {
+      error = `Could not find the details for “${habit.title}”. Refresh and try again.`;
+    }
+  }
+
+  function rowKey(event: KeyboardEvent, action: () => void): void {
+    // Ignore keys that bubbled up from a nested control (Done/Edit/Delete…);
+    // otherwise Enter would open the editor instead of activating that button.
+    if (event.target !== event.currentTarget) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      action();
+    }
+  }
+
+  async function saveGoal(): Promise<void> {
+    const title = goalForm.title.trim();
+    if (!title) {
+      goalFormError = 'Add a title first.';
+      return;
+    }
+    if (editingGoalId === null) return;
+    savingGoal = true;
+    goalFormError = '';
+    try {
+      await api.updateGoal(editingGoalId, {
+        title,
+        area_id: goalForm.area_id,
+        status: goalForm.status,
+        horizon: goalForm.horizon || null,
+        target_date: goalForm.target_date || null,
+        description: goalForm.description,
+      });
+      goalEditorOpen = false;
+      await load();
+    } catch (failure) {
+      goalFormError = errorMessage(failure);
+    } finally {
+      savingGoal = false;
+    }
+  }
+
+  async function removeGoal(): Promise<void> {
+    if (editingGoalId === null) return;
+    if (!window.confirm(`Delete “${goalForm.title}”?`)) return;
+    savingGoal = true;
+    try {
+      await api.deleteGoal(editingGoalId);
+      goalEditorOpen = false;
+      await load();
+    } catch (failure) {
+      goalFormError = errorMessage(failure);
+    } finally {
+      savingGoal = false;
+    }
+  }
+
+  async function saveProject(): Promise<void> {
+    const title = projectForm.title.trim();
+    if (!title) {
+      projectFormError = 'Add a title first.';
+      return;
+    }
+    if (editingProjectId === null) return;
+    savingProject = true;
+    projectFormError = '';
+    try {
+      await api.updateProject(editingProjectId, {
+        title,
+        area_id: projectForm.area_id,
+        goal_id: projectForm.goal_id,
+        status: projectForm.status,
+        start_date: projectForm.start_date || null,
+        target_date: projectForm.target_date || null,
+        description: projectForm.description,
+      });
+      projectEditorOpen = false;
+      await load();
+    } catch (failure) {
+      projectFormError = errorMessage(failure);
+    } finally {
+      savingProject = false;
+    }
+  }
+
+  async function removeProject(): Promise<void> {
+    if (editingProjectId === null) return;
+    if (!window.confirm(`Delete “${projectForm.title}”?`)) return;
+    savingProject = true;
+    try {
+      await api.deleteProject(editingProjectId);
+      projectEditorOpen = false;
+      await load();
+    } catch (failure) {
+      projectFormError = errorMessage(failure);
+    } finally {
+      savingProject = false;
+    }
+  }
+
   function openCreate(initial: Partial<TaskForm> = {}): void {
     editingId = null;
+    editingStatus = null;
     form = blankForm(initial);
     formError = '';
     editorOpen = true;
@@ -199,6 +407,7 @@
 
   function openEdit(item: Commitment): void {
     editingId = item.id;
+    editingStatus = item.status;
     form = {
       title: item.title,
       kind: item.kind,
@@ -239,6 +448,12 @@
         due_date: form.due_date || null,
         scheduled_date: form.scheduled_date || null,
         notes: form.notes,
+        ...(editingId !== null && form.status !== 'done' && form.status !== 'cancelled'
+          ? { completed_at: null }
+          : {}),
+        ...(editingId !== null && form.status === 'done' && editingStatus !== 'done'
+          ? { completed_at: new Date().toISOString() }
+          : {}),
         ...(editingId === null && form.kind === 'habit'
           ? { recurrence_rrule: 'FREQ=DAILY' }
           : {}),
@@ -638,11 +853,14 @@
           {:else}
             {#each grouped[quadrant] as item (item.id)}
               <div
-                class="task-row"
+                class="task-row clickable"
                 class:dragging={draggingId === item.id}
                 draggable={busy === null}
-                role="article"
-                title="Drag to another section"
+                role="button"
+                tabindex="0"
+                title="Click to edit · drag to another section"
+                onclick={() => openEdit(item)}
+                onkeydown={(event) => rowKey(event, () => openEdit(item))}
                 ondragstart={(event) => beginDrag(item, event)}
                 ondragend={endDrag}
               >
@@ -651,7 +869,10 @@
                   type="button"
                   aria-label={`Complete ${item.title}`}
                   disabled={busy === `finish-${item.id}`}
-                  onclick={() => finish(item)}
+                  onclick={(event) => {
+                    event.stopPropagation();
+                    void finish(item);
+                  }}
                 >
                   <Icon name="check" size={14} />
                 </button>
@@ -669,7 +890,10 @@
                   type="button"
                   aria-label={`Edit ${item.title}`}
                   title="Edit task"
-                  onclick={() => openEdit(item)}
+                  onclick={(event) => {
+                    event.stopPropagation();
+                    openEdit(item);
+                  }}
                 >
                   <Icon name="edit" size={14} />
                 </button>
@@ -701,7 +925,14 @@
           <p class="muted" style="padding:1rem 0">Nothing completed yet.</p>
         {:else}
           {#each completedCommitments as item (item.id)}
-            <div class="task-row completed-row">
+            <div
+              class="task-row completed-row clickable"
+              role="button"
+              tabindex="0"
+              title="Click to edit"
+              onclick={() => openEdit(item)}
+              onkeydown={(event) => rowKey(event, () => openEdit(item))}
+            >
               <Icon name="check" size={15} />
               <div class="task-copy">
                 <strong>{item.title}</strong>
@@ -714,7 +945,10 @@
                 class="btn btn-sm btn-ghost"
                 type="button"
                 disabled={busy === `reopen-${item.id}`}
-                onclick={() => reopenTask(item)}
+                onclick={(event) => {
+                  event.stopPropagation();
+                  void reopenTask(item);
+                }}
               >
                 Reopen
               </button>
@@ -724,7 +958,10 @@
                 aria-label={`Delete ${item.title}`}
                 title="Delete task"
                 disabled={busy === `delete-${item.id}`}
-                onclick={() => deleteById(item.id, item.title)}
+                onclick={(event) => {
+                  event.stopPropagation();
+                  void deleteById(item.id, item.title);
+                }}
               >
                 <Icon name="trash" size={14} />
               </button>
@@ -748,7 +985,14 @@
         <p class="muted" style="padding:1rem 0">Inbox zero. Capture something above.</p>
       {:else}
         {#each inbox as item (item.id)}
-          <div class="triage-row">
+          <div
+            class="triage-row clickable"
+            role="button"
+            tabindex="0"
+            title="Click to edit"
+            onclick={() => openEdit(item)}
+            onkeydown={(event) => rowKey(event, () => openEdit(item))}
+          >
             <div class="task-copy">
               <strong>{item.title}</strong>
               <span class="muted">{item.created_at.slice(0, 10)} · captured</span>
@@ -758,7 +1002,10 @@
               type="button"
               aria-label={`Edit ${item.title}`}
               title="Edit details"
-              onclick={() => openEdit(item)}
+              onclick={(event) => {
+                event.stopPropagation();
+                openEdit(item);
+              }}
             >
               <Icon name="edit" size={14} />
             </button>
@@ -768,7 +1015,10 @@
                 type="button"
                 title={quadrantLabels[quadrant]}
                 disabled={busy === `triage-${item.id}`}
-                onclick={() => triage(item, quadrant)}
+                onclick={(event) => {
+                  event.stopPropagation();
+                  void triage(item, quadrant);
+                }}
               >
                 {quadrantLabels[quadrant].split(' · ')[1]}
               </button>
@@ -794,6 +1044,7 @@
           Add habit
         </button>
       </div>
+      <p class="hint">Click a habit to edit it.</p>
       {#if habits.length === 0}
         <p class="muted" style="padding:1rem 0">No habits tracked yet.</p>
       {:else}
@@ -804,7 +1055,14 @@
             </thead>
             <tbody>
               {#each habits as habit (habit.id)}
-                <tr>
+                <tr
+                  class="clickable"
+                  role="button"
+                  tabindex="0"
+                  title="Click to edit"
+                  onclick={() => openHabitEdit(habit)}
+                  onkeydown={(event) => rowKey(event, () => openHabitEdit(habit))}
+                >
                   <td><strong>{habit.title}</strong></td>
                   <td class="num">{habit.streak}d</td>
                   <td class="num">{habit.done}/{habit.expected}</td>
@@ -814,7 +1072,10 @@
                       class="btn btn-sm btn-secondary"
                       type="button"
                       disabled={busy === `habit-${habit.id}`}
-                      onclick={() => logHabit(habit)}
+                      onclick={(event) => {
+                        event.stopPropagation();
+                        void logHabit(habit);
+                      }}
                     >
                       Done today
                     </button>
@@ -842,15 +1103,23 @@
           Add goal
         </button>
       </div>
+      <p class="hint">Click a goal to edit it.</p>
       {#if goals.length === 0}
         <p class="muted" style="padding:1rem 0">No goals yet.</p>
       {:else}
         {#each goals as goal (goal.id)}
-          <div class="task-row">
+          <div
+            class="task-row clickable"
+            role="button"
+            tabindex="0"
+            title="Click to edit"
+            onclick={() => openGoalEdit(goal)}
+            onkeydown={(event) => rowKey(event, () => openGoalEdit(goal))}
+          >
             <Icon name="award" size={15} />
             <div class="task-copy">
               <strong>{goal.title}</strong>
-              <span class="muted">{areaName.get(goal.area_id) ?? 'Inbox'} · {goal.status}</span>
+              <span class="muted">{areaName.get(goal.area_id) ?? 'Inbox'} · {goalStatusLabels[goal.status] ?? goal.status}</span>
             </div>
             {#if goal.target_date}<span class="chip">{goal.target_date}</span>{/if}
           </div>
@@ -873,15 +1142,23 @@
           Add project
         </button>
       </div>
+      <p class="hint">Click a project to edit it.</p>
       {#if projects.length === 0}
         <p class="muted" style="padding:1rem 0">No projects yet.</p>
       {:else}
         {#each projects as project (project.id)}
-          <div class="task-row">
+          <div
+            class="task-row clickable"
+            role="button"
+            tabindex="0"
+            title="Click to edit"
+            onclick={() => openProjectEdit(project)}
+            onkeydown={(event) => rowKey(event, () => openProjectEdit(project))}
+          >
             <Icon name="layers" size={15} />
             <div class="task-copy">
               <strong>{project.title}</strong>
-              <span class="muted">{areaName.get(project.area_id) ?? 'Inbox'} · {project.status}</span>
+              <span class="muted">{areaName.get(project.area_id) ?? 'Inbox'} · {projectStatusLabels[project.status] ?? project.status}</span>
             </div>
             {#if project.target_date}<span class="chip">{project.target_date}</span>{/if}
           </div>
@@ -930,8 +1207,11 @@
                 class="board-card"
                 class:dragging={draggingId === item.id}
                 draggable={busy === null}
-                role="article"
-                title="Drag to another column"
+                role="button"
+                tabindex="0"
+                title="Click to edit · drag to another column"
+                onclick={() => openEdit(item)}
+                onkeydown={(event) => rowKey(event, () => openEdit(item))}
                 ondragstart={(event) => beginDrag(item, event)}
                 ondragend={endDrag}
               >
@@ -989,11 +1269,15 @@
         items={calendarItems}
         label="Commitment month grid"
         onday={(day) => (calendarAnchor = day)}
-        onitem={() => (tab = 'tasks')}
+        onitem={(item) => {
+          const commitment = commitments.find((entry) => entry.id === item.id);
+          if (commitment) openEdit(commitment);
+          else tab = 'tasks';
+        }}
       />
       <p class="hint">
         Termíny a naplánované úkoly · Due dates and scheduled tasks ({calendarItems.length} total).
-        Kliknutí na položku otevře seznam úkolů · Click an item to open the task list.
+        Kliknutí na položku otevře úpravy · Click an item to edit it.
       </p>
     </div>
   </section>
@@ -1039,7 +1323,7 @@
       <label class="field">
         <span class="label">Status</span>
         <select class="select" bind:value={form.status}>
-          {#each statusOptions as status (status)}
+          {#each formStatusOptions as status (status)}
             <option value={status}>{statusLabels[status]}</option>
           {/each}
         </select>
@@ -1124,6 +1408,143 @@
       disabled={saving || !form.title.trim()}
     >
       {saving ? 'Saving…' : editingId === null ? 'Create task' : 'Save changes'}
+    </button>
+  {/snippet}
+</Modal>
+
+<Modal
+  open={goalEditorOpen}
+  title="Edit goal"
+  subtitle="Change the goal, its area, status and target date."
+  onclose={() => (goalEditorOpen = false)}
+>
+  <form
+    id="goal-form"
+    onsubmit={(event) => {
+      event.preventDefault();
+      void saveGoal();
+    }}
+  >
+    <div class="form-grid">
+      <label class="field" style="grid-column:1 / -1">
+        <span class="label">Title</span>
+        <input class="input" bind:value={goalForm.title} placeholder="What do you want to achieve?" />
+      </label>
+      <label class="field">
+        <span class="label">Area</span>
+        <select class="select" bind:value={goalForm.area_id}>
+          {#each areas as area (area.id)}
+            <option value={area.id}>{area.name}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="field">
+        <span class="label">Status</span>
+        <select class="select" bind:value={goalForm.status}>
+          {#each Object.entries(goalStatusLabels) as [value, label] (value)}
+            <option value={value}>{label}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="field">
+        <span class="label">Horizon <span class="hint">(optional)</span></span>
+        <input class="input" bind:value={goalForm.horizon} placeholder="e.g. This year" />
+      </label>
+      <label class="field">
+        <span class="label">Target date <span class="hint">(optional)</span></span>
+        <input class="input" type="date" bind:value={goalForm.target_date} />
+      </label>
+    </div>
+    <label class="field" style="margin-top:.9rem">
+      <span class="label">Description <span class="hint">(optional)</span></span>
+      <textarea class="textarea" bind:value={goalForm.description} placeholder="Why does this matter?"></textarea>
+    </label>
+    {#if goalFormError}<p class="alert alert-error" style="margin-top:.8rem">{goalFormError}</p>{/if}
+  </form>
+  {#snippet footer()}
+    <button class="btn btn-danger" type="button" onclick={() => void removeGoal()} disabled={savingGoal}>
+      <Icon name="trash" size={14} />
+      Delete
+    </button>
+    <span style="flex:1"></span>
+    <button class="btn btn-ghost" type="button" onclick={() => (goalEditorOpen = false)} disabled={savingGoal}>
+      Cancel
+    </button>
+    <button class="btn btn-primary" type="submit" form="goal-form" disabled={savingGoal || !goalForm.title.trim()}>
+      {savingGoal ? 'Saving…' : 'Save changes'}
+    </button>
+  {/snippet}
+</Modal>
+
+<Modal
+  open={projectEditorOpen}
+  title="Edit project"
+  subtitle="Change the project, link it to a goal, and update its dates."
+  onclose={() => (projectEditorOpen = false)}
+>
+  <form
+    id="project-form"
+    onsubmit={(event) => {
+      event.preventDefault();
+      void saveProject();
+    }}
+  >
+    <div class="form-grid">
+      <label class="field" style="grid-column:1 / -1">
+        <span class="label">Title</span>
+        <input class="input" bind:value={projectForm.title} placeholder="What are you building?" />
+      </label>
+      <label class="field">
+        <span class="label">Area</span>
+        <select class="select" bind:value={projectForm.area_id}>
+          {#each areas as area (area.id)}
+            <option value={area.id}>{area.name}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="field">
+        <span class="label">Goal <span class="hint">(optional)</span></span>
+        <select class="select" bind:value={projectForm.goal_id}>
+          <option value={null}>No goal</option>
+          {#each goals as goal (goal.id)}
+            <option value={goal.id}>{goal.title}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="field">
+        <span class="label">Status</span>
+        <select class="select" bind:value={projectForm.status}>
+          {#each Object.entries(projectStatusLabels) as [value, label] (value)}
+            <option value={value}>{label}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="field">
+        <span class="label">Start date <span class="hint">(optional)</span></span>
+        <input class="input" type="date" bind:value={projectForm.start_date} />
+      </label>
+      <label class="field">
+        <span class="label">Target date <span class="hint">(optional)</span></span>
+        <input class="input" type="date" bind:value={projectForm.target_date} />
+      </label>
+    </div>
+    <label class="field" style="margin-top:.9rem">
+      <span class="label">Description <span class="hint">(optional)</span></span>
+      <textarea class="textarea" bind:value={projectForm.description} placeholder="Scope, outcome, next step…"></textarea>
+    </label>
+    {#if projectFormError}<p class="alert alert-error" style="margin-top:.8rem">{projectFormError}</p>{/if}
+  </form>
+  {#snippet footer()}
+    <button class="btn btn-danger" type="button" onclick={() => void removeProject()} disabled={savingProject}>
+      <Icon name="trash" size={14} />
+      Delete
+    </button>
+    <span style="flex:1"></span>
+    <button class="btn btn-ghost" type="button" onclick={() => (projectEditorOpen = false)} disabled={savingProject}>
+      Cancel
+    </button>
+    <button class="btn btn-primary" type="submit" form="project-form" disabled={savingProject || !projectForm.title.trim()}>
+      {savingProject ? 'Saving…' : 'Save changes'}
     </button>
   {/snippet}
 </Modal>
@@ -1291,6 +1712,28 @@
   .task-row:last-child,
   .triage-row:last-child {
     border-bottom: 0;
+  }
+
+  .clickable {
+    cursor: pointer;
+  }
+
+  .clickable:hover {
+    background: rgb(var(--paper) / 0.55);
+  }
+
+  .clickable:focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: -2px;
+    border-radius: 0.45rem;
+  }
+
+  :global(.table tbody tr.clickable) {
+    cursor: pointer;
+  }
+
+  :global(.table tbody tr.clickable:hover td) {
+    background: rgb(var(--paper) / 0.55);
   }
 
   .task-copy {
